@@ -1,0 +1,71 @@
+name: 常山漫游 · 检查与手动发布
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_reviewed_build:
+        description: 已获本次公开授权并复核目标站点、许可与内容，发布此版本
+        type: boolean
+        default: false
+        required: true
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.14.0'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test
+      - name: 验证仓库子路径构建
+        run: npm run build
+        env:
+          SITE_BASE: /${{ github.event.repository.name }}/
+  package:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_reviewed_build && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.14.0'
+          package-manager-cache: false
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - name: 构建并核验站点
+        run: npm run build
+        env:
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 发布已检查的静态版本
+        id: deployment
+        uses: actions/deploy-pages@v4

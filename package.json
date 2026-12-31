@@ -1,0 +1,34 @@
+{
+  "name": "changshan-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/logic.mjs",
+    "test:e2e": "node tests/browser.mjs",
+    "build": "npm run check && vite build && npm run audit:public",
+    "preview": "vite preview",
+    "audit:public": "node tools/validate/audit.mjs",
+    "models:export": "node tools/models.mjs",
+    "test:extra": "node tests/extra.mjs",
+    "test:perf": "node tests/perf.mjs",
+    "shots": "node tests/shots.mjs",
+    "format": "prettier --write --no-semi --single-quote --print-width 104 src tests tools/*.ts tools/*.mjs index.html",
+    "portable": "npm run build && node tools/portable.mjs",
+    "test:walk": "node tests/walk.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

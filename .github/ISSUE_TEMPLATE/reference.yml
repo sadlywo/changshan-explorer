@@ -1,0 +1,41 @@
+name: 提交获授权街景
+description: 说明街景的出处、拍摄机位、可用范围和授权
+title: "[街景] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue 及其附件可能公开。仅限本地核对的材料请勿在此上传或粘贴私有链接。请先移除定位元数据并遮挡人脸、车牌、住址和联系方式。
+  - type: input
+    id: view
+    attributes:
+      label: 位置、方向与拍摄日期
+      placeholder: 在哪一侧人行道，面向哪个街口，大致年份或未知
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 来源、作者与署名方式
+      description: 写明本人原创或提供可公开查阅的原始链接、作者及授权依据。
+    validations:
+      required: true
+  - type: textarea
+    id: rights
+    attributes:
+      label: 许可与适用范围
+      description: 请分别说明是否允许仅供核对、衍生建模、制作纹理、再分发原件或衍生作品，注明署名与许可链接。未明确的用途默认不授权。
+    validations:
+      required: true
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: 公开提交确认
+      options:
+        - label: 我有权公开本次提交的材料，已经检查隐私信息并理解附件可能公开。
+          required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: 可以公开的参考图或链接
+      description: 请注明图中可以确认的细节和仍有疑问的部分。

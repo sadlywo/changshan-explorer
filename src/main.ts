@@ -1,0 +1,766 @@
+import * as T from 'three'
+import './ui/style.css'
+import { district } from './world/district'
+import { makeTower } from './world/tower'
+import { environment } from './world/sky'
+import { createStall } from './shops'
+import { makeVehicle, makePerson } from './vehicles'
+import { createCrowd } from './npc'
+import { shops, timeSeat, groundHeight } from './world/layout'
+import {
+  decode,
+  deliver,
+  fresh,
+  load,
+  open,
+  price,
+  save,
+  slot,
+  validate,
+  wait,
+  choices,
+  type Kind,
+  type Order,
+} from './save/game'
+import { clamp, dist, makeDrive, offset } from './player/move'
+import { controls } from './ui/input'
+import { follow } from './player/camera'
+import { sound } from './ui/audio'
+
+const el = (id: string) => document.getElementById(id)!
+const view = el('view') as HTMLCanvasElement,
+  start = el('start') as HTMLButtonElement,
+  dialog = el('dialog')
+const show = (id: string, on: boolean) => (el(id).hidden = !on)
+const svg = (d: string) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  d +
+  '</svg>'
+const icons = [
+  svg(
+    '<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>',
+  ),
+  svg('<path d="M21 13A9 9 0 1 1 11 3c-4 9 4 14 10 10Z"/>'),
+  ...['M15 9q3 3 0 6M18 6q6 6 0 12', 'M16 9l6 6m0-6-6 6'].map((d) =>
+    svg('<path d="M3 9h4l5-4v14l-5-4H3z' + d + '"/>'),
+  ),
+]
+const qs = new URLSearchParams(location.search)
+const session = qs.has('qa')
+async function run() {
+  const s = load(),
+    snd = sound(s)
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(58, 1, 0.045, 760)
+  const renderer = new T.WebGLRenderer({
+    canvas: view,
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  const lighting = environment(scene, renderer)
+  const town = district(),
+    skyline = makeTower()
+  scene.add(town, skyline.root)
+  const towerFloor = new T.Mesh(
+    new T.PlaneGeometry(490, 490),
+    new T.MeshStandardMaterial({ color: '#b9b5a9' }),
+  )
+  towerFloor.rotation.x = -Math.PI / 2
+  towerFloor.receiveShadow = true
+  skyline.root.add(towerFloor)
+  skyline.root.visible = false
+  const crowd = createCrowd(town)
+  const stores = { bun: createStall('bun'), pie: createStall('pie') }
+  const taskLights = {
+    bun: new T.PointLight(0xffdb9f, 1, 4.5, 2),
+    pie: new T.PointLight(0xffdcaa, 1, 4.5, 2),
+  }
+  const kinds = ['bun', 'pie'] as const
+  kinds.forEach((k) => {
+    let q = shops[k]
+    taskLights[k].position.set(-0.24, 2.18, 0.48)
+    stores[k].root.add(taskLights[k])
+    stores[k].root.position.set(q.x, 0.123, q.z)
+    town.add(stores[k].root)
+  })
+  const vehicles = { car: makeVehicle('car'), bike: makeVehicle('bike') },
+    person = makePerson(94, 'commuter')
+  town.add(vehicles.car.root, vehicles.bike.root, person.root)
+  const drive = await makeDrive(s, crowd.obstacles),
+    v = drive.state,
+    cam = follow(camera, s, drive)
+  const dusk = () => s.hour >= 16
+  let intro = true,
+    paused = false,
+    preview = false,
+    hidden = false,
+    guide = s.mode === 'car' ? 3 : s.mode === 'bike' ? 2 : 0,
+    angle = 0,
+    board = '',
+    hudTimer = 0,
+    toastTimer = 0
+  let order: Order | undefined,
+    progress = -1,
+    t = 0,
+    clock = 0,
+    frame = 0,
+    total = 0
+  let fixedCam: number[][] | undefined
+  const now = () =>
+    String(Math.floor(s.hour)).padStart(2, '0') +
+    ':' +
+    String(Math.floor(s.hour * 60) % 60).padStart(2, '0')
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      s.quality === 'high' ? Math.min(1.5, devicePixelRatio) : Math.min(1, 1280 / innerWidth),
+    )
+    renderer.setSize(innerWidth, innerHeight, false)
+    renderer.shadowMap.enabled = s.quality === 'high'
+  }
+  window.addEventListener('resize', resize)
+  resize()
+  function refresh() {
+    lighting.set(dusk())
+    el('sun').innerHTML = icons[+dusk()]
+    el('audio').innerHTML = icons[2 + Number(s.mute)]
+    skyline.root.visible = preview
+    town.visible = !preview
+    show('tour', preview)
+    show('intro', intro && !preview)
+    show('pause', !intro && !preview)
+    show('bar', !hidden && !board)
+    show('hud', !intro && !hidden && !board && !preview)
+    show('touch', !intro && !board && !preview && !hidden)
+    show('dialog', !!board)
+    if (board || preview) {
+      document.exitPointerLock?.()
+      input.clear()
+    }
+    if (hidden || board) show('toast', false)
+    hudTimer = 0
+  }
+  function toast(text: string, duration = 2.5) {
+    toastTimer = duration
+    el('toast').textContent = text
+    show('toast', !hidden && !board)
+  }
+  function persist() {
+    if (!save(s)) toast('本机存储不可用，本次进度只保留在内存中')
+  }
+  function time() {
+    if (order || board) return
+    wait(s)
+    refresh()
+    persist()
+    if (!intro && !preview) toast(dusk() ? '傍晚了，去巷口看看夹饼摊' : '早上好，包子刚出笼')
+  }
+  function showTower(on: boolean) {
+    preview = on
+    fixedCam = undefined
+    board = ''
+    paused = false
+    angle = 0
+    refresh()
+  }
+  function startGame() {
+    if (!intro) return
+    intro = false
+    snd.arm()
+    snd.bell()
+    refresh()
+    view.focus()
+  }
+  function nearest() {
+    const p = drive.pos()
+    if (s.mode !== 'walk') return 'ride'
+    if (dist(p, s.bike) < 2.7 || dist(p, s.car) < 3.55) return 'ride'
+    for (let k of kinds) if (dist(p, shops[k]) < 3.22 && p.z > shops[k].z) return k
+    if (dist(p, timeSeat) < 2.7) return 'seat'
+    if (crowd.customers.some((q) => dist(p, q) < 2.3)) return 'chat'
+    return ''
+  }
+  function hud() {
+    const p = drive.pos(),
+      km = Math.abs(v.speed * 3.6)
+    const place =
+      p.z < -115
+        ? '滨水步道'
+        : p.x < -12 && p.x > -100 && p.z > 9 && p.z < 62
+          ? '白马公园'
+          : Math.abs(p.x) < 7
+            ? '大桥路'
+            : Math.abs(p.z) < 14
+              ? '白马路'
+              : '街巷'
+    el('loc').innerText =
+      place +
+      '　' +
+      now() +
+      '　' +
+      (s.mode === 'walk'
+        ? '步行'
+        : (s.mode === 'bike' ? (v.push ? '推行 ' : '骑行 ') : '驾车 ') + km.toFixed(0) + ' km/h')
+    el('bag').innerText = '背包 ' + s.bag.reduce((n, i) => i.count + n, 0) + '　·　¥ ' + s.money
+    const n = nearest()
+    const str =
+      n === 'chat'
+        ? '和等位的街坊聊聊'
+        : n === 'ride'
+          ? s.mode === 'walk'
+            ? dist(p, s.bike) < 2.7
+              ? '骑自行车'
+              : '驾驶汽车'
+            : '停车下车'
+          : n === 'seat'
+            ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
+            : n === 'bun'
+              ? '阿满包子铺'
+              : n === 'pie'
+                ? '巷口夹饼'
+                : ''
+    show('prompt', !!str && !order)
+    el('prompt').textContent = (n === 'ride' ? 'F' : 'E') + '　' + str
+    const routes = [
+      ['包子铺', shops.bun],
+      ['自行车', s.bike],
+      ['小汽车', s.car],
+      ['夹饼摊', shops.pie],
+      ['公园长椅', timeSeat],
+      ['滨水步道', { x: 0, z: -123 }],
+      ['后街小巷', { x: 18, z: 43 }],
+    ] as const
+    if (guide < routes.length) {
+      const [name, q] = routes[guide],
+        a = Math.atan2(q.x - p.x, p.z - q.z) + p.a + v.look
+      el('nav').innerHTML =
+        '<span style="display:inline-block;transform:rotate(' +
+        a +
+        'rad)">↑</span>　' +
+        name +
+        '　' +
+        Math.round(dist(p, q)) +
+        ' m　 ·　G 换目标'
+    } else el('nav').innerText = 'G 选择去处'
+  }
+  const click = (id: string, fn: () => void) => (el(id).onclick = fn)
+  function close() {
+    board = ''
+    paused = false
+    dialog.innerHTML = ''
+    refresh()
+    view.focus()
+    snd.arm()
+  }
+  function panel(key: string, inside: string) {
+    board = key
+    paused = key !== 'order'
+    dialog.className = key
+    dialog.innerHTML = '<article>' + inside + '</article>'
+    refresh()
+    if (el('close')) click('close', close)
+  }
+  function shop(k: Kind, choice = 0, qty = 1) {
+    const o = { kind: k, choice, qty, ticket: s.served },
+      err = validate(s, o),
+      bun = k === 'bun'
+    panel(
+      'order',
+      '<h2>' +
+        (bun ? '辣包子刚出笼，要几个？' : '夹饼要不要辣？') +
+        '</h2><p>' +
+        (bun ? '阿满包子铺　05:00 – 12:00' : '巷口夹饼　07:00 – 21:00') +
+        '　余 ' +
+        s.stock[k] +
+        ' 份</p><div>' +
+        choices[k]
+          .map(
+            (text, i) =>
+              '<button id="ch' +
+              i +
+              '" class="' +
+              (choice === i ? 'active' : '') +
+              '">' +
+              text +
+              '</button>',
+          )
+          .join('') +
+        (bun ? '<button id="minus">−</button> ' + qty + ' <button id="plus">＋</button>' : '') +
+        '</div><div><button id="close">取消</button>' +
+        (err
+          ? '<em>' + err + '</em>' + (err === '零钱不足' ? '' : '<button id="rest">等到明早</button>')
+          : '<button class="primary" id="buy">确认购买　¥ ' + price(k, qty) + '</button>') +
+        '</div>',
+    )
+    choices[k].forEach((_, i) => click('ch' + i, () => shop(k, i, qty)))
+    if (bun) {
+      click('plus', () => shop(k, choice, Math.min(5, qty + 1)))
+      click('minus', () => shop(k, choice, Math.max(1, qty - 1)))
+    }
+    if (err) {
+      if (el('rest'))
+        click('rest', () => {
+          close()
+          if (s.hour < 12) wait(s)
+          time()
+        })
+    } else
+      click('buy', () => {
+        if (order || validate(s, o)) return
+        order = o
+        progress = 0
+        close()
+        snd.hiss(bun ? 1.8 : 4.1, 0.18)
+        snd.note(bun ? 315 : 720, 0.24, 0.1)
+        toast(bun ? '揭开蒸笼 · 正在装袋' : '沥油 · 夹入油炸粿和臭豆腐', 2.8)
+      })
+  }
+  function bag() {
+    panel(
+      'bag',
+      '<h2>随身背包　¥ ' +
+        s.money +
+        '</h2>' +
+        (s.bag.length
+          ? s.bag
+              .map(
+                (i, j) =>
+                  '<div>' +
+                  i.name +
+                  ' × ' +
+                  i.count +
+                  '<button id="eat' +
+                  j +
+                  '">吃一份</button></div>',
+              )
+              .join('')
+          : '<p>还没买吃的。走近摊位后按 E 点单。</p>') +
+        '<div><button id="close" class="primary">继续漫游</button></div>',
+    )
+    s.bag.forEach((it, j) =>
+      click('eat' + j, () => {
+        if (!--it.count) s.bag.splice(j, 1)
+        persist()
+        snd.hiss(0.42, 0.17)
+        bag()
+      }),
+    )
+  }
+  function pause() {
+    if (board) {
+      close()
+      return
+    }
+    hidden = false
+    snd.quiet()
+    persist()
+    panel(
+      'pause',
+      '<h2>歇一会儿</h2><p>WASD 移动或转向，Shift 加速，空格刹车。<br>鼠标拖动观察，双击锁定。E 点单，F 换乘，P 停稳推车。<br>C 切视角，R 复位，B 背包，G 导览。<br>T 切换时段，H 隐藏界面，Esc 暂停。</p><div><button id="quality">画质 · ' +
+        (s.quality === 'high' ? '高' : '低') +
+        '</button><button id="smooth">' +
+        (s.smooth ? '恢复' : '减少') +
+        '晃动</button><button id="remap">改键</button></div><div>音量 <input id="vol" type="range" value="' +
+        s.volume +
+        '" min="0" max="1" step=".05"><button id="recover">找回两辆车</button></div><div><button id="clear">清除进度</button><button id="clock">钟楼预览</button><button id="close" class="primary">继续</button></div>',
+    )
+    click('recover', () => {
+      abort()
+      drive.reset(true)
+      close()
+      guide = 1
+      persist()
+    })
+    click('clock', () => {
+      if (!order) showTower(true)
+      else {
+        close()
+        toast('出餐后再查看模型')
+      }
+    })
+    click('quality', () => {
+      s.quality = s.quality === 'high' ? 'low' : 'high'
+      resize()
+      persist()
+      close()
+    })
+    click('smooth', () => {
+      s.smooth = !s.smooth
+      persist()
+      close()
+    })
+    click('clear', () => {
+      if (confirm('清除本机漫游进度并重新开始？')) {
+        localStorage.removeItem(slot)
+        location.reload()
+      }
+    })
+    el('vol').oninput = (e) => {
+      s.volume = Number((e.target as HTMLInputElement).value)
+      s.mute = !s.volume
+      persist()
+    }
+    click('remap', remap)
+  }
+  function remap() {
+    const names = [
+      'KeyW',
+      'KeyS',
+      'KeyA',
+      'KeyD',
+      'ShiftLeft',
+      'Space',
+      'KeyE',
+      'KeyF',
+      'KeyC',
+      'KeyR',
+      'KeyB',
+      'KeyG',
+      'KeyH',
+      'KeyT',
+    ]
+    panel(
+      'keys',
+      '<h2>点选后按新键</h2><div>' +
+        names
+          .map(
+            (k, i) =>
+              '<button id="' +
+              k +
+              '">' +
+              '前 后 左 右 加速 刹车 互动 换乘 视角 复位 背包 导览 界面 时段'.split(' ')[i] +
+              ' ' +
+              (Object.keys(s.keys).find((a) => s.keys[a] === k) || k).replace('Key', '') +
+              '</button>',
+          )
+          .join('') +
+        '</div><div><button id="default">恢复默认</button><button class="primary" id="close">完成</button></div>',
+    )
+    names.forEach((k) =>
+      click(k, () => {
+        input.bind(k)
+        el(k).innerText = '按下新键'
+      }),
+    )
+    click('default', () => {
+      s.keys = {}
+      persist()
+      remap()
+    })
+  }
+  function abort() {
+    if (order) {
+      order = undefined
+      progress = -1
+      toast('已取消，未扣款')
+    }
+  }
+  function action(key: string) {
+    if (key === 'Rebind') {
+      persist()
+      remap()
+      return
+    }
+    if (preview) {
+      if (key === 'Escape') showTower(false)
+      return
+    }
+    if (intro) {
+      if (key === 'Enter') startGame()
+      return
+    }
+    if (key === 'Escape') {
+      pause()
+      return
+    }
+    if (board) return
+    if (key === 'KeyH') {
+      hidden = !hidden
+      refresh()
+    }
+    if (key === 'KeyR') {
+      abort()
+      drive.reset()
+      persist()
+      toast('已回到包子铺附近')
+      return
+    }
+    if (order) return
+    if (key === 'KeyT') time()
+    if (key === 'KeyP' && s.mode === 'bike') {
+      if (Math.abs(v.speed) > 0.4) return toast('先停稳再切换推行')
+      v.push = !v.push
+      if (v.push && !drive.clear(s.bike, 'bike')) {
+        v.push = false
+        return toast('请到宽敞处推车')
+      }
+      v.first = false
+      toast(v.push ? '步行推车 · 再按 P 骑行' : '重新骑行')
+    }
+    if (key === 'KeyC') {
+      v.first = !v.first
+      v.pitch = v.look = 0
+    }
+    if (key === 'KeyB') bag()
+    if (key === 'KeyG') guide = (guide + 1) % 8
+    if (key === 'KeyF') {
+      toast(drive.ride())
+      if (s.mode === 'bike') {
+        guide = 2
+        snd.bell()
+      } else if (s.mode === 'car') {
+        guide = 3
+        snd.note(76, 0.52, 0.19, 0, 152)
+      }
+      persist()
+    }
+    if (key === 'KeyE') {
+      let n = nearest()
+      if (n === 'bun' || n === 'pie') shop(n)
+      else if (n === 'seat') time()
+      else if (n === 'chat')
+        toast(dusk() ? '「夹饼加块臭豆腐，记得趁热吃。」' : '「刚出笼的辣包子，前头就有。」')
+      else if (n === 'ride') action('KeyF')
+      else toast('走近摊位、长椅或车辆后互动')
+    }
+    hudTimer = 0
+  }
+  const input = controls(view, s, action, (x, y) => {
+    if (board || intro || preview || order) return
+    if (s.mode === 'walk') s.person.a -= x * 0.0033
+    else v.look = clamp(v.look - x * 0.0033, -2.3, 2.3)
+    v.pitch = clamp(v.pitch - y * 0.0032, -1.12, v.first ? 1.08 : 0.24)
+  })
+  click('start', startGame)
+  click('pause', pause)
+  click('sun', time)
+  click('bag', () => action('KeyB'))
+  click('prompt', () => action('KeyE'))
+  el('nav').style.pointerEvents = 'auto'
+  el('nav').onclick = () => action('KeyG')
+  click('audio', () => {
+    s.mute = !s.mute
+    snd.arm()
+    persist()
+    refresh()
+  })
+  click('preview', () => showTower(true))
+  click('angle', () => (angle = (angle + 1) % 4))
+  click('back', () => {
+    showTower(false)
+    if (!intro) snd.arm()
+  })
+  window.addEventListener('blur', () => {
+    input.clear()
+    if (!intro && !board && !preview) pause()
+  })
+  window.addEventListener('pagehide', persist)
+  function progressOrder(dt: number) {
+    if (!order) return
+    if (dist(drive.pos(), shops[order.kind]) > 3.45) {
+      abort()
+      return
+    }
+    let old = progress
+    progress += dt / 4.8
+    if (old < 0.54 && progress >= 0.54) {
+      snd.note(583, 0.16, 0.11)
+      toast(
+        order.kind === 'bun'
+          ? '夹好包子，准备递给你'
+          : order.choice
+            ? '加上辣酱，装袋'
+            : '不加辣酱，直接装袋',
+        1.8,
+      )
+    }
+    if (progress >= 1) {
+      let o = order
+      order = undefined
+      progress = -1
+      const err = deliver(s, o)
+      if (!err) {
+        snd.hiss(0.31, 0.2)
+        snd.note(1140, 0.31, 0.09)
+        guide = o.kind === 'bun' ? 1 : 4
+        persist()
+      }
+      toast(
+        err ||
+          '已收到 ' + o.qty + ' 份　−¥ ' + price(o.kind, o.qty) + '　余额 ¥ ' + s.money + '　B 查看',
+      )
+    }
+  }
+  function update(dt: number) {
+    t += dt
+    if (!intro && !board && !preview) {
+      const [forward, right] = input.axes()
+      if (order && (right || forward)) abort()
+      const turn = input.down('KeyQ') - input.down('KeyZ')
+      if (s.mode === 'walk') s.person.a += turn * dt * 1.82
+      if (s.mode !== 'walk' && Math.abs(v.speed) > 0.5) v.look *= Math.exp(-dt * 2.1)
+      drive.tick(dt, forward, right, !!input.down('ShiftLeft', 'ShiftRight'), !!input.down('Space'))
+      if (!order) {
+        const was = dusk()
+        s.hour = Math.min(21.99, s.hour + dt / 900)
+        if (was !== dusk()) lighting.set(dusk())
+      }
+      progressOrder(dt)
+      snd.update(t, v.distance, v.speed)
+      if (clock > 1) {
+        persist()
+        clock = 0
+      }
+      clock += dt
+    }
+  }
+  function render(dt: number) {
+    let p = drive.pos()
+    if (preview) {
+      const shots = [
+        [[30, 11, 49], [0, 13.5, 0], 43],
+        [[6, 22.5, 18], [3.9, 24.2, 9.2], 43],
+        [[1.4, 1.68, 17], [2.9, 2.9, 7], 58],
+        [[-36, 3, 87], [0, 13, 0], 34],
+      ]
+      let [a, b, f] = shots[angle]
+      cam.set(a as number[], b as number[], f as number)
+      skyline.update(s.hour)
+      lighting.move(new T.Vector3(0, 0, 0))
+    } else {
+      for (let k of kinds) {
+        taskLights[k].intensity = open(k, s.hour) ? (dusk() ? 3.8 : 1.5) : 0
+        stores[k].update(
+          t,
+          order?.kind === k ? progress : -1,
+          !!order?.choice,
+          s.stock[k],
+          open(k, s.hour),
+          order?.qty || 1,
+        )
+      }
+      let parked = []
+      for (let k of ['bike', 'car'] as const) {
+        const { x, z, a } = s[k],
+          o = vehicles[k],
+          use = !intro && s.mode === k
+        o.root.position.set(x, groundHeight(x, z) + 0.006, z)
+        o.root.rotation.y = a
+        o.update(
+          use ? v.distance : 0,
+          use ? v.speed : 0,
+          use ? v.steer : 0,
+          use && (v.brake || v.push),
+          use,
+          use && (v.first || v.push),
+          dusk(),
+        )
+        if (!use) {
+          for (let n of k === 'car' ? [-1, 0, 1] : [-0.5, 0.5])
+            parked.push({ ...offset(s[k], 0, n), r: k === 'car' ? 0.9 : 0.35 })
+        }
+      }
+      person.root.visible = !intro && (s.mode === 'walk' || v.push) && !v.first && !order
+      const walker = v.push ? offset(p, -0.57, -0.035) : p
+      person.root.position.set(walker.x, groundHeight(walker.x, walker.z), walker.z)
+      person.root.rotation.y = p.a
+      if (person.root.visible) person.update(t, v.speed, v.push)
+      const actor = {
+        ...p,
+        r: s.mode === 'walk' ? 0.36 : s.mode === 'bike' ? 0.88 : 1.86,
+        parked,
+        hour: s.hour,
+      }
+      crowd.update(t, dt, dusk(), actor, s.served)
+      if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
+      else if (intro) cam.set([-57.8, 1.91, 2.87], [-38.7, 4.55, -7.05], 61)
+      else
+        cam.update(
+          dt,
+          order?.kind ||
+            (board === 'order' ? (dist(s.person, shops.bun) < 4 ? 'bun' : 'pie') : undefined),
+        )
+      lighting.move(camera.position)
+    }
+    if (!intro && !preview && !board && !hidden && (hudTimer -= dt) <= 0) {
+      hudTimer = 0.1
+      hud()
+    }
+    if (toastTimer > 0 && (toastTimer -= dt) <= 0) show('toast', false)
+    renderer.render(scene, camera)
+    frame++
+  }
+  refresh()
+  if (qs.has('tower')) showTower(true)
+  const samples: number[][] = []
+  const gl = renderer.getContext(),
+    ext = gl.getExtension('WEBGL_debug_renderer_info')
+  if (session)
+    Object.assign(window, {
+      qa: {
+        s,
+        v,
+        drive,
+        action,
+        decode,
+        fresh,
+        cam: (eye: number[], to: number[], fov = 58) => (fixedCam = eye ? [eye, to, [fov]] : undefined),
+        samples,
+        stats: () => ({
+          frame,
+          t,
+          total,
+          board,
+          progress,
+          info: renderer.info.render,
+          mem: renderer.info.memory,
+          renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown',
+          near: nearest(),
+          p: drive.pos(),
+          width: view.width,
+          height: view.height,
+        }),
+        sync() {
+          refresh()
+          persist()
+        },
+      },
+    })
+  render(0)
+  start.disabled = false
+  start.querySelector('span')!.textContent = '进入常山'
+  let last = performance.now(),
+    debt = 0
+  function loop(n: number) {
+    requestAnimationFrame(loop)
+    const ms = Math.max(0, n - last)
+    last = Math.max(last, n)
+    if (paused || document.hidden) return
+    const dt = Math.min(0.115, ms / 1000)
+    debt += dt
+    total += dt
+    while (debt >= 1 / 60) {
+      update(1 / 60)
+      debt -= 1 / 60
+    }
+    render(dt)
+    if (session)
+      samples.push([
+        ms,
+        renderer.info.render.calls,
+        renderer.info.render.triangles,
+        renderer.info.memory.geometries,
+        renderer.info.memory.textures,
+      ])
+  }
+  requestAnimationFrame(loop)
+}
+run().catch((err) => {
+  console.error(err)
+  start.textContent = '加载失败 · 点此重试'
+  start.disabled = false
+  start.onclick = () => location.reload()
+  el('toast').textContent = '请检查 WebGL 2 和本地服务'
+  show('toast', true)
+})

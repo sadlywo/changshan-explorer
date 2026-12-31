@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <meta name="theme-color" content="#293932" />
+    <title>常山漫游 · 白马街区</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="view" aria-label="常山漫游三维街景" tabindex="0"></canvas>
+    <main id="intro">
+      <section>
+        <div class="eyebrow">
+          <svg
+            width="36"
+            height="25"
+            viewBox="0 0 42 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+          >
+            <circle cx="30" cy="7" r="4" fill="#ffb069" stroke="none" />
+            <path d="M2 22 15 6l11 14m-7-9 3-4 13 15m-8-9 4-2 9 11M1 25h39" /></svg
+          >浙江 · 衢州 <i></i> 天马街道
+        </div>
+        <h1>
+          常山漫游<small>白<br />马</small>
+        </h1>
+        <button id="start" disabled>
+          <span>正在铺开街巷…</span
+          ><svg
+            width="24"
+            height="21"
+            viewBox="0 0 24 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M1 10h20m-7-7 7 7-7 7" />
+          </svg>
+        </button>
+        <div class="hint desktop">
+          <kbd>WASD</kbd> 行走　拖动视角　<kbd>E</kbd> 点单　<kbd>F</kbd> 骑车 / 驾驶
+        </div>
+        <div class="hint mobile">左手移动　右手转动视角　靠近后点按互动</div>
+      </section>
+      <footer>白马路一带 · 示意街景　<button id="preview">钟楼预览 ↗</button></footer>
+    </main>
+    <div id="bar">
+      <button id="sun" title="切换清晨和傍晚" aria-label="切换时段"></button
+      ><button id="audio" title="环境音" aria-label="环境音"></button
+      ><button id="pause" hidden title="暂停" aria-label="暂停">Ⅱ</button>
+    </div>
+    <div id="hud" hidden>
+      <div id="loc"></div>
+      <button id="bag"></button>
+      <div id="nav"></div>
+      <button id="prompt" hidden></button>
+    </div>
+    <div id="toast" hidden></div>
+    <div id="dialog" hidden></div>
+    <div id="touch" class="mobile" hidden>
+      <div id="stick"><b></b></div>
+      <button data-key="KeyE">互动</button><button data-key="KeyF">换乘</button
+      ><button data-key="Space">刹车</button><button data-key="KeyC">镜头</button>
+    </div>
+    <div id="tour" hidden>
+      <strong>邮政钟楼 · 形制待核</strong><span>独立样机，位置未定</span
+      ><button id="angle">切换机位</button><button id="back">返回街区</button>
+    </div>
+    <noscript>需要开启 JavaScript 和 WebGL 2 才能进入街区。</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

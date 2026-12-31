@@ -1,0 +1,131 @@
+export type Kind = 'bun' | 'pie'
+export type Mode = 'walk' | 'car' | 'bike'
+export type Pose = { x: number; z: number; a: number }
+export type Food = { name: string; count: number }
+export const fresh = () => ({
+  version: 2,
+  mode: 'walk' as Mode,
+  person: { x: -55, z: -7.02, a: -1.16 },
+  bike: { x: -42, z: 4.27, a: -Math.PI / 2 },
+  car: { x: -20, z: 4.02, a: -Math.PI / 2 },
+  hour: 7.25,
+  day: 1,
+  money: 36,
+  served: 0,
+  stock: { bun: 19, pie: 8 },
+  bag: [] as Food[],
+  quality: 'high',
+  mute: false,
+  volume: 0.6,
+  smooth: false,
+  keys: {} as Record<string, string>,
+})
+export type State = ReturnType<typeof fresh>
+export const choices = { bun: ['辣包子', '鲜肉包'], pie: ['不辣', '微辣', '加辣'] }
+export const price = (kind: Kind, n: number) => (kind === 'bun' ? 2 : 6) * n
+export const open = (kind: Kind, h: number) => (kind === 'bun' ? h >= 5 && h < 12 : h >= 7 && h < 21)
+export function wait(s: State) {
+  if (s.hour >= 12) {
+    s.day++
+    s.hour = 7.25
+    s.stock = { bun: 19, pie: 8 }
+  } else s.hour = 18.4
+}
+export type Order = { kind: Kind; choice: number; qty: number; ticket: number }
+export function validate(s: State, o: Order) {
+  if (
+    !o ||
+    (o.kind !== 'bun' && o.kind !== 'pie') ||
+    !Number.isInteger(o.choice) ||
+    o.ticket !== s.served ||
+    !choices[o.kind][o.choice] ||
+    !Number.isInteger(o.qty) ||
+    o.qty < 1 ||
+    o.qty > (o.kind === 'bun' ? 5 : 1)
+  )
+    return '订单已失效'
+  if (!open(o.kind, s.hour)) return '已收摊，换个时段再来吧'
+  if (s.stock[o.kind] < o.qty) return '余量不足，明早再来吧'
+  if (s.money < price(o.kind, o.qty)) return '零钱不足'
+  return ''
+}
+export function deliver(s: State, o: Order) {
+  const error = validate(s, o)
+  if (error) return error
+  s.money -= price(o.kind, o.qty)
+  s.stock[o.kind] -= o.qty
+  const name = o.kind === 'bun' ? choices.bun[o.choice] : choices.pie[o.choice] + '夹饼'
+  const item = s.bag.find((i) => i.name === name)
+  if (item) item.count += o.qty
+  else s.bag.push({ name, count: o.qty })
+  s.served++
+  return ''
+}
+export function decode(raw: string | null) {
+  try {
+    const s = JSON.parse(raw || '{}'),
+      d = fresh()
+    if (![1, 2].includes(s.version) || !['walk', 'car', 'bike'].includes(s.mode)) throw Error()
+    for (let p of [s.person, s.bike, s.car])
+      if (![p.x, p.z, p.a].every(Number.isFinite) || Math.abs(p.x) >= 137 || p.z >= 96 || p.z <= -126)
+        throw Error()
+    if (
+      !Array.isArray(s.bag) ||
+      s.bag.some(
+        (i: Food) =>
+          typeof i.name !== 'string' ||
+          !Number.isInteger(i.count) ||
+          i.count <= 0 ||
+          !['辣包子', '鲜肉包', '微辣夹饼', '不辣夹饼', '加辣夹饼'].includes(i.name),
+      )
+    )
+      throw Error()
+    if (
+      ![s.money, s.stock.bun, s.stock.pie, s.served].every((n) => Number.isInteger(n) && n >= 0) ||
+      !Number.isFinite(s.hour) ||
+      s.hour < 5 ||
+      s.hour >= 22
+    )
+      throw Error()
+    const out = { ...d, ...s, version: 2 } as State
+    if (
+      !Number.isInteger(out.day) ||
+      out.day < 1 ||
+      !Number.isFinite(out.volume) ||
+      out.volume < 0 ||
+      out.volume > 1 ||
+      !['low', 'high'].includes(out.quality)
+    )
+      throw Error()
+    if (
+      typeof out.mute !== 'boolean' ||
+      typeof out.smooth !== 'boolean' ||
+      !out.keys ||
+      typeof out.keys !== 'object' ||
+      Array.isArray(out.keys) ||
+      Object.entries(out.keys).some(
+        ([k, v]) => !/^\w{1,25}$/.test(k) || typeof v !== 'string' || !/^\w{1,25}$/.test(v),
+      )
+    )
+      throw Error()
+    return out
+  } catch {
+    return fresh()
+  }
+}
+export const slot = 'cs-roam-v2'
+export function save(s: State) {
+  try {
+    localStorage.setItem(slot, JSON.stringify(s))
+    return true
+  } catch {
+    return false
+  }
+}
+export function load() {
+  try {
+    return decode(localStorage.getItem(slot))
+  } catch {
+    return fresh()
+  }
+}

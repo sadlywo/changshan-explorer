@@ -1,0 +1,380 @@
+import * as T from 'three'
+import spec from '../../data/overrides/clock-tower.json'
+import { Batch } from './batch'
+import { canvas, paint, rng, sign, surface } from './materials'
+
+const p = spec.preview
+const pi = Math.PI
+
+// Candidate only. Dimensions are independent of the unverified survey fields.
+export function makeTower(): { root: T.Group; update(hour: number): void } {
+  const root = new T.Group()
+  root.name = spec.id
+  root.userData = { status: '形制待核', renderPolicy: spec.render_policy, camera: p.camera }
+  const shell = new T.Group(),
+    detail = new T.Group()
+  shell.name = '邮政楼 · 样机'
+  detail.name = '门厅、檐下与窗边近景'
+  const lod = new T.LOD()
+  lod.addLevel(detail, 0)
+  lod.addLevel(new T.Group(), p.nearDetailDistance, 0.12)
+  root.add(shell, lod)
+  const b = new Batch(shell),
+    f = new Batch(detail)
+  const bw = p.bayWidth,
+    count = p.baysLeft + p.baysClock + p.baysRight
+  const w = bw * count,
+    d = p.depth,
+    h = p.groundHeight
+  const roof = h + p.officeStoreys * p.storeyHeight
+  const tx = (bw * (p.baysLeft - p.baysRight)) / 2,
+    tw = bw * p.baysClock,
+    tz = d / 2 + 1.05
+  const clockY = roof + p.dialAboveRoof,
+    top = clockY + p.capAboveDial
+  const limestone = surface(p.wallColor, 'wall'),
+    granite = surface('#898d86', 'wall')
+  const green = p.accentColor,
+    cream = '#f5f0de',
+    shadow = '#464e4c',
+    alu = '#c6c9bf'
+  const slate = '#515f60',
+    bronze = '#a5844e',
+    rubber = '#253735',
+    teal = '#344e50'
+  const random = rng(821)
+  const reflection = canvas(256, 192, (c) => {
+    const sky = c.createLinearGradient(0, 0, 28, 192)
+    sky.addColorStop(0, '#eaf6ff')
+    sky.addColorStop(0.52, '#c1d3d6')
+    sky.addColorStop(1, '#899792')
+    c.fillStyle = sky
+    c.fillRect(0, 0, 256, 192)
+    c.fillStyle = '#111e2521'
+    for (let i = 0; i < 7; i++) c.fillRect(i * 45, 100 + random() * 43, 36, 105)
+    c.fillStyle = '#fff8e615'
+    c.beginPath()
+    c.moveTo(115, 0)
+    c.lineTo(231, 0)
+    c.lineTo(72, 192)
+    c.lineTo(46, 192)
+    c.fill()
+  })
+  const glazed = ['#3e575c', '#517078', '#627c80', '#658289', '#516970', '#485e63'].map(
+    (color) => new T.MeshStandardMaterial({ color, map: reflection, roughness: 0.23, metalness: 0.1 }),
+  )
+  const tile = surface('#e7e4d9', 'tile', 11)
+  const stripe = sign(p.sign, green, cream, 5.65, '600')
+  const entryGlass = new T.MeshStandardMaterial({
+    color: '#7a9b9f',
+    map: reflection,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    roughness: 0.12,
+    metalness: 0.14,
+  })
+  const fluorescent = new T.MeshStandardMaterial({
+    color: '#fff4cf',
+    emissive: '#fff7dd',
+    emissiveIntensity: 1.3,
+  })
+  const blind = canvas(128, 128, (c) => {
+    c.fillStyle = '#8da0a0'
+    c.fillRect(0, 0, 128, 128)
+    for (let y = 1; y < 128; y += 6) {
+      c.fillStyle = '#23475566'
+      c.fillRect(0, y, 128, 2)
+      c.fillStyle = '#eae6cc44'
+      c.fillRect(0, y + 2, 128, 1)
+    }
+  })
+  const shutters = new T.MeshStandardMaterial({ map: blind, roughness: 0.45 })
+  const barrier = new T.Group()
+  barrier.name = 'collision'
+  barrier.visible = false
+  root.add(barrier)
+  function collider(x: number, y: number, z: number, width: number, height: number, depth: number) {
+    const body = new T.Mesh(new T.BoxGeometry(width, height, depth), paint(shadow))
+    body.position.set(x, y, z)
+    barrier.add(body)
+  }
+  collider(0, roof / 2, 0, w, roof, d)
+  collider(tx, top / 2, tz - p.drumDepth / 2, tw, top, p.drumDepth)
+  b.box(0, h / 2, 0, w - 0.6, h, d - 0.6, teal)
+  b.box(0, (h + roof) / 2, 0, w - 0.6, roof - h, d - 0.6, granite)
+  b.box(0, 0.13, 0, w + 0.08, 0.26, d + 0.08, slate)
+  b.box(0, h - 0.2, 0, w + 0.35, 0.37, d + 0.35, limestone)
+  b.box(0, h + 0.05, 0, w + 0.2, 0.105, d + 0.2, shadow)
+  b.box(0, roof, 0, w + 0.68, 0.27, d + 0.68, limestone)
+  b.box(0, roof + 0.157, 0, w + 0.7, 0.07, d + 0.7, slate)
+
+  // Each elevation has a recessed ground floor and operable upper sashes.
+  for (let face = 0; face < 4; face++) {
+    const side = face % 2 === 1,
+      a = (face * pi) / 2,
+      reach = (side ? w : d) / 2
+    b.place(Math.sin(a) * reach, 0, Math.cos(a) * reach, a)
+    f.place(Math.sin(a) * reach, 0, Math.cos(a) * reach, a)
+    const span = side ? d : w,
+      bays = side ? Math.round(d / bw) : count,
+      bay = span / bays
+    const left = -span / 2
+    b.box(0, roof + 0.42, -0.095, span, 0.6, 0.19, tile)
+    b.box(0, roof + 0.76, -0.095, span + 0.16, 0.09, 0.27, slate)
+    for (let i = 0; i < bays; i++) {
+      const x = left + bay * (i + 0.5)
+      if (face === 0 && i >= p.baysLeft && i < p.baysLeft + p.baysClock) continue
+      b.box(x, 0.53, -0.06, bay, 0.7, 0.35, granite)
+      b.box(x, 2.28, -0.237, bay, 2.92, 0.11, glazed[(i + face) % 4])
+      b.box(x, 3.76, -0.06, bay, 0.63, 0.36, face === 0 ? green : granite)
+      b.box(x - bay * 0.5 + 0.16, 2, 0, 0.32, 4, 0.38, granite)
+      for (const u of [-0.22, 0.12, 0.45]) f.box(x + bay * u, 2.11, -0.12, 0.055, 2.69, 0.085, alu)
+      f.box(x, 3.07, -0.105, bay, 0.068, 0.09, alu)
+      f.box(x, 0.91, -0.016, bay, 0.08, 0.35, slate)
+      f.box(x, 3.42, 0.08, bay, 0.06, 0.4, alu)
+      for (let j = 0; j < p.officeStoreys; j++) {
+        const sh = p.storeyHeight,
+          base = h + sh * j,
+          cy = base + sh * 0.54
+        b.box(x, base + sh * 0.128, -0.06, bay, sh * 0.256, 0.36, tile)
+        b.box(x, base + sh * 0.91, -0.068, bay, sh * 0.18, 0.334, limestone)
+        const blank = side && (i === 1 || i === bays - 2)
+        const aperture = bay * (blank ? 0.45 : 0.8)
+        for (const edge of [-1, 1])
+          b.box(
+            x + (edge * (bay + aperture)) / 4,
+            cy,
+            -0.056,
+            (bay - aperture) / 2,
+            sh * 0.57,
+            0.4,
+            limestone,
+          )
+        b.box(x, cy, -0.21, aperture, sh * 0.566, 0.125, glazed[Math.floor(random() * glazed.length)])
+        b.box(x, base + 0.258 * sh, 0.005, aperture + 0.1, 0.09, 0.47, alu)
+        b.box(x, base + 0.795 * sh, 0.04, aperture + 0.1, 0.105, 0.47, cream)
+        b.box(x, cy, -0.08, 0.054, sh * 0.55, 0.12, alu)
+        b.box(x, cy + 0.48, -0.074, aperture, 0.054, 0.11, alu)
+        f.box(x, base + sh - 0.044, 0.11, bay, 0.038, 0.05, slate)
+        for (const edge of [-1, 1])
+          f.box(x + edge * (aperture / 2 - 0.043), cy, -0.07, 0.06, sh * 0.57, 0.13, alu)
+        if (!blank && random() < 0.42) {
+          const height = 0.24 + random() * 0.95
+          f.box(
+            x - aperture / 4,
+            cy + 0.848 - height / 2,
+            -0.13,
+            aperture / 2 - 0.11,
+            height,
+            0.022,
+            shutters,
+          )
+        }
+        // A/C units cluster around service and rear elevations.
+        if ((face === 2 || side) && !blank && random() < 0.32) {
+          f.box(x, base + 0.38, 0.33, 0.9, 0.55, 0.4, '#deded3')
+          f.pole(x - 0.15, base + 0.38, 0.545, 0.445, 0.065, slate, pi / 2)
+          for (let k = -3; k <= 3; k++)
+            f.box(x - 0.15, base + 0.38 + k * 0.054, 0.585, 0.41, 0.016, 0.015, alu)
+          for (const u of [-0.33, 0.33]) f.box(x + u, base + 0.085, 0.29, 0.054, 0.06, 0.62, slate)
+        }
+      }
+    }
+    for (const u of [-1, 1]) {
+      b.box(u * (span / 2 - 0.17), roof / 2, -0.095, 0.34, roof, 0.32, limestone)
+      f.pole(u * (span / 2 - 0.36), (roof - 0.24) / 2, 0.21, 0.099, roof - 0.24, '#b5ada2')
+      for (let j = 0; j <= p.officeStoreys; j++)
+        f.pole(u * (span / 2 - 0.36), h - 0.3 + p.storeyHeight * j, 0.21, 0.127, 0.07, slate)
+    }
+  }
+
+  // Flat roof, small plant room and ventilation screens, visible in orbit view.
+  b.place(0, 0, 0)
+  f.place(0, 0, 0)
+  b.box(-w * 0.27, roof + 1.19, -d * 0.17, 6.1, 2.3, 4.2, limestone)
+  b.box(-w * 0.27, roof + 2.43, -d * 0.17, 6.44, 0.21, 4.56, slate)
+  for (const dx of [-1.6, 1.6]) {
+    b.box(-w * 0.27 + dx, roof + 1.39, -d * 0.17 + 2.15, 2, 0.95, 0.15, shadow)
+    for (let j = 0; j < 6; j++)
+      f.box(-w * 0.27 + dx, roof + 0.99 + j * 0.16, -d * 0.17 + 2.26, 2, 0.036, 0.18, alu, -0.27)
+  }
+
+  // Raised stair tower with a single speculative north-independent front dial.
+  b.place(tx, 0, tz)
+  f.place(tx, 0, tz)
+  const dt = p.drumDepth,
+    panelW = tw - 2.05
+  b.box(0, (top + h - 0.85) / 2, -dt / 2 - 0.29, tw - 0.22, top - h - 0.85, dt - 0.58, limestone)
+  // An alcove, with an actual wall behind the translucent entry.
+  b.box(0, 1.86, -1.24, tw - 0.28, 3.7, 0.12, '#c3b9a7')
+  b.box(0, 3.58, -0.56, tw - 0.3, 1.45, 1.32, granite)
+  b.box(0, 0.22, -0.53, tw - 0.35, 0.44, 1.22, granite)
+  for (const e of [-1, 1]) {
+    b.box(e * ((tw + panelW) / 4 - 0.04), 1.79, -0.57, (tw - panelW) / 2 - 0.08, 3.52, 1.18, granite)
+    f.box(e * 1.86, 0.88, -0.79, 1.65, 0.88, 0.43, green)
+    f.box(e * 1.86, 1.34, -0.79, 1.73, 0.065, 0.49, cream)
+    f.box(e * 1.95, 1.54, -0.85, 0.43, 0.29, 0.076, slate)
+    f.box(e * 1.95, 1.384, -0.85, 0.074, 0.13, 0.052, shadow)
+    f.panel(
+      e * 1.84,
+      2.23,
+      -1.154,
+      1.54,
+      0.45,
+      sign(e === 1 ? '包裹寄递' : '邮票零售', green, cream, 3.4),
+    )
+    f.box(e * 1.61, 2.78, -0.61, 1.64, 0.067, 0.15, fluorescent)
+  }
+  for (let i = 0; i < 3; i++) {
+    f.box(0.06, 1.03 + i * 0.32, -1.02, 1.35, 0.24, 0.24, '#b59065')
+    f.box(0.14, 1.03 + i * 0.32, -0.894, 0.044, 0.24, 0.014, '#95714c')
+  }
+  for (const e of [-1, 1]) {
+    b.box(e * (tw / 2 - 0.39), (top - 0.77) / 2, -0.55, 0.78, top - 0.77, 1.61, tile)
+    b.box(e * (tw / 2 - 0.88), (top + h - 1.35) / 2, -0.21, 0.15, top - h - 1.35, 0.54, slate)
+    b.box(e * (tw / 2 - 0.29), 2.15, 0.06, 0.52, 4.27, 0.49, granite)
+    for (let i = 0; i < 4; i++) {
+      b.box(e * (tw / 2 - 0.045), roof + 4.2, -dt * 0.43 - i * 0.59, 0.16, 6.8, 0.36, teal)
+      f.box(e * (tw / 2 + 0.081), roof + 4.2, -dt * 0.43 - i * 0.59 - 0.2, 0.2, 7.15, 0.128, cream)
+    }
+  }
+  for (let j = 0; j <= p.officeStoreys; j++) {
+    const base = h + p.storeyHeight * j
+    b.box(0, base + 1.535, -0.39, panelW, 3.07, 0.42, glazed[1])
+    b.box(0, base + 0.41, -0.108, panelW, 0.66, 0.21, green)
+    for (let i = -3; i <= 3; i++) b.box((i * panelW) / 6, base + 1.57, -0.025, 0.074, 3.14, 0.25, alu)
+    f.box(0, base + 2.59, -0.06, panelW, 0.058, 0.18, alu)
+  }
+  b.box(0, clockY + 0.16, -0.29, panelW, 7.81, 0.56, tile)
+  b.box(0, clockY - p.dialRadius - 0.83, -0.05, tw - 0.73, 0.32, 0.42, slate)
+  b.box(0, clockY - p.dialRadius - 0.63, 0.065, tw - 0.75, 0.12, 0.59, cream)
+  for (let i = 0; i < 4; i++) b.box(0, top - 1.75 + i * 0.24, -0.005, panelW, 0.115, 0.38, slate)
+  b.box(0, top - 0.78, -dt / 2, tw + 0.27, 0.36, dt + 0.69, granite)
+  b.box(0, top - 0.48, -dt / 2, tw + 0.43, 0.29, dt + 0.88, green)
+  b.box(0, top - 0.22, -dt / 2, tw + 0.78, 0.27, dt + 1.2, cream)
+  b.box(0, top - 0.04, -dt / 2, tw + 0.82, 0.08, dt + 1.23, slate)
+  // Vents on the unseen equipment-room elevation remain speculative.
+  for (const edge of [-1, 1]) {
+    const u = edge * tw * 0.33
+    b.box(u, (top + roof) / 2, -dt, 0.34, top - roof - 0.52, 0.31, tile)
+    for (const v of [roof + 3.21, roof + 7.48]) {
+      b.box(edge * 1.24, v, -dt, 1.2, 1.97, 0.15, teal)
+      for (let k = -5; k <= 5; k++)
+        f.box(edge * 1.24, v + k * 0.161, -dt - 0.117, 1.2, 0.042, 0.135, alu, 0.4)
+    }
+  }
+  // Clock ring and radial indices remain geometric at inspection distance.
+  const dial = new T.Group()
+  dial.name = 'clock-face-preview'
+  dial.position.set(tx, clockY, tz + 0.09)
+  root.add(dial)
+  const r = p.dialRadius
+  function disc(radius: number, z: number, thick: number, mat: T.Material) {
+    const mesh = new T.Mesh(new T.CylinderGeometry(radius, radius, thick, 96), mat)
+    mesh.rotation.x = pi / 2
+    mesh.position.z = z
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    dial.add(mesh)
+  }
+  disc(r + 0.34, 0.02, 0.32, paint(slate))
+  disc(r + 0.24, 0.19, 0.12, paint(bronze))
+  disc(r + 0.18, 0.255, 0.095, paint(rubber))
+  disc(
+    r,
+    0.303,
+    0.043,
+    new T.MeshStandardMaterial({ color: '#fff7dd', emissive: '#ffdd89', emissiveIntensity: 0.31 }),
+  )
+  for (let i = 0; i < 60; i++) {
+    const a = (i * pi) / 30,
+      major = i % 5 === 0
+    const depth = major ? 0.295 : 0.104
+    const radial = r - depth * 0.5 - 0.086
+    b.box(
+      Math.sin(a) * radial,
+      clockY + Math.cos(a) * radial,
+      0.454,
+      major ? 0.094 : 0.032,
+      depth,
+      0.049,
+      rubber,
+      0,
+      0,
+      -a,
+    )
+  }
+  function hand(name: string, length: number, width: number, z: number) {
+    const pivot = new T.Group()
+    pivot.name = name
+    const blade = new T.Mesh(new T.BoxGeometry(width, length + 0.2, 0.06), paint('#112c2e'))
+    blade.position.set(0, (length - 0.2) * 0.5, z)
+    blade.castShadow = true
+    pivot.add(blade)
+    dial.add(pivot)
+    return pivot
+  }
+  const hours = hand('hour-hand', r * 0.56, 0.153, 0.445)
+  const minutes = hand('minute-hand', r * 0.82, 0.086, 0.53)
+  disc(0.185, 0.598, 0.107, paint(bronze))
+  disc(0.088, 0.658, 0.05, paint(rubber))
+
+  // Recessed lobby with display panels, overhead canopy, brass door pulls and post box.
+  b.panel(0, 1.67, 0.033, panelW, 2.48, entryGlass)
+  for (let i = -3; i <= 3; i++) {
+    b.box((i * panelW) / 6, 1.78, 0.12, 0.082, 2.63, 0.136, alu)
+    if (Math.abs(i) === 1) f.box((i * panelW) / 6, 2.9, 0.13, 0.15, 0.23, 0.08, green)
+  }
+  for (const y of [0.57, 1.44, 2.66, 3.01])
+    b.box(0, y, 0.124, panelW, 0.073, 0.12, y === 1.44 ? green : alu)
+  for (const e of [-1, 1]) {
+    f.pole(e * 0.119, 1.47, 0.24, 0.046, 0.65, bronze)
+    for (const y of [1.18, 1.75]) f.pole(e * 0.119, y, 0.21, 0.042, 0.094, bronze, pi / 2)
+    f.box(e * (tw / 2 - 0.4), 1.83, 0.357, 0.28, 1.2, 0.055, bronze)
+    for (let i = 0; i < 4; i++)
+      f.box(e * (tw / 2 - 0.4), 1.54 + 0.18 * i, 0.39, 0.134, 0.056, 0.022, rubber)
+  }
+  b.box(0, 3.17, 1.29, tw + 0.45, 0.24, 2.77, slate)
+  b.box(0, 3.72, 2.53, tw + 0.5, 1.09, 0.35, green)
+  b.panel(0, 3.72, 2.712, tw - 0.15, 1, stripe)
+  b.box(0, 4.33, 1.34, tw + 0.65, 0.15, 2.97, alu)
+  for (const e of [-1, 1]) {
+    b.box(e * (tw / 2 + 0.106), 3.72, 1.18, 0.282, 1.09, 2.44, green)
+    b.pole(e * (tw / 2 - 0.41), 1.76, 2.06, 0.257, 2.95, alu)
+    f.pole(e * (tw / 2 - 0.41), 0.67, 2.06, 0.367, 0.77, granite)
+  }
+  for (let i = -3; i <= 3; i++) {
+    f.box(i, 3.032, 1.42, 0.038, 0.035, 2.4, alu)
+    f.pole(i, 3.016, 2.02, 0.14, 0.04, cream)
+  }
+  for (let i = 0; i < 3; i++) {
+    b.box(0, 0.075 + 0.15 * i, 1.59 - 0.185 * i, tw + 0.74 - 0.22 * i, 0.15, 3.4 - 0.37 * i, granite)
+    f.box(0, 0.138 + 0.15 * i, 3.275 - 0.37 * i, tw + 0.74 - 0.22 * i, 0.027, 0.048, alu)
+  }
+  for (const edge of [-1, 1]) {
+    const x = edge * (tw / 2 + 0.057)
+    for (const dz of [1.44, 2.13]) {
+      f.pole(x, 0.928, dz, 0.046, 0.975, alu)
+      f.pole(x, 0.478, dz, 0.099, 0.068, slate)
+    }
+    f.pole(x, 1.41, 1.8, 0.058, 0.91, alu, pi / 2)
+    f.pole(x, 1.194, 2.769, 0.058, 1.26, alu, pi / 2 + 0.4)
+    f.pole(x, 0.577, 3.219, 0.046, 0.83, alu)
+    f.pole(x, 0.178, 3.219, 0.099, 0.067, slate)
+  }
+  const post = -2.26
+  f.box(post, 0.91, 0.75, 0.47, 0.97, 0.44, green)
+  f.box(post, 1.43, 0.75, 0.56, 0.25, 0.51, green)
+  f.box(post, 1.57, 0.75, 0.62, 0.064, 0.58, teal)
+  f.box(post, 1.4, 1.01, 0.389, 0.063, 0.025, rubber)
+  f.panel(post, 1.09, 0.984, 0.32, 0.149, sign('邮筒', green, cream, 2.2))
+  b.finish()
+  f.finish()
+  function update(hour: number) {
+    hours.rotation.z = (-(hour % 12) * pi) / 6
+    minutes.rotation.z = -(hour % 1) * 2 * pi
+  }
+  update(7.25)
+  return { root, update }
+}

@@ -1,0 +1,26 @@
+name: 地点纠错
+description: 指出道路、地标、通行关系、年代或生活细节的偏差
+title: "[地点纠错] "
+body:
+  - type: markdown
+    attributes:
+      value: 公开讨论只写公共街道与建筑信息。请勿上传私人地址、敏感坐标、受限底图、真实人脸、车牌或联系方式。
+  - type: input
+    id: place
+    attributes:
+      label: 游戏里的位置和版本
+      placeholder: 道路、路口、观察方向，页面所示版本或试玩日期
+    validations:
+      required: true
+  - type: textarea
+    id: discrepancy
+    attributes:
+      label: 哪里有偏差
+      description: 请分别描述游戏画面、实际印象和对应年份。记不清之处可留空。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 可核实线索
+      description: 可提供允许公开查阅的原始页面链接、公开路口名称、照片序号或视频时间点。口述记忆也很有价值。

@@ -1,0 +1,57 @@
+{
+  "id": "changshan-clock-001",
+  "display_name": "常山县城钟楼",
+  "candidate": "邮政钟楼",
+  "identification": "unverified",
+  "current_status": "unknown",
+  "evidence": [],
+  "world_position_m": null,
+  "reference_year": null,
+  "building_form": null,
+  "facade_heading_deg": null,
+  "dimensions_m": {
+    "width": null,
+    "depth": null,
+    "height": null
+  },
+  "clock_faces": null,
+  "floors": null,
+  "roof": null,
+  "neighbours": [],
+  "photo_refs": [],
+  "render_policy": "preview_only_until_location_checked",
+  "public_asset_clearance": "pending",
+  "preview": {
+    "purpose": "邮政钟楼候选·形制待核。以下参数只供独立原创样机试验，不能作位置、形制或存续依据。",
+    "unit": "m",
+    "bayWidth": 2.6,
+    "baysLeft": 6,
+    "baysClock": 3,
+    "baysRight": 3,
+    "depth": 15.4,
+    "groundHeight": 4.45,
+    "officeStoreys": 4,
+    "storeyHeight": 3.15,
+    "drumDepth": 6.65,
+    "dialAboveRoof": 7.15,
+    "dialRadius": 2.17,
+    "capAboveDial": 5,
+    "sign": "邮 政 营 业 厅",
+    "wallColor": "#e6e1d4",
+    "accentColor": "#176554",
+    "nearDetailDistance": 90,
+    "camera": {
+      "position": [
+        30,
+        11,
+        49
+      ],
+      "target": [
+        0,
+        13.5,
+        0
+      ],
+      "fov": 43
+    }
+  }
+}

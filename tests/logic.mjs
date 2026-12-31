@@ -1,0 +1,322 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  choices,
+  decode,
+  deliver,
+  fresh,
+  load,
+  open,
+  price,
+  save,
+  slot,
+  validate,
+  wait,
+} from '../src/save/game.ts'
+import {
+  bounds,
+  crossings,
+  groundHeight,
+  inBounds,
+  park,
+  roadDistance,
+  rows,
+  shops,
+  timeSeat,
+} from '../src/world/layout.ts'
+
+const order = (s, kind, choice = 0, qty = 1) => ({ kind, choice, qty, ticket: s.served })
+const roundTrip = (s) => decode(JSON.stringify(s))
+
+function rejected(s, request, reason) {
+  const before = structuredClone(s)
+  assert.match(validate(s, request), reason)
+  assert.match(deliver(s, request), reason)
+  assert.deepEqual(s, before, '拒单不能改变背包、库存、余额或流水号')
+}
+
+test('两摊各自准点开门、收摊，清晨有共同营业时段', () => {
+  for (const [hour, bun, pie] of [
+    [4.99, false, false],
+    [5, true, false],
+    [6.99, true, false],
+    [7, true, true],
+    [11.99, true, true],
+    [12, false, true],
+    [20.99, false, true],
+    [21, false, false],
+  ]) {
+    assert.equal(open('bun', hour), bun)
+    assert.equal(open('pie', hour), pie)
+  }
+  const s = fresh()
+  assert.ok(open('bun', s.hour) && open('pie', s.hour))
+})
+
+test('点单后取消或刷新，未交付的货品不扣款', () => {
+  const s = fresh()
+  const request = order(s, 'bun', 0, 2)
+  assert.equal(validate(s, request), '')
+  assert.equal(validate(s, request), '')
+  assert.deepEqual(s, fresh())
+  assert.deepEqual(roundTrip(s), fresh())
+})
+
+test('两只辣包子与一份不辣夹饼逐笔扣款，重发和读档重发均无效', () => {
+  const s = fresh()
+  assert.equal(price('bun', 2), 4)
+  assert.equal(price('pie', 1), 6)
+  const buns = order(s, 'bun', 0, 2)
+  const simultaneous = order(s, 'pie')
+  assert.equal(deliver(s, buns), '')
+  assert.equal(s.money, 32)
+  assert.deepEqual(s.stock, { bun: 17, pie: 8 })
+  rejected(s, buns, /失效/)
+  rejected(s, simultaneous, /失效/)
+  const pie = order(s, 'pie')
+  assert.equal(deliver(s, pie), '')
+  assert.equal(s.money, 26)
+  assert.equal(s.served, 2)
+  assert.deepEqual(s.stock, { bun: 17, pie: 7 })
+  assert.deepEqual(s.bag, [
+    { name: '辣包子', count: 2 },
+    { name: '不辣夹饼', count: 1 },
+  ])
+  const restored = roundTrip(s)
+  assert.deepEqual(restored, s)
+  rejected(restored, pie, /失效/)
+})
+
+test('不同口味分列，重复购买同一口味会合并', () => {
+  const s = fresh()
+  for (const kind of ['bun', 'pie']) {
+    for (const i of choices[kind].keys()) assert.equal(deliver(s, order(s, kind, i)), '')
+  }
+  assert.equal(deliver(s, order(s, 'bun', 1, 5)), '')
+  assert.deepEqual(s.bag, [
+    { name: '辣包子', count: 1 },
+    { name: '鲜肉包', count: 6 },
+    { name: '不辣夹饼', count: 1 },
+    { name: '微辣夹饼', count: 1 },
+    { name: '加辣夹饼', count: 1 },
+  ])
+  assert.equal(s.money, 4)
+  assert.deepEqual(roundTrip(s), s)
+})
+
+test('数量、口味或流水号非法时不能成交', () => {
+  const s = fresh()
+  for (const qty of [0, -1, 1.5, 6, NaN, Infinity, '2']) {
+    rejected(s, order(s, 'bun', 0, qty), /失效/)
+  }
+  for (const choice of [-1, 0.5, 2, NaN]) rejected(s, order(s, 'bun', choice), /失效/)
+  rejected(s, order(s, 'pie', 1, 2), /失效/)
+  rejected(s, { ...order(s, 'pie'), ticket: 1 }, /失效/)
+})
+
+test('非法摊位和字符串选项不会抛错或被误当成商品', () => {
+  const s = fresh()
+  rejected(s, null, /失效/)
+  rejected(s, order(s, 'unknown'), /失效/)
+  rejected(s, order(s, 'bun', 'toString'), /失效/)
+  rejected(s, order(s, 'pie', 'length'), /失效/)
+  rejected(s, order(s, 'pie', '0'), /失效/)
+})
+
+test('余量不足、售罄、余额不足及恰好付清', () => {
+  const s = fresh()
+  s.stock.bun = 2
+  s.money = 10
+  rejected(s, order(s, 'bun', 1, 3), /余量/)
+  assert.equal(deliver(s, order(s, 'bun', 1, 2)), '')
+  rejected(s, order(s, 'bun'), /余量/)
+  assert.equal(deliver(s, order(s, 'pie', 2)), '')
+  assert.equal(s.money, 0)
+  rejected(s, order(s, 'pie'), /零钱/)
+  assert.deepEqual(roundTrip(s), s)
+})
+
+test('出餐时重查营业状态、余额和库存', () => {
+  const s = fresh()
+  const request = order(s, 'pie')
+  assert.equal(validate(s, request), '')
+  s.hour = 21
+  rejected(s, request, /收摊/)
+  s.hour = 20
+  s.money = 5
+  rejected(s, request, /零钱/)
+  s.money = 6
+  s.stock.pie = 0
+  rejected(s, request, /余量/)
+})
+
+test('同日傍晚不补货，次日清晨才补货，背包和余额保留', () => {
+  const s = fresh()
+  const request = order(s, 'bun')
+  assert.equal(deliver(s, request), '')
+  wait(s)
+  assert.equal(s.day, 1)
+  assert.equal(s.hour, 18.4)
+  assert.equal(s.stock.bun, 18)
+  rejected(s, order(s, 'bun'), /收摊/)
+  assert.equal(deliver(s, order(s, 'pie')), '')
+  const before = roundTrip(s)
+  wait(s)
+  assert.equal(s.day, 2)
+  assert.equal(s.hour, fresh().hour)
+  assert.deepEqual(s.stock, fresh().stock)
+  assert.deepEqual(s.bag, before.bag)
+  assert.equal(s.money, before.money)
+  assert.equal(s.served, before.served)
+  rejected(s, request, /失效/)
+})
+
+test('旧档补齐缺省设置，保留载具、背包、交易流水与位置', () => {
+  const s = fresh()
+  s.mode = 'bike'
+  s.bike.x = 13
+  s.person.z = -9
+  s.car.a = 1.2
+  assert.equal(deliver(s, order(s, 'pie')), '')
+  const old = { ...s, version: 1 }
+  delete old.keys
+  delete old.smooth
+  delete old.volume
+  assert.deepEqual(roundTrip(old), s)
+})
+
+test('空档、损坏文本、越界、未知物品和非法数值恢复为新档', () => {
+  for (const raw of [null, '', '{', 'null', '[]', '{"version":2}']) {
+    assert.deepEqual(decode(raw), fresh())
+  }
+  const s = fresh()
+  s.money = 13
+  for (const bad of [
+    { version: 3 },
+    { mode: 'flight' },
+    { person: null },
+    { car: { ...s.car, a: '0' } },
+    { person: { ...s.person, x: bounds.x + 1 } },
+    { bike: { ...s.bike, z: bounds.north - 1 } },
+    { bag: [{ name: '辣包子', count: 0 }] },
+    { bag: [{ name: '未定义', count: 1 }] },
+    { stock: { bun: -1, pie: 1 } },
+    { hour: 4 },
+    { hour: 22 },
+    { money: -1 },
+    { served: 1.5 },
+  ])
+    assert.deepEqual(roundTrip({ ...s, ...bad }), fresh())
+})
+
+test('坏档校验与地图四边界一致，边界内侧仍能读档', () => {
+  for (const [x, z] of [
+    [bounds.x, 0],
+    [-bounds.x, 0],
+    [0, bounds.north],
+    [0, bounds.south],
+  ]) {
+    for (const key of ['person', 'bike', 'car']) {
+      const s = fresh()
+      s.money = 11
+      s[key] = { x, z, a: 0 }
+      assert.equal(inBounds(x, z), false)
+      assert.deepEqual(roundTrip(s), fresh())
+      s[key] = { x: x * 0.98, z: z * 0.98, a: 0 }
+      assert.equal(inBounds(s[key].x, s[key].z), true)
+      assert.deepEqual(roundTrip(s), s)
+    }
+  }
+})
+
+test('拒绝损坏的日期、音量、画质和键位，允许合法极值', () => {
+  const s = { ...fresh(), money: 11 }
+  for (const bad of [
+    { day: 0 },
+    { day: -3 },
+    { day: 1.5 },
+    { volume: 5 },
+    { volume: -0.1 },
+    { volume: '0.3' },
+    { quality: 3 },
+    { quality: 'other' },
+    { smooth: 0 },
+    { mute: 'false' },
+    { keys: 'k' },
+    { keys: [] },
+    { keys: { KeyW: 1 } },
+    { keys: { KeyW: '' } },
+    { keys: { 'bad key': 'KeyW' } },
+  ])
+    assert.deepEqual(roundTrip({ ...s, ...bad }), fresh())
+  for (const volume of [0, 1]) {
+    const good = { ...s, volume, quality: 'low', keys: { KeyW: 'ArrowUp' } }
+    assert.deepEqual(roundTrip(good), good)
+  }
+})
+
+test('本机读写保留行车状态和设置，存储不可用时不崩溃', (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
+    else delete globalThis.localStorage
+  })
+  const data = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => data.set(key, value),
+    },
+  })
+  const s = fresh()
+  s.mode = 'car'
+  s.car.x = 71
+  s.volume = 0.2
+  s.mute = true
+  s.keys = { KeyW: 'ArrowUp' }
+  assert.equal(save(s), true)
+  assert.deepEqual(JSON.parse(data.get(slot)), s)
+  assert.deepEqual(load(), s)
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new Error('未开放本机存储')
+    },
+  })
+  assert.equal(save(s), false)
+  assert.deepEqual(load(), fresh())
+})
+
+test('购物点、座椅与公园在人行面，车辆初始位置在路面，均处于边界内', () => {
+  const s = fresh()
+  for (const { x, z } of [shops.bun, shops.pie, timeSeat, park, s.person]) {
+    assert.ok(inBounds(x, z))
+    assert.equal(groundHeight(x, z), 0.12)
+  }
+  for (const { x, z } of [s.bike, s.car]) {
+    assert.ok(inBounds(x, z))
+    assert.equal(groundHeight(x, z), 0)
+  }
+  for (const [x, z] of [
+    [bounds.x, 0],
+    [-bounds.x, 0],
+    [0, bounds.north],
+    [0, bounds.south],
+  ]) {
+    assert.equal(inBounds(x, z), false)
+  }
+})
+
+test('路口共用路面，路缘高度左右连续', () => {
+  for (const x of crossings)
+    for (const z of rows) {
+      assert.equal(roadDistance(x, z), 0)
+      assert.equal(groundHeight(x, z), 0)
+      for (const sign of [-1, 1]) {
+        assert.equal(groundHeight(x + sign * 5, z + 10), 0)
+        assert.ok(Math.abs(groundHeight(x + sign * 5.1, z + 10) - 0.06) < 1e-9)
+        assert.equal(groundHeight(x + sign * 5.3, z + 10), 0.12)
+      }
+    }
+})

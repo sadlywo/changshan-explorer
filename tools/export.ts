@@ -1,0 +1,33 @@
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { makeTower } from '../src/world/tower'
+import { makeVehicle } from '../src/vehicles'
+import { createStall } from '../src/shops'
+import { district } from '../src/world/district'
+import * as T from 'three'
+export async function exportModel(name: string) {
+  let root: T.Group
+  if (name === 'tower-preview') root = makeTower().root
+  else if (name === 'bike' || name === 'car') root = makeVehicle(name).root
+  else if (name === 'bun' || name === 'pie') root = createStall(name).root
+  else {
+    root = district()
+    for (const o of [...root.children]) {
+      if (o instanceof T.Mesh && o.material.isShaderMaterial) root.remove(o)
+    }
+  }
+  root.traverse((o) => {
+    if (o instanceof T.Points) o.visible = false
+  })
+  root.name = name
+  root.updateMatrixWorld(true)
+  const data = (await new GLTFExporter().parseAsync(root, {
+    binary: true,
+    onlyVisible: true,
+    maxTextureSize: 1024,
+  })) as ArrayBuffer
+  const anchor = document.createElement('a')
+  anchor.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
+  anchor.download = name + '.glb'
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 5000)
+}
