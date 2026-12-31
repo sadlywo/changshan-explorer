@@ -1,5 +1,7 @@
 # 常山漫游
 
+**[进入常山 · 在线试玩](https://sadlywo.github.io/changshan-explorer/)**　·　[查看钟楼样机](https://sadlywo.github.io/changshan-explorer/?tower)　·　[操作说明](#怎么玩)
+
 在浙江常山的街头吃一顿早饭。步行到阿满包子铺，骑车去白马公园，再开过十字路口，去巷口买一份夹饼。也可以直接散步到江边，看天色慢慢暗下来。
 
 **当前为原创示意街区试玩版。** 推荐使用支持 WebGL 2 的电脑浏览器，手机请横屏。无需登录或地图密钥。
