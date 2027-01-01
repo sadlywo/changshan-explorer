@@ -1,3 +1,4 @@
+import { templeAt } from './templeFloor.ts'
 import { destinations } from './destinations.ts'
 import { onHill, terraceRise } from './hillProfile.ts'
 import { huoranHeight } from './tashanFloor.ts'
@@ -13,6 +14,12 @@ export function local(x: number, z: number, a: number, u: number, v: number) {
   return { x: x + u * Math.cos(a) + v * Math.sin(a), z: z - u * Math.sin(a) + v * Math.cos(a), a }
 }
 const titleRadius: Record<string, number> = {
+  huayan: 26,
+  cheng: 20,
+  wugu: 14,
+  gym: 32,
+  station: 34,
+  mall: 25,
   tangxi: 34,
   huoran: 6,
   academy: 10,
@@ -157,10 +164,12 @@ export class Network {
     } of destinations) {
       const q = this.sites[key]
       if (!q) continue
-      const i = this.stops.length
+      const existing = this.stops.findIndex((s) => s.name === name)
+      const i = existing >= 0 ? existing : this.stops.length
       this.extraStops.set(key, i)
       this.pitch.set(i, pitch)
-      add(name, note, local(q.x, q.z, q.a, u, v))
+      if (existing >= 0) this.stops[i] = { name, note, ...local(q.x, q.z, q.a, u, v) }
+      else add(name, note, local(q.x, q.z, q.a, u, v))
     }
   }
   at(x: number, z: number) {
@@ -194,7 +203,12 @@ export class Network {
   inside(x: number, z: number) {
     const [l, t, r, b] = this.data.bounds
     if (x <= l + 2 || x >= r - 2 || z <= t + 2 || z >= b - 2) return false
-    if (this.expoAt(x, z) || (this.sites.tashanGate && onHill(this.sites.pagoda, x, z))) return true
+    if (
+      templeAt(this.sites.huayan, x, z) !== undefined ||
+      this.expoAt(x, z) ||
+      (this.sites.tashanGate && onHill(this.sites.pagoda, x, z))
+    )
+      return true
     const wet = this.wet(x, z)
     let near = false
     for (const s of this.at(x, z)) {
@@ -205,6 +219,19 @@ export class Network {
     return near && !wet
   }
   y(x: number, z: number) {
+    const station = this.sites.station
+    if (station && Math.abs(x - station.x) < 49 && Math.abs(z - station.z) < 49) {
+      const dx = x - station.x,
+        dz = z - station.z,
+        c = Math.cos(station.a),
+        s = Math.sin(station.a)
+      const u = dx * c - dz * s,
+        v = dx * s + dz * c
+      if (Math.abs(u) < 43.94 && v >= 6.2 && v <= 13.86)
+        return 0.133 + Math.min(9, Math.max(0, (13.86 - v) / 0.449)) * 0.163
+    }
+    const floor = templeAt(this.sites.huayan, x, z)
+    if (floor !== undefined) return floor
     const hill = this.sites.tashanGate && onHill(this.sites.pagoda, x, z)
     if (hill) {
       let y = 0.12 + hill.up + huoranHeight(this.sites.huoran, x, z)

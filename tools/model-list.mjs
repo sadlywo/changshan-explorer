@@ -15,7 +15,13 @@ export const monuments = [
   'expo',
   'lize',
   'tangxi',
+  'station',
+  'gym',
+  'mall',
+  'huayan',
+  'cheng',
+  'wugu',
 ]
 export const models = process.argv.includes('--landmarks')
   ? monuments
-  : ['bike', 'car', 'bun', 'pie', 'tower-preview', 'district', ...monuments]
+  : ['bike', 'car', 'bun', 'pie', 'tower-preview', 'district', 'walker', 'elder', ...monuments]

@@ -82,6 +82,9 @@ export class Batch {
     if (ix) for (let i = 0; i < ix.count; i++) this.indices.push(base + ix.getX(i))
     else for (let i = 0; i < pos.count; i++) this.indices.push(base + i)
   }
+  surface(g: T.BufferGeometry, c: number) {
+    this.add(g, c, [0, 0, 0], [1, 1, 1])
+  }
   box(c: number, p: V, s: V, rot?: V, r = 0) {
     const g = r
       ? shape('round' + r, () => new RoundedBoxGeometry(1, 1, 1, 1, r))

@@ -177,7 +177,7 @@ export function makeBike(variant = 0) {
   fork.rod(metal, [0, 0.719, -0.242], [0, 0.719, -0.179], 0.038)
   fork.rod(0xfff7d9, [0, 0.719, -0.25], [0, 0.719, -0.242], 0.033)
   fork.mesh(steerAxis, enamel, '车把与前篮')
-  const rider = rig(2 + variant, !variant ? 'driver' : variant === 1 ? 'courier' : 'commuter', true)
+  const rider = rig(variant ? 2 + variant : 94, variant === 1 ? 'courier' : 'commuter', true)
   lean.add(rider.root)
   const pedals = [-1, 1].map((s) => {
     const group = node(lean, s < 0 ? 'pedalLeft' : 'pedalRight', crank)

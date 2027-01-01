@@ -8,6 +8,24 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 六处建筑与街上的人
+
+| [常山站](https://sadlywo.github.io/changshan-explorer/?spot=station) | [紫港体育馆](https://sadlywo.github.io/changshan-explorer/?spot=gym) | [东方广场](https://sadlywo.github.io/changshan-explorer/?spot=mall) |
+| --- | --- | --- |
+| [![常山站](docs/screens/station-hall.jpg)](docs/screens/station-hall.jpg) | [![紫港体育馆](docs/screens/gym-aerial.jpg)](docs/screens/gym-aerial.jpg) | [![东方广场](docs/screens/mall-front.jpg)](docs/screens/mall-front.jpg) |
+| [华严寺](https://sadlywo.github.io/changshan-explorer/?spot=huayan) | [程氏民居](https://sadlywo.github.io/changshan-explorer/?spot=cheng) | [五谷殿节孝坊](https://sadlywo.github.io/changshan-explorer/?spot=wugu) |
+| [![华严寺](docs/screens/huayan-gate.jpg)](docs/screens/huayan-gate.jpg) | [![程氏民居](docs/screens/cheng-dusk.jpg)](docs/screens/cheng-dusk.jpg) | [![五谷殿节孝坊](docs/screens/wugu-front.jpg)](docs/screens/wugu-front.jpg) |
+
+点击地名从对应地点出发。常山站可从花坛旁登上台阶，站房、体育馆和商场主要展示外观。沿华严寺的十级石阶穿过天王殿，或从新建巷走进程氏民居的两座天井。五谷殿节孝坊位于游戏地图北侧，距离经过压缩，原坊形制待考。
+
+建筑资料与还原边界见[常山站](docs/常山站详模.md)、[紫港体育馆](docs/紫港体育馆详模.md)、[东方广场](docs/东方广场详模.md)、[华严寺](docs/华严寺详模.md)、[程氏民居](docs/程氏民居详模.md)、[五谷殿节孝坊](docs/五谷殿节孝坊详模.md)。
+
+| 站前广场 | 骑行 | 包子铺 |
+| --- | --- | --- |
+| ![玩家](docs/screens/traveller.jpg) | ![骑行](docs/screens/cycle.jpg) | ![包子铺](docs/screens/steamer.jpg) |
+
+进场后按 **C** 切到第三人称，走动、停步、骑行或换乘，观察角色的步态和手脚位置。[人物模型与动作](docs/人物模型与动作.md)记录玩家、行人、配送员和摊主的近景、步态检查及导出方式。
+
 ## 新增九处地标
 
 建议从塔山公园大门出发。沿花坛两边的石阶走到文峰塔，左转去豁然亭，右转去看竹篱后的书画院。按 **M** 可以换到其他地点。试着在黄昏穿过德川行的天井，或走到傥溪桥中央，按 **E** 保存纪念明信片。
@@ -65,7 +83,7 @@
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-公开版设有 31 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 34 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -120,6 +138,8 @@ node tests/city-views.mjs
 node tests/city-landmarks.mjs
 node tests/city-thresholds.mjs
 node tests/city-explore.mjs
+node tests/city-people.mjs
+node tests/portraits.mjs
 node tests/landmark-cards.mjs
 # 下列脚本回归旧版白马街区
 npm run test:e2e
@@ -129,10 +149,10 @@ npm run shots
 npm run test:perf
 ```
 
-- 城区版的路径检查验证两套路网、三种碰撞范围和 93 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
+- 城区版的路径检查验证两套路网、三种碰撞范围和 102 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 22 个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 16 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 30 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 22 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

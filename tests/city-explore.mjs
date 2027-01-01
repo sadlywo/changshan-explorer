@@ -7,6 +7,12 @@ const walks = []
 try {
   await p.click('#start')
   for (const [key, end] of [
+    ['station', 11.26],
+    ['gym', 17.35],
+    ['mall', 17.05],
+    ['wugu', -8.5],
+    ['cheng', -9.7],
+    ['huayan', -10.5],
     ['tashanGate', -23.5],
     ['huoran', -0.1],
     ['academy', 7.05],
@@ -58,6 +64,8 @@ try {
     await snap(key + '-inside')
     assert.ok(Math.abs(start.u - reach.u) < 0.15)
     if (key === 'tashanGate') assert.ok(start.y < 0.14 && Math.abs(reach.y - 5.24) < 0.01)
+    if (key === 'station') assert.ok(reach.y > 1.05)
+    if (key === 'huayan') assert.ok(start.y < 0.14 && Math.abs(reach.y - 1.82) < 0.01)
     if (key === 'huoran') assert.ok(Math.abs(reach.y - 5.386) < 0.01)
     if (key === 'academy') assert.ok(reach.y >= 5.24)
     walks.push({ key, start, reach })

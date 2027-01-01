@@ -207,6 +207,9 @@ export function buildWorld(net: Network) {
             'oldtown',
             'post',
             'wenfeng',
+            'cheng',
+            'huayan',
+            'wugu',
             'corner',
             'tangxi',
             'lize',
@@ -222,6 +225,7 @@ export function buildWorld(net: Network) {
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
             if (key === 'tangxi') return Math.abs(side) < 17 && Math.abs(forward) < 42
+            if (key === 'huayan') return Math.abs(side) < 34 && Math.abs(forward) < 48
             if (key === 'expo') return Math.abs(side) < 94 && Math.abs(forward) < 98
             if (key === 'library') return Math.abs(side) < 31 && Math.abs(forward) < 42
             if (key === 'pagoda' && net.sites.tashanGate)

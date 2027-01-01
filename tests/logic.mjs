@@ -331,7 +331,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 31)
+  assert.equal(net.stops.length, 34)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
@@ -351,9 +351,9 @@ test('演示街区的独立地标、门面和步行落点', () => {
   }
 })
 
-test('九个新景点可从街面抵达，明信片点位显示建筑名', () => {
+test('精修地标可从街面抵达，明信片点位显示建筑名', () => {
   const net = new Network(district)
-  assert.equal(net.extraStops.size, 9)
+  assert.equal(net.extraStops.size, 15)
   assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
   for (const {
     key,

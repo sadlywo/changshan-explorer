@@ -1,6 +1,12 @@
 import type { Landmark } from './landmarkShapes'
 import { beimen, pavilion } from './landmarkOldTown'
-import { gym, mall, museum, station } from './landmarkPublic'
+import { museum } from './landmarkPublic'
+import { gym } from './gym'
+import { mall } from './mall'
+import { station } from './station'
+import { huayan } from './huayan'
+import { cheng } from './cheng'
+import { wugu } from './wugu'
 import { wenchang } from './wenchang'
 import { heritage } from './heritage'
 import { tangxi } from './tangxi'
@@ -15,6 +21,9 @@ import { park, wenfeng } from './landmarkGreen'
 
 /** Local lots only. Position, orientation and collision registration belong to the district. */
 export const landmarks: Record<string, Landmark> = {
+  huayan,
+  cheng,
+  wugu,
   tangxi,
   lize,
   academy,

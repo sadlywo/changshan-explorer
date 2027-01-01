@@ -48,6 +48,5 @@ export function scenicViews(net: Network): Vista[] {
       .map((d) => at(d.key, net.extraStops.get(d.key)!, d.name, d.eye, d.look, d.fov)),
     existing('bridge', 8, 0),
     existing('baima', 0, 3),
-    existing('station', 11, 4),
   ]
 }

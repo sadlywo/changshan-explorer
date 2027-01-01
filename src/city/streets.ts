@@ -139,6 +139,9 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
     return true
   }
   const setbacks: Record<string, number> = {
+    huayan: 18,
+    cheng: 11,
+    wugu: 10,
     expo: 18,
     library: 26,
     citrus: 13,
@@ -153,6 +156,9 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
   const asset = (x: number, z: number, a: number, kind: string, name = '') => {
     if (!spaced(x, z)) return
     for (const k of [
+      'huayan',
+      'cheng',
+      'wugu',
       'beimen',
       'mall',
       'museum',

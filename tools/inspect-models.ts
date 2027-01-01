@@ -1,6 +1,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   Box3,
+  SkinnedMesh,
+  MeshStandardMaterial,
   Vector3,
   Scene,
   PerspectiveCamera,
@@ -11,6 +13,7 @@ import {
 } from 'three'
 export async function inspect(name: string) {
   const { scene } = await new GLTFLoader().loadAsync('/output/models/' + name + '.glb')
+  scene.updateMatrixWorld(true)
   const bounds = new Box3().setFromObject(scene)
   const size = bounds.getSize(new Vector3()).toArray()
   let nodes = 0
@@ -18,7 +21,45 @@ export async function inspect(name: string) {
     if ((o as any).isMesh) nodes++
   })
   if (!nodes || !size.every((x) => Number.isFinite(x) && x > 0)) throw Error('无法读取 ' + name)
+  if (name === 'walker' || name === 'elder') {
+    const mesh = scene.getObjectByProperty('isSkinnedMesh', true)
+    if (!(mesh instanceof SkinnedMesh)) throw Error('缺少人物蒙皮 ' + name)
+    const { skeleton, material, geometry } = mesh
+    if (
+      !(material instanceof MeshStandardMaterial) ||
+      !material.vertexColors ||
+      !geometry.attributes.color
+    ) {
+      throw Error('人物材质丢失 ' + name)
+    }
+    const head = skeleton.getBoneByName('head')
+    if (
+      !head ||
+      skeleton.bones.length !== 15 ||
+      head.getWorldPosition(new Vector3()).y < 1.25 ||
+      size[1] < 1.46 ||
+      size[1] > 1.95 ||
+      Math.abs(bounds.min.y) > 0.04
+    ) {
+      throw Error('人物站姿异常 ' + name)
+    }
+    const vertex = new Vector3(),
+      rest = new Vector3()
+    for (let i = 0; i < geometry.attributes.position.count; i++) {
+      mesh.getVertexPosition(i, vertex)
+      rest.fromBufferAttribute(geometry.attributes.position, i)
+      if (!(vertex.distanceTo(rest) < 0.0001)) throw Error('骨骼绑定偏移 ' + name)
+    }
+  }
   const views: Record<string, number[]> = {
+    walker: [0.86, 1.17, -3.16, 0.86, 35],
+    elder: [0.86, 1.17, -3.03, 0.79, 35],
+    station: [18, 18, 87, 9, 45],
+    gym: [-31, 45, 37, 7, 40],
+    mall: [33, 16, 92, 30, 46],
+    huayan: [4, 22, 67, 4, 46],
+    cheng: [9, 12, 41, 3.7, 42],
+    wugu: [-6, 4, 16, 4, 43],
     academy: [-4, 3.1, 21, 3.3, 46],
     library: [0, 5, 45, 11, 49],
     citrus: [-4, 4, 43, 12, 49],
@@ -46,7 +87,8 @@ export async function inspect(name: string) {
     cam.lookAt(0, h, 0)
     world.background = new Color('#dce7e9')
     const sun = new DirectionalLight('#fff4d8', 2.8)
-    sun.position.set(-45, 66, 49)
+    if (name === 'walker' || name === 'elder') sun.position.set(-32, 36, -55)
+    else sun.position.set(-45, 66, 49)
     world.add(scene, sun, new HemisphereLight('#daeaff', '#ded2b7', 1.69))
     const renderer = new WebGLRenderer({ antialias: true })
     renderer.setSize(960, 600)

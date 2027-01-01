@@ -218,6 +218,13 @@ place('post', -808, 324, 34, 18)
 for area in [reserve(-808,335,45,12), reserve(-828,324,6,18)]:
     reservations.append(area)
     plazas.append(area)
+# The temple forecourt links to the southern street. The memorial arch
+# is a compressed outlying stop in the north, not a surveyed position.
+places.extend([['huayan',-1374,982,0,64,76],['cheng',-786,-131,0,19,38],['wugu',-1331,-1472,0,14,7]])
+reservations.extend([reserve(-1374,982,72,84),reserve(-786,-131,23,52),reserve(-1331,-1472,32,38)])
+for court in [reserve(-1374,1028,12,35), reserve(-786,-104,12,14), reserve(-1331,-1464,10,42)]:
+    reservations.append(court)
+    plazas.append(court)
 place('gym', -115, -1112, 54, 41)
 place('mall', 726, -1242, 48, 31)
 place('station', 2812, -2058, 96, 44)

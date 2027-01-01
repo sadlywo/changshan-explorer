@@ -1,4 +1,5 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { standingPerson } from './person-export'
 import { standalone } from './landmark-export'
 import { makeTower } from '../src/world/tower'
 import { makeVehicle } from '../src/vehicles'
@@ -25,9 +26,16 @@ export async function exportModel(name: string) {
       'expo',
       'lize',
       'tangxi',
+      'station',
+      'gym',
+      'mall',
+      'huayan',
+      'cheng',
+      'wugu',
     ].includes(name)
   )
     root = standalone(name)
+  else if (name === 'walker' || name === 'elder') root = standingPerson(name)
   else if (name === 'tower-preview') root = makeTower().root
   else if (name === 'bike' || name === 'car') root = makeVehicle(name).root
   else if (name === 'bun' || name === 'pie') root = createStall(name).root

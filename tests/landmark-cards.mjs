@@ -21,6 +21,12 @@ try {
     ['expo', '文化博览中心'],
     ['lize', '里择祠'],
     ['tangxi', '傥溪桥'],
+    ['station', '常山站'],
+    ['gym', '紫港体育馆'],
+    ['mall', '东方广场'],
+    ['huayan', '华严寺'],
+    ['cheng', '程氏民居'],
+    ['wugu', '五谷殿节孝坊'],
   ]) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(key)) continue
     const url = new URL(base)

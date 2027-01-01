@@ -15,6 +15,12 @@ type Souvenir = {
 }
 
 const captions: Record<string, string> = {
+  huayan: '石崆古樟',
+  wugu: '形制示意',
+  cheng: '巷里双天井',
+  gym: '紫港弧顶',
+  station: '山城站台',
+  mall: '东方街角',
   tangxi: '明川旧渡',
   dechuan: '商行与天井',
   expo: '胡柚花开',

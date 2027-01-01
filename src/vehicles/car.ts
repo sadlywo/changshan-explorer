@@ -311,7 +311,7 @@ export function makeCar(variant = 0) {
   brake.mesh(root, stop, '制动灯')
   reverse.mesh(root, back, '倒车灯')
   head.mesh(root, lamps, '近光灯')
-  const driver = rig(2 + variant, variant ? 'resident' : 'driver')
+  const driver = rig(variant ? 2 + variant : 94, variant ? 'resident' : 'driver')
   root.add(driver.root)
   driver.pose([-0.354, 0.539, 0.178], -0.056, 0, (i) => [
     [-0.35 + i * 0.091, 0.293, -0.379],

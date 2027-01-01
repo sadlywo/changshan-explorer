@@ -139,7 +139,8 @@ async function run() {
   function labelView() {
     if (!net) return
     const title = vistas[vista].view[3]
-    const note = vistas[vista].key === 'post' ? ' · 形制待核' : ''
+    const note =
+      vistas[vista].key === 'post' ? ' · 形制待核' : vistas[vista].key === 'wugu' ? ' · 形制示意' : ''
     el('vistaCity').textContent = String(vista + 1).padStart(2, '0') + '　' + title + note + '　→'
     start.querySelector('span')!.textContent = selectedView ? '从' + title + '出发' : '进入常山'
   }
@@ -202,7 +203,7 @@ async function run() {
       net &&
       !preview &&
       innerWidth / innerHeight > 1.2 &&
-      !['station', 'bridge', 'baima'].includes(vistas[vista].key)
+      !['station', 'bridge', 'baima', 'gym', 'mall'].includes(vistas[vista].key)
     ) {
       const wide = ['library', 'lize', 'expo', 'tangxi'].includes(vistas[vista].key)
       const shift = wide

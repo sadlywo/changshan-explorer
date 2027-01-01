@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { creekBanks } from './creek'
+import { tree } from './landmarkGreen'
 import { towerPark } from './towerPark'
 import { Batch, block } from '../world/batch'
-import { rng, sign, tile, grass, light, parkTile } from '../world/materials'
+import { rng, sign, tile, grass, light, parkTile, leaves } from '../world/materials'
 import { local, project, type Network } from './network'
 import type { CityData } from './types'
 import type { Ornament } from './streets'
@@ -119,6 +120,39 @@ export function landscape(net: Network, town: T.Group, allowed: Free, put: (o: O
       if (Math.abs(u) < 5 || Math.abs(v) < 5 || (Math.abs(u) < 13 && v > 0 && v < 33)) continue
       const q = local(p.x, p.z, p.a, u, v)
       grow(q.x, q.z)
+    }
+  }
+  const arch = net.sites.wugu
+  if (arch) {
+    b.place(arch.x, 0, arch.z, arch.a)
+    for (const s of [-1, 1]) {
+      for (const [u, v, h] of [
+        [5.64, -2.37, 7],
+        [5.27, -8, 9.42],
+        [6.01, 2.9, 5.65],
+        [4.19, -11, 8.16],
+      ]) {
+        tree(b, u * s, v, h, Math.floor(823 * u + 178 * s))
+        const q = local(arch.x, arch.z, arch.a, u * s, v)
+        block(q.x, q.z, 0.36, 0.36, h, arch.a)
+      }
+      for (let j = 0; j < 31; j++) {
+        const x = s * (4.28 + r() * 1.23),
+          z = -11 + r() * 10
+        b.sphere(x, 0.424, z, 1.83, 0.921 + r() * 0.4, 1.33, j % 2 ? '#546836' : '#758347')
+        for (let k = 0; k < 4; k++)
+          b.panel(
+            x + 0.57 * Math.cos(k * 1.6),
+            0.831,
+            z + 0.51 * Math.sin(k * 1.6),
+            1.36,
+            1.12,
+            leaves,
+            k * 1.55,
+            -0.71,
+            '#698344',
+          )
+      }
     }
   }
   const gym = net.sites.gym
