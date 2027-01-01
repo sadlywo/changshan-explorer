@@ -195,9 +195,9 @@ export function buildWorld(net: Network) {
     for (let u = 1; u < s.l; u += 7 + random() * 8)
       for (const side of [-1, 1]) {
         const p = local(s.x, s.z, s.a, u, side * (s.r.w + s.r.s + 3.8 + random() * 15))
-        // Leave the station plaza and the central park path clear.
+        // Keep approaches to public buildings and the park clear of extra trees.
         if (
-          ['park', 'station', 'museum'].some((key) => {
+          ['park', 'station', 'museum', 'beimen'].some((key) => {
             const place = net.sites[key]
             const dx = p.x - place.x,
               dz = p.z - place.z
