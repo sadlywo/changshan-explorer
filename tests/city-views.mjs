@@ -12,7 +12,9 @@ try {
   await p.click('#start')
   await p.waitForTimeout(480)
   await snap('foot')
-  const tests = (process.env.STOPS || '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16').split(',').map(Number)
+  const tests = process.env.STOPS
+    ? process.env.STOPS.split(',').map(Number)
+    : await p.evaluate(() => qa.net.stops.map((_, i) => i))
   const rows = []
   for (let i of tests) {
     const mark = await p.evaluate((i) => [qa.jump(i, 'walk'), qa.net.stops[i].name, qa.s.person], i)

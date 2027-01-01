@@ -4,9 +4,36 @@
 
 清晨从白马路出发，买一笼辣包子，穿过北门的灯笼巷，骑车过江。天色晚了，可以坐在滨江的长椅上看桥灯亮起来。
 
-![城区版实机画面，常山大桥与江岸](docs/screens/city-intro.jpg)
+![城区版实机画面，文昌阁与侧楼](docs/screens/city-intro.jpg)
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
+
+## 老城一日
+
+| [邮政钟楼](https://sadlywo.github.io/changshan-explorer/?spot=post) | [文峰广场](https://sadlywo.github.io/changshan-explorer/?spot=wenfeng) |
+| --- | --- |
+| [![邮政钟楼演示](docs/screens/city-post.jpg)](docs/screens/city-post.jpg) | [![天马和十二瓣喷泉](docs/screens/city-square.jpg)](docs/screens/city-square.jpg) |
+| [红旗街](https://sadlywo.github.io/changshan-explorer/?spot=oldtown) | [十字街百货大楼](https://sadlywo.github.io/changshan-explorer/?spot=corner) |
+| [![红旗街的老照相馆](docs/screens/city-studio.jpg)](docs/screens/city-studio.jpg) | [![临街转角的百货大楼](docs/screens/city-department.jpg)](docs/screens/city-department.jpg) |
+
+点上面的地名，再点带有地名的出发按钮。走到邮筒、天马石座或照相馆门口，按 **E** 或点「制作纪念明信片」，即可保存当前时段的游戏街景。照片和游戏时间在浏览器中合成，不会上传。按 **T** 切到黄昏，可以再拍一张亮灯的街景。
+
+- [邮政钟楼](docs/邮政钟楼模型.md)的钟针随游戏时间走动。西侧自行车站和服务亭取材于 2015 年的站点表。钟楼位置与建筑形制待核。
+- [文峰广场](docs/文峰广场详模.md)的十二瓣铺装、两级水池与弧廊参考不同时期的照片。穿过喷水的地面，绕到天马背后看老城区。
+- [红旗街和大街](docs/老城街面详模.md)沿街有 18 家独立店面。沿照相馆往街口走，留意削角的百货大楼、旧广告和橱窗。老城街景融合不同时期的建筑，店铺暂不开放内部。
+
+## 地标漫游
+
+点首页右下角的景名切换实机画面，再点出发按钮。也可以在地址末尾加下表中的参数，直接预览相应地点。进场后按 H 隐藏界面，按 T 切换时段。
+
+| 位置 | 入口参数 | 可以走到哪里 |
+| --- | --- | --- |
+| 文昌阁 | `?spot=wenchang` | 从石阶登上台基，绕到侧楼看重檐和檐铃 |
+| 方文彬故居 | `?spot=heritage` | 跨过门槛，沿前天井和正厅穿过月洞门，到后院看茶桌 |
+| 观澜门 | `?spot=beimen` | 在北门老街看城台门额，穿过砖券看黄昏的灯笼巷 |
+| 文峰塔 | `?spot=pagoda` | 从塔山公园走到石基，近看砖檐和交错的券门 |
+
+建筑外观参考了[文昌阁外景](https://www.sohu.com/a/807847528_121123845)、[方文彬故居东门](https://commons.wikimedia.org/wiki/File:Former_Residence_of_Fang_Wenbin_04_2025-12.jpg)、[北门街报道](https://www.sohu.com/a/919666480_121627717)与[文峰塔实拍](https://commons.wikimedia.org/wiki/File:The_Wenfeng_Pagoda_in_Changshan_03_2025-12.jpg)。游戏模型与材质由代码生成。地块位置、庭院布局、背面和附属建筑细部均有推估。
 
 ## 从哪里出发
 
@@ -15,13 +42,14 @@
 | 推荐行程 | 沿途看点 |
 | --- | --- |
 | 白马路 → 白马公园 → 巷口夹饼 | 在两家早餐摊挑口味、等出餐、查看背包，或坐一会儿 |
-| 北门老街 → 塔山公园 → 文峰广场 | 穿门楼走小巷，逛文峰塔和广场花坛 |
+| 北门老街 → 百货大楼 → 红旗街 | 穿门楼走小巷，拐进十字街，到照相馆看看橱窗里的老照片 |
+| 塔山公园 → 邮政钟楼 → 文峰广场 | 看文峰塔，去老邮筒和天马石座前收藏明信片 |
 | 滨江路 → 常山大桥 → 紫港体育馆 → 金川大桥 → 南滨江路 | 骑行过江，傍晚沿江返回 |
 | 赵家坪 → 新都大道 → 城南 → 富足山大桥 → 东方广场 → 常山站 | 驾车穿过住宅区、厂房和商业街，停车看站房与列车 |
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-城区版设有 17 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。建筑只做外景，背景山地不可攀爬。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 22 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -73,6 +101,9 @@ node tests/city-paths.mjs
 node tests/city-crossing.mjs
 node tests/city-route.mjs
 node tests/city-views.mjs
+node tests/city-landmarks.mjs
+node tests/city-thresholds.mjs
+node tests/landmark-cards.mjs
 # 下列脚本回归旧版白马街区
 npm run test:e2e
 npm run test:extra
@@ -81,10 +112,10 @@ npm run shots
 npm run test:perf
 ```
 
-- 城区版的路径检查验证两套路网、三种碰撞范围和 51 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
+- 城区版的路径检查验证两套路网、三种碰撞范围和 66 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出六个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 13 个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查文昌阁、方文彬故居、观澜门、文峰塔、文峰广场、照相馆及百货大楼这七个地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

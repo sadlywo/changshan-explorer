@@ -8,64 +8,51 @@ import { detail, layStreets, type Ornament } from './streets'
 import { landmarks } from './landmarks'
 import { stationScene } from './rail'
 import { scenicBanks } from './banks'
+
+import { squareEdge } from './squareEdge'
+import { dressCore } from './coreStreet'
+import { oldFront } from './oldFronts'
+import { updateFountain } from './wenfengWater'
+import { buildPost, postBoxes } from './postOffice'
 import { facade } from './facade'
 import { local, type Network } from './network'
 import type { Lot } from './types'
-function pagoda(b: Batch) {
-  const clay = '#682b1b',
-    white = '#ebdbbd',
-    tile = '#39413f'
-  b.box(0, 0.27, 0, 15, 0.32, 15, '#ada893')
-  for (let i = 0; i < 7; i++) {
-    const y = 0.44 + i * 3.86,
-      r = 4.63 - 0.32 * i
-    for (let side = 0; side < 6; side++) {
-      const t = (side * Math.PI) / 3,
-        c = Math.cos(t),
-        s = Math.sin(t)
-      const wall = (
-        x: number,
-        z: number,
-        h: number,
-        w: number,
-        ht: number,
-        d: number,
-        col: string | T.Material,
-        rx = 0,
-      ) => {
-        b.box(c * x + s * z, y + h, c * z - s * x, w, ht, d, col, rx, t)
-      }
-      wall(0, r * 0.5, 1.95, r * 1.153, 3.89, r, white)
-      wall(0, r + 0.054, 1.8, r * 0.285, 2.02, 0.102, clay)
-      wall(0, r + 0.126, 1.8, r * 0.219, 1.78, 0.064, '#332c27')
-      for (const u of [-1, 1]) wall(r * 0.502 * u, r + 0.021, 1.86, 0.17, 3.74, 0.18, clay)
-      wall(0, r + 0.11, 2.73, r * 1.21, 0.174, 0.69, clay)
-      wall(0, r + 0.18, 3.397, r * 1.21 + 1.13, 0.213, 2.65, tile, 0.38)
-      for (let j = -4; j <= 4; j++)
-        wall(j * (r * 0.129 + 0.11), r + 0.21, 3.48, 0.067, 0.118, 2.73, '#5a5b4e', 0.38)
-      wall(0, r + 0.7, 0.15, r * 0.88 + 0.58, 0.23, 1.46, clay)
-      for (let j = -3; j <= 3; j++) wall(j * r * 0.194, r + 1.22, 0.51, 0.078, 0.75, 0.072, clay)
-      wall(0, r + 1.22, 0.89, r * 1.21 + 0.69, 0.105, 0.11, clay)
-    }
-  }
-  b.pole(0, 27.8, 0, 0.31, 3.4, '#695039')
-  for (let j = 0; j < 7; j++) b.pole(0, 27 + j * 0.301, 0, 1.2 - 0.127 * j, 0.237, '#937240')
-  b.sphere(0, 29.26, 0, 0.44, 0.7, 0.44, '#b28539')
+import { pagoda } from './pagoda'
+// The diagonal glazing at the intersection leaves an accessible triangular arcade.
+function shopBody(lot: Lot, corner: boolean) {
+  const [x, z, a, w, d, h] = lot
+  if (!corner) return block(x, z, w, d, h, a)
+  const cut = Math.min(w, d) * 0.45
+  const rect = (u: number, v: number, width: number, depth: number, angle = 0) =>
+    block(
+      x + u * Math.cos(a) + v * Math.sin(a),
+      z - u * Math.sin(a) + v * Math.cos(a),
+      width,
+      depth,
+      h,
+      a + angle,
+    )
+  rect(-cut / 2, 0, w - cut, d)
+  rect((w - cut) / 2, -cut / 2, cut, d - cut)
+  rect(w / 2 - 0.75 * cut, d / 2 - 0.75 * cut, cut * Math.SQRT2, cut / Math.SQRT2, Math.PI / 4)
 }
+
 function features(net: Network, town: T.Group) {
+  let clock: ((hour: number) => void) | undefined
   for (const [id, x, z, a, w, d] of net.data.places) {
     const obj = new T.Group(),
       b = new Batch(obj)
     b.place(x, 0, z, a)
     const lm = landmarks[id]
     if (id === 'station') stationScene(town, x, z, a)
-    if (lm) lm.build(b)
+    if (id === 'post') clock = buildPost(b)
+    else if (lm) lm.build(b)
     else if (id === 'pagoda') pagoda(b)
     else counter(b, id === 'bun')
     const collisions =
-      lm?.boxes ||
+      (id === 'post' ? postBoxes : lm?.boxes) ||
       (id === 'pagoda'
-        ? [[0, 0, 11, 11, 31]]
+        ? [[0, 0, 5.75, 5.0, 30]]
         : [
             [0, -4.16, 7.57, 7.96, 12.9],
             [0, 0.08, 3.02, 1.05, 2.5],
@@ -77,6 +64,7 @@ function features(net: Network, town: T.Group) {
     b.finish()
     town.add(obj)
   }
+  return clock
 }
 function middleWalls() {
   const map = canvas(256, 256, (g) => {
@@ -129,10 +117,11 @@ export function buildWorld(net: Network) {
   }
   const markings = layStreets(net, (o) => chunk(o.x, o.z).props.push(o))
   town.add(markings)
-  features(net, town)
+  const clock = features(net, town)
+  if (net.data.edition === 'illustration') dressCore(town, net)
   net.data.buildings.forEach((l, i) => {
-    const [x, z, a, w, d, h] = l
-    block(x, z, w, d, h, a)
+    const [x, z] = l
+    shopBody(l, net.fronts.get(l) === 8)
     chunk(x, z).lots.push({ l, i })
   })
   const map = new Map<number, typeof barriers>()
@@ -197,12 +186,28 @@ export function buildWorld(net: Network) {
         const p = local(s.x, s.z, s.a, u, side * (s.r.w + s.r.s + 3.8 + random() * 15))
         // Keep approaches to public buildings and the park clear of extra trees.
         if (
-          ['park', 'station', 'museum', 'beimen'].some((key) => {
+          [
+            'park',
+            'station',
+            'museum',
+            'beimen',
+            'pagoda',
+            'heritage',
+            'wenchang',
+            'oldtown',
+            'post',
+            'wenfeng',
+            'corner',
+          ].some((key) => {
             const place = net.sites[key]
+            if (!place) return false
             const dx = p.x - place.x,
               dz = p.z - place.z
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
+            if (key === 'wenfeng') return Math.abs(side) < 34 && Math.abs(forward) < 45
+            if (key === 'wenchang') return Math.abs(side) < 35 && Math.abs(forward) < 44
+            if (key === 'pagoda') return Math.abs(side) < 13 && Math.abs(forward) < 36
             return Math.abs(side) < (key === 'park' ? 16 : 24) && forward > -18 && forward < 45
           })
         )
@@ -224,9 +229,12 @@ export function buildWorld(net: Network) {
       const [x, z, a, w, d, h, style, name] = l
       b.place(x, 0, z, a)
       if (hi) {
-        facade(b, style, w, d, h, 8171 + 197 * i, name)
+        const slot = net.fronts.get(l)
+        if (l[8] === 19 || l[8] === 20) squareEdge(b, w, d, h, l[8] === 19)
+        else if (slot !== undefined) oldFront(b, w, d, h, 8171 + 197 * i, name, slot)
+        else facade(b, style, w, d, h, 8171 + 197 * i, name)
         b.ao(0, 0, w * 1.68, d * 1.83, 0.13)
-        b.box(0, 0.058, 0, w + 0.28, 0.117, d + 1.16, '#898479')
+        if (slot !== 8) b.box(0, 0.058, 0, w + 0.28, 0.117, d + 1.16, '#898479')
       } else {
         const col = ['#e7dcc7', '#d7c5b3', '#d5d1c8', '#beb8af', '#b09c89'][i % 5]
         const levels = style === 'modern' ? Math.max(1, Math.round(h / 16)) : 1
@@ -318,7 +326,11 @@ export function buildWorld(net: Network) {
     town,
     allowed,
     sync,
-    updateWater,
+    animate(t: number, dusk: boolean, hour: number) {
+      clock?.(hour)
+      updateWater(t, dusk)
+      updateFountain(t, dusk)
+    },
     stats: () => ({
       tiles: live.size,
       high: [...live].filter((c) => !!c.hi).length,

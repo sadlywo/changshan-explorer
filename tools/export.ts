@@ -1,4 +1,5 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { standalone } from './landmark-export'
 import { makeTower } from '../src/world/tower'
 import { makeVehicle } from '../src/vehicles'
 import { createStall } from '../src/shops'
@@ -6,7 +7,9 @@ import { district } from '../src/world/district'
 import * as T from 'three'
 export async function exportModel(name: string) {
   let root: T.Group
-  if (name === 'tower-preview') root = makeTower().root
+  if (['wenchang', 'heritage', 'pagoda', 'beimen', 'wenfeng', 'studio', 'department'].includes(name))
+    root = standalone(name)
+  else if (name === 'tower-preview') root = makeTower().root
   else if (name === 'bike' || name === 'car') root = makeVehicle(name).root
   else if (name === 'bun' || name === 'pie') root = createStall(name).root
   else {

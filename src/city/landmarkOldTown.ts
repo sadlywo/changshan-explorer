@@ -1,143 +1,275 @@
+import * as T from 'three'
 import type { Batch } from '../world/batch'
-import { light, parkTile, sign, wall, winLight } from '../world/materials'
+import { canvas, night, rng, light, parkTile, sign, wall, winLight } from '../world/materials'
 import { courses, lantern, rail, roof, skin, stone, surface, tau, timber } from './landmarkShapes'
-import type { Landmark, LocalBox } from './landmarkShapes'
+import type { Landmark, LocalBox, P } from './landmarkShapes'
 
-function timberFloor(
-  b: Batch,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  bays: number,
-) {
-  b.box(x, y + h * 0.5, z, w, h, d, '#582e20')
-  for (const s of [-1, 1]) {
-    const face = z + s * (d * 0.5 + 0.019)
-    b.box(x, y + 0.47, face, w + 0.2, 0.56, 0.18, '#7c3e28')
-    b.box(x, y + h - 0.27, face, w + 0.3, 0.21, 0.31, '#94452e')
-    const step = w / bays
-    for (let i = 0; i < bays; i++) {
-      const mid = x - w * 0.5 + step * (i + 0.5)
-      b.box(mid, y + h * 0.56, face, step - 0.32, h * 0.53, 0.09, winLight)
-      for (let j = -2; j <= 2; j++)
-        b.box(mid + j * step * 0.143, y + h * 0.56, face + s * 0.06, 0.048, h * 0.53, 0.055, timber)
-      for (let j = 0; j < 3; j++)
-        b.box(mid, y + h * (0.36 + j * 0.21), face + s * 0.06, step - 0.29, 0.054, 0.056, timber)
+import { guanlan } from './gateDetails'
+
+// Backlit paper and timber lattice. Recesses keep the shopfront dark between lighted windows.
+function lattice() {
+  const map = canvas(224, 384, (g) => {
+    const glow = g.createRadialGradient(112, 160, 6, 112, 170, 205)
+    glow.addColorStop(0, '#fad98a')
+    glow.addColorStop(1, '#865441')
+    g.fillStyle = glow
+    g.fillRect(0, 0, 224, 384)
+    const random = rng(79)
+    for (let i = 0; i < 230; i++) {
+      g.fillStyle = '#f8ead021'
+      g.fillRect(i, 0, 1, random() * 384)
     }
-    for (let i = 0; i <= bays; i++) {
-      const px = x - w * 0.5 + i * step
-      b.pole(px, y + h * 0.5, face + s * 0.19, 0.227, h, '#763724')
-      b.box(px, y + h - 0.14, face + s * 0.23, 0.51, 0.16, 0.63, '#9a5232')
-      b.box(px, y + h - 0.27, face + s * 0.23, 0.34, 0.115, 0.41, '#a05c37')
+    g.strokeStyle = '#593422'
+    g.lineWidth = 9
+    g.strokeRect(4, 4, 216, 376)
+    g.lineWidth = 5
+    for (let i = 0; i < 4; i++) {
+      const x = 4 + 54 * i
+      for (let j = 0; j < 7; j++) {
+        const y = 4 + 54 * j
+        if (j < 2 || j > 4) {
+          g.strokeRect(x, y, 54, 54)
+          g.beginPath()
+          g.moveTo(x + 27, y)
+          g.lineTo(x + 54, y + 27)
+          g.lineTo(x + 27, y + 54)
+          g.lineTo(x, y + 27)
+          g.closePath()
+          g.stroke()
+        } else if (j === 2) g.strokeRect(x, y, 54, 162)
+      }
     }
-    for (let i = 0; i < 3; i++) {
-      b.box(x, y + 0.175 + i * 0.319, face + s * 0.57, w + 0.75, 0.078, 0.102, '#873c23')
-      b.box(x + s * (w * 0.5 + 0.36), y + 0.175 + i * 0.319, z, 0.102, 0.078, d + 1.13, '#873c23')
+  })
+  const material = new T.MeshStandardMaterial({
+    map,
+    emissiveMap: map,
+    emissive: '#b67f55',
+    roughness: 0.75,
+  })
+  night.push(material)
+  return material
+}
+
+function paperLantern() {
+  const map = canvas(512, 256, (g) => {
+    g.fillStyle = '#fac982'
+    g.fillRect(0, 0, 512, 256)
+    for (let j = 0; j < 8; j++) {
+      const x = j * 64
+      g.fillStyle = '#502311'
+      g.fillRect(x, 0, 4, 256)
+      g.fillStyle = '#952710'
+      g.fillRect(x, 14, 64, 5)
+      g.fillRect(x, 237, 64, 5)
+      g.fillStyle = '#952710b0'
+      g.fillRect(x, 5, 64, 5)
+      g.fillRect(x, 246, 64, 5)
+      if (j % 2) {
+        g.font = 'bold 43px "KaiTi",serif'
+        g.textAlign = 'center'
+        Array.from('常山').forEach((letter, i) => g.fillText(letter, x + 34, 113 + i * 59, 48))
+      } else {
+        g.beginPath()
+        g.moveTo(x + 34, 79)
+        g.lineTo(x + 57, 128)
+        g.lineTo(x + 34, 177)
+        g.lineTo(x + 11, 128)
+        g.closePath()
+        g.strokeStyle = '#952710af'
+        g.lineWidth = 5
+        g.stroke()
+      }
     }
-    for (let i = 0; i <= bays * 3; i++) {
-      b.box(x - w * 0.5 + (i * w) / (bays * 3), y + 0.48, face + s * 0.567, 0.087, 0.76, 0.088, timber)
+    for (let i = 0; i < 32; i++) {
+      g.fillStyle = '#7a32082b'
+      g.fillRect(0, i * 8, 512, 1)
     }
-    for (const j of [-1, 0, 1]) {
-      b.box(
-        x + s * (w * 0.5 + 0.07),
-        y + h * 0.55,
-        z + j * d * 0.26,
-        0.082,
-        h * 0.51,
-        d * 0.207,
-        winLight,
+  })
+  const material = new T.MeshStandardMaterial({
+    map,
+    emissiveMap: map,
+    emissive: '#ffbc8b',
+    roughness: 0.76,
+  })
+  night.push(material)
+  return material
+}
+
+function teaStand(b: Batch, x: number, z: number) {
+  const stem = '#54251c'
+  b.ao(x, z, 2.28, 2.28, 0.147)
+  b.pole(x, 1.38, z, 0.083, 2.51, stem)
+  b.pole(x, 0.207, z, 0.62, 0.13, '#3d3230')
+  b.pole(x, 0.78, z, 1.15, 0.114, '#945f32')
+  b.pole(x, 0.683, z, 1.01, 0.093, stem)
+  for (let j = 0; j < 12; j++) {
+    const a = (tau * j) / 12,
+      dx = Math.cos(a),
+      dz = Math.sin(a)
+    rail(b, [x, 2.64, z], [x + 1.19 * dx, 2.16, z + 1.19 * dz], 0.024, '#c38a5a')
+    rail(b, [x, 2.08, z], [x + 0.655 * dx, 2.38, z + 0.655 * dz], 0.022, stem)
+    if (j % 4 === 0) {
+      const u = x + 0.372 * dx,
+        v = z + 0.372 * dz
+      b.pole(u, 0.849, v, 0.156, 0.022, '#e2dac1')
+      b.pole(u, 0.896, v, 0.106, 0.095, '#afc3b4')
+      b.pole(u, 0.945, v, 0.083, 0.005, '#664031')
+    }
+  }
+  b.sphere(x - 0.15, 0.939, z + 0.06, 0.268, 0.224, 0.253, '#964126')
+  b.pole(x - 0.15, 1.048, z + 0.06, 0.192, 0.038, '#6c2d1d')
+  b.pole(x - 0.15, 1.083, z + 0.06, 0.061, 0.041, '#9a4828')
+  rail(b, [x - 0.15, 0.94, z + 0.117], [x - 0.15, 1.06, z + 0.256], 0.053, '#883d22')
+  b.pole(x, 2.713, z, 0.098, 0.119, '#a35933')
+  skin(
+    b,
+    surface('old-umbrella', 12, 1, (u, t) => [
+      (1 - t) * Math.cos(u * tau),
+      t,
+      (1 - t) * Math.sin(u * tau),
+    ]),
+    [x, 2.18, z],
+    [1.18, 0.49, 1.18],
+    '#c3331a',
+  )
+}
+
+function lanterns(b: Batch) {
+  const papers = [paperLantern()]
+  // Instanced tint does not affect emission, so give apricot and rose
+  // lanterns their own warm paper response after sunset.
+  for (const color of ['#bb4824', '#bd7758']) {
+    const warm = papers[0].clone()
+    warm.emissive.set(color)
+    night.push(warm)
+    papers.push(warm)
+  }
+  const shade = new T.CylinderGeometry(0.5, 0.5, 1, 8, 1, true)
+  const bulb = ['#ffedb8', '#ff8a55', '#ffbc78', '#ffccaa'].map((col) => new T.Color(col))
+  const random = rng(723)
+  for (let j = 0; j < 6; j++) {
+    const z = 0.16 - j * 2.05
+    const point = (i: number): P => [i * 0.778, 4.41 + 0.025 * i * i + (j % 2) * 0.29, z]
+    for (const s of [-1, 1]) {
+      rail(b, point(5 * s), [s * 4.86, 5.17 + (j % 2) * 0.29, z], 0.024, '#41261c')
+    }
+    for (let i = -5; i <= 5; i++) {
+      if (i < 5) rail(b, point(i), point(i + 1), 0.021, '#44362b')
+      const [x, y] = point(i)
+      const h = 0.386 + random() * 0.154,
+        drop = 0.21 + random() * 0.23
+      b.box(x, y - drop / 2, z, 0.016, drop, 0.016, timber)
+      b.add(
+        shade,
+        x,
+        y - drop - h / 2,
+        z,
+        0.296,
+        h,
+        0.296,
+        papers[Math.abs(i + j * 2) % 3],
+        0,
+        random() * tau,
+        0,
+        bulb[Math.floor(random() * 4)],
       )
-      for (let i = -1; i <= 1; i++)
-        b.box(
-          x + s * (w * 0.5 + 0.12),
-          y + h * 0.55,
-          z + j * d * 0.26 + i * 0.192,
-          0.062,
-          h * 0.51,
-          0.038,
-          timber,
-        )
+      for (const p of [0, h]) b.pole(x, y - drop - p, z, 0.316, 0.038, '#742112')
+      b.box(x, y - drop - h - 0.091, z, 0.034, 0.182, 0.034, '#b72f1c')
     }
   }
 }
 
-function gate(b: Batch) {
-  const front = 9.65,
-    back = 3.65,
-    z = (front + back) * 0.5,
-    r = 2.47,
-    spring = 2.35
+function stoneLane(b: Batch) {
+  const rand = rng(601)
+  const map = canvas(768, 768, (g) => {
+    g.fillStyle = '#595654'
+    g.fillRect(0, 0, 768, 768)
+    for (let j = 0; j < 14; j++)
+      for (let i = -1; i < 7; i++) {
+        const x = ((i + (j % 2) * 0.5) * 768) / 7,
+          y = (j * 768) / 14
+        const v = Math.floor(157 + rand() * 26)
+        g.fillStyle = 'rgb(' + (v + 5) + ',' + (v + 2) + ',' + (v - 6) + ')'
+        g.fillRect(x, y, 108, 53)
+        g.fillStyle = '#f2ead473'
+        g.fillRect(x, y, 108, 1.4)
+        g.fillRect(x, y, 1.4, 53)
+        for (let k = 0; k < 13; k++) {
+          g.fillStyle = rand() > 0.5 ? '#51423814' : '#e9e1ce27'
+          g.fillRect(x + rand() * 82, y + rand() * 42, rand() * 24, rand() * 9)
+        }
+      }
+    const data = g.getImageData(0, 0, 768, 768)
+    for (let k = 0; k < data.data.length; k += 4) {
+      const v = (rand() + rand() - 1) * 31
+      for (let j = 0; j < 3; j++) data.data[k + j] += v
+    }
+    g.putImageData(data, 0, 0)
+  })
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  const stone = new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.018, roughness: 0.82 })
+  b.ground(0, 0.139, 0, 25.6, 24.9, stone, 5.6)
+  const pool = canvas(96, 96, (g) => {
+    const shade = g.createRadialGradient(48, 48, 0, 48, 48, 48)
+    shade.addColorStop(0, '#fff')
+    shade.addColorStop(0.56, '#777')
+    shade.addColorStop(1, '#000')
+    g.fillStyle = shade
+    g.fillRect(0, 0, 96, 96)
+  })
+  const spot = new T.MeshStandardMaterial({
+    color: '#000',
+    emissiveMap: pool,
+    emissive: '#bb631c',
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.23,
+    blending: T.AdditiveBlending,
+  })
+  night.push(spot)
   for (const s of [-1, 1]) {
-    b.box(s * 6.085, 3.135, z, 7.23, 6.03, 6, courses())
-    b.box(s * 6.22, 0.42, z, 7.09, 0.61, 6.25, '#777568')
-    b.box(s * 6.36, 5.91, z, 7.11, 0.19, 6.21, '#a79e8d')
-    b.box(s * 2.67, 1.275, z, 0.366, 2.32, 6.17, '#aaa698')
-    b.box(s * 2.72, spring, z, 0.56, 0.16, 6.28, '#888371')
-    for (let i = 0; i < 12; i++) {
-      for (const edge of [-1, 1])
-        b.box(s * (0.42 + i * 0.79), 6.41, z + edge * 2.951, 0.42, 0.58, 0.261, '#868579')
-    }
+    for (let i = 0; i < 5; i++) b.ground(s * 2.24, 0.149, 6.65 + (i - 2) * 1.1, 2.8, 1.57, spot)
+    for (let i = 0; i < 4; i++) b.ground(s * 3.9, 0.149, -0.14 - i * 3.31, 4.13, 4.72, spot)
+    b.ground(s * 1.99, 0.142, 0, 0.092, 24.7, '#655e54')
+    b.ground(s * 3.69, 0.142, -4.71, 0.115, 14.9, '#5e5a53')
+    b.ao(s * 4.24, -5, 3.56, 20, 0.144)
   }
-  // Two spandrels and a vaulted soffit leave a genuinely open passage.
-  const arch = surface('beimen-face', 28, 1, (u, t) => [
-    r * Math.cos(u * Math.PI),
-    spring + Math.sin(u * Math.PI) * r * (1 - t) + (6.15 - spring) * t,
-    0,
-  ])
-  const pos = arch.getAttribute('position'),
-    uv = arch.getAttribute('uv')
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 7.23, (pos.getY(i) - 0.12) / 6.03)
-  const vault = surface('beimen-vault', 28, 1, (u, t) => [
-    r * Math.cos(u * Math.PI),
-    spring + Math.sin(u * Math.PI) * r,
-    (t - 0.5) * 6.02,
-  ])
-  skin(b, vault, [0, 0, z], [1, 1, 1], '#817c6d')
-  for (const face of [front, back]) {
-    b.add(arch, 0, 0, face, 1, 1, 1, courses(), 0, face === front ? 0 : Math.PI)
-    for (let i = 0; i < 31; i++) {
-      const a = ((i + 0.5) * Math.PI) / 31
-      b.box(
-        2.676 * Math.cos(a),
-        spring + 2.676 * Math.sin(a),
-        face,
-        0.41,
-        0.253,
-        0.18,
-        i % 3 ? '#b0aa9b' : '#a29d8f',
-        0,
-        0,
-        a,
-      )
-    }
+  b.ao(0, 6.72, 23.8, 11.68, 0.145)
+  b.ao(0, 6.65, 6.48, 10.38, 0.146)
+}
+
+function planter(b: Batch, x: number, z: number) {
+  const rand = rng(5272 + Math.floor(z * x * 100))
+  b.ao(x, z, 1.24, 1.09, 0.146)
+  b.pole(x, 0.38, z, 0.471, 0.426, '#534a3f')
+  b.pole(x, 0.553, z, 0.52, 0.072, '#8c7b5c')
+  b.pole(x, 0.603, z, 0.427, 0.021, '#392d21')
+  for (let i = 0; i < 15; i++) {
+    const a = tau * rand(),
+      reach = rand() * 0.348,
+      h = 0.82 + rand() * 0.76
+    const u = x + reach * Math.cos(a),
+      v = z + reach * Math.sin(a)
+    rail(b, [x, 0.6, z], [u, h, v], 0.012, '#536128')
+    const leaf = surface('beimen-shrub-leaf', 2, 3, (r, t) => [
+      (r - 0.5) * Math.sin(t * Math.PI),
+      t * 0.7 + Math.sin(t * Math.PI) * 0.31,
+      t * t - 0.18 * Math.sin(r * Math.PI) * Math.sin(t * Math.PI),
+    ])
+    skin(
+      b,
+      leaf,
+      [u, h, v],
+      [0.184, 0.172 + rand() * 0.214, 0.221],
+      rand() < 0.56 ? '#648039' : '#759238',
+      Math.PI / 2 - a,
+    )
+    skin(b, leaf, [u, h, v], [0.124, 0.091 + rand() * 0.217, 0.175], '#50712f', -a - 0.45)
   }
-  for (let i = 0; i < 4; i++) {
-    for (const s of [-1, 1]) b.box(s * 2.45, 1.69, back + 0.66 + i * 1.56, 0.063, 0.46, 0.133, light)
-  }
-  b.box(0, 6.185, z, 19.75, 0.24, 6.38, '#b3aa98')
-  for (const s of [-1, 1])
-    for (const dx of [-1, 1]) {
-      const x = dx * 8.81
-      b.box(x, 2.18, z + s * 3.056, 0.373, 3.951, 0.201, '#868273')
-      b.box(x, 4.158, z + s * 3.07, 0.661, 0.23, 0.278, '#aaa496')
-    }
-  timberFloor(b, 0, 6.46, z, 11.42, 2.48, 4.81, 5)
-  roof(b, 0, 9.09, z, 16.4, 9.11, 1.89, 'hall')
-  timberFloor(b, 0, 9.69, z, 9.25, 2.32, 3.56, 5)
-  roof(b, 0, 12.16, z, 13.07, 7.42, 2.2, 'hall')
-  for (const i of [-1, 1]) {
-    lantern(b, i * 6.19, 8.19, 10.08, 0.68)
-    lantern(b, i * 6.19, 8.19, 3.26, 0.68)
-    lantern(b, i * 4.86, 11.22, 9.23, 0.49)
-  }
-  b.box(0, 7.974, 9.47, 3.74, 1.095, 0.197, '#996529')
-  b.panel(0, 7.974, 9.573, 3.59, 0.979, sign('北 门 街', '#30281f', '#e3ba73', 3.65))
 }
 
 function lanes(b: Batch) {
+  const panes = lattice()
   // Two different eave lines, recessed wooden door panels and plastered party walls.
   for (const s of [-1, 1]) {
     const x = 8.45 * s,
@@ -154,18 +286,54 @@ function lanes(b: Batch) {
       }
       b.box(x, h + 1.839, z, 0.29, 0.304, 6.95, '#565649')
       b.box(face - 0.45 * s, 3.79, z, 1.56, 0.19, 6.76, '#3b3b36', 0, 0, s * 0.278)
-      b.box(face - 1.15 * s, 3.43, z, 0.09, 0.073, 6.7, light)
+      b.box(face - 1.15 * s, 3.43, z, 0.09, 0.039, 6.7, light)
+      b.box(face - 0.195 * s, 0.213, z, 0.784, 0.151, 6.38, '#78736c')
+      b.box(face - 0.08 * s, h - 2.33, z, 0.398, 0.17, 6.52, '#5d3225')
+      b.box(face - 0.283 * s, h - 1.56, z, 0.13, 0.108, 6.52, '#7f472b')
+      b.box(face - 0.127 * s, h - 0.394, z, 0.316, 0.238, 6.44, '#593023')
+      for (let n = -11; n <= 11; n++) {
+        const v = z + n * 0.284
+        b.box(face - 0.41 * s, 3.881, v, 1.623, 0.084, 0.081, '#555454', 0, 0, s * 0.278)
+        b.box(face - 0.298 * s, h - 1.91, v, 0.064, 0.706, 0.064, '#733720')
+        b.box(face - 0.31 * s, h - 0.176, v, 0.619, 0.093, 0.118, '#713b25', 0, 0, s * 0.274)
+      }
+      for (let n = -2; n <= 2; n++)
+        b.box(face - 0.11 * s, h - 1.282, z + n * 1.514, 0.223, 2.659, 0.156, '#713b25')
+      b.box(face - 0.69 * s, 3.026, z, 0.101, 0.814, 2.898, '#a26637')
+      b.box(face - 0.081 * s, h - 1.311, z, 0.155, 1.867, 6.011, '#411e17')
       for (let j = -2; j <= 2; j++) {
         const p = z + j * 1.154
         b.box(face - 0.09 * s, 1.75, p, 0.19, 3.19, 1.095, '#5a3928')
-        b.box(face - 0.194 * s, 2, p, 0.051, 1.75, 0.96, j === 0 ? '#2e261e' : winLight)
-        b.box(face - 0.194 * s, h - 0.99, p, 0.093, 1.39, 0.96, winLight)
-        for (let k = -1; k <= 1; k++) {
-          b.box(face - 0.241 * s, 2, p + 0.203 * k, 0.051, 1.76, 0.045, timber)
-          b.box(face - 0.266 * s, h - 0.99, p + 0.203 * k, 0.054, 1.39, 0.043, timber)
+        b.panel(
+          face - 0.191 * s,
+          1.95,
+          p,
+          0.966,
+          1.763,
+          panes,
+          (-s * Math.PI) / 2,
+          0,
+          j === 0 ? '#705552' : 'white',
+        )
+        b.panel(
+          face - 0.171 * s,
+          h - 1.301,
+          p,
+          0.961,
+          1.551,
+          panes,
+          (-s * Math.PI) / 2,
+          0,
+          j % 3 === 0 ? '#8a7563' : '#d1c5ab',
+        )
+        for (const level of [0.39, 0.955, 1.05, 2.875])
+          b.box(face - 0.203 * s, level, p, 0.066, 0.052, 1.011, '#7a452d')
+        for (const q of [-1, 1]) {
+          b.box(face - 0.213 * s, 0.667, p + q * 0.346, 0.052, 0.575, 0.058, '#8a5030')
+          b.box(face - 0.212 * s, 1.611, p + q * 0.506, 0.078, 2.784, 0.068, '#8b5134')
+          if (j === 0) b.sphere(face - 0.249 * s, 1.093, p + q * 0.113, 0.078, 0.129, 0.081, '#c99656')
         }
-        b.box(face - 0.251 * s, 2.25, p, 0.08, 0.067, 0.97, timber)
-        b.box(face - 0.239 * s, 0.67, p, 0.09, 0.056, 0.9, '#906143')
+        b.box(face - 0.212 * s, 1.61, p, 0.08, 2.786, 0.049, '#713824')
       }
       for (const end of [-1, 1]) {
         b.pole(face - 0.67 * s, 1.89, z + end * 2.99, 0.19, 3.5, '#80452a')
@@ -173,12 +341,12 @@ function lanes(b: Batch) {
         lantern(b, face - 0.89 * s, 2.959, z + end * 2.14, 0.392)
       }
       const plaque = sign(
-        (s > 0 ? ['贡 面 坊', '纸 伞 铺'] : ['糕 饼 房', '老 茶 馆'])[i],
+        (s > 0 ? ['贡 面 坊', '南孔书屋'] : ['济时医馆', '老 茶 馆'])[i],
         '#482821',
         '#ffe3a1',
         3.8,
       )
-      b.panel(face - 0.736 * s, 3.026, z, 2.79, 0.732, plaque, -Math.PI * 0.5 * s)
+      b.panel(face - 0.747 * s, 3.026, z, 2.79, 0.732, plaque, -Math.PI * 0.5 * s)
     }
     for (const z of [-11.86, -4.85, 2.02]) {
       for (let i = 0; i <= 2; i++) {
@@ -187,55 +355,30 @@ function lanes(b: Batch) {
         b.box(x, h + 0.88 + 0.64 * i, z, w + 0.21, 0.152, 0.427, '#414038')
       }
     }
-    const cx = s * 3.17,
-      cz = s * 2.93 - 5.4
-    b.pole(cx, 1.34, cz, 0.086, 2.53, timber)
-    b.pole(cx, 0.78, cz, 1.15, 0.114, '#865635')
-    skin(
-      b,
-      surface('old-umbrella', 12, 1, (u, t) => [
-        (1 - t) * Math.cos(u * tau),
-        t,
-        (1 - t) * Math.sin(u * tau),
-      ]),
-      [cx, 2.18, cz],
-      [1.18, 0.49, 1.18],
-      '#b33a25',
-    )
+    teaStand(b, 3.17 * s, s * 2.93 - 5.4)
+    for (const z of [-10.59, -4.935, 0.98]) planter(b, s * 4.23, z)
   }
-  for (let j = 0; j < 4; j++) {
-    const z = -1.2 - j * 2.8
-    for (let i = -4; i <= 4; i++) {
-      const p = (a: number): [number, number, number] => [a * 0.954, 4.29 + 0.034 * a * a, z]
-      if (i < 4) rail(b, p(i), p(i + 1), 0.022, '#483426')
-      const [x, y] = p(i)
-      const h = 0.393 + ((j * 11 + i + 4) % 3) * 0.058
-      b.pole(x, y - 0.145, z, 0.017, 0.29, timber)
-      b.pole(x, y - 0.28 - h / 2, z, 0.28, h, (j + i) % 2 ? light : winLight)
-      b.pole(x, y - 0.28, z, 0.31, 0.04, '#9b3e28')
-      b.pole(x, y - 0.28 - h, z, 0.31, 0.044, '#a03521')
-    }
-  }
+  lanterns(b)
 }
 
 export const beimen: Landmark = {
   w: 26,
   d: 25,
-  h: 14.5,
+  h: 16.92,
   boxes: [
-    [-6.085, 6.65, 7.26, 6.17, 6.53],
-    [6.085, 6.65, 7.26, 6.17, 6.53],
+    [-5.565, 6.65, 6.22, 6.17, 7.92],
+    [5.565, 6.65, 6.22, 6.17, 7.92],
+    [-10.505, 6.65, 3.7, 3.36, 6.66],
+    [10.505, 6.65, 3.7, 3.36, 6.66],
     [-8.19, -4.88, 8.03, 14.16, 7.6],
     [8.19, -4.88, 8.03, 14.16, 7.2],
     [-3.17, -8.33, 1.18, 1.18, 2.49],
     [3.17, -2.47, 1.18, 1.18, 2.49],
   ],
   build(b) {
-    b.ground(0, 0.139, 0, 25.6, 24.9, parkTile)
-    for (const s of [-1, 1]) b.ground(s * 1.99, 0.142, 0, 0.092, 24.7, '#837b72')
-    b.ao(0, 6.72, 24, 11.47, 0.145)
+    stoneLane(b)
     lanes(b)
-    gate(b)
+    guanlan(b)
   },
 }
 

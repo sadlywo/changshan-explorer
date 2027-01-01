@@ -58,7 +58,7 @@ export function follow(
         const dir = target.clone().sub(aim).normalize()
         const hit = drive.world.castRay(new R.Ray(aim, dir), aim.distanceTo(target), true)
         if (hit) target.copy(aim).addScaledVector(dir, Math.max(0.23, hit.timeOfImpact - 0.28))
-        target.y = Math.max(0.5, target.y)
+        target.y = Math.max(0.5, target.y, groundHeight(target.x, target.z) + 0.36)
         camera.position.lerp(target, lerp)
         const ahead = offset({ ...p, a }, 0, 1.67)
         camera.lookAt(ahead.x, y + 1.08, ahead.z)

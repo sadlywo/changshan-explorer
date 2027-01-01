@@ -1,8 +1,9 @@
-import * as T from 'three'
+import { arcade, arcadeBoxes } from './wenfengArcade'
+import { post, square } from './wenfengPlaza'
 import type { Batch } from '../world/batch'
 import { grass, leaves, light, parkTile, rng, tile } from '../world/materials'
-import { rail, skin, stone, surface, tau, type as lettering } from './landmarkShapes'
-import type { Landmark, LocalBox, P } from './landmarkShapes'
+import { rail, skin, stone, surface, tau } from './landmarkShapes'
+import type { Landmark, LocalBox } from './landmarkShapes'
 
 export function tree(b: Batch, x: number, z: number, h: number, seed: number) {
   const r = rng(seed)
@@ -98,124 +99,27 @@ function bed(b: Batch, x: number, z: number, w: number, d: number) {
   }
 }
 
-// An original bronze horse and a rising ribbon. The photo fixes neither pose nor scale.
-const bronze = new T.MeshStandardMaterial({ color: '#654f3e', roughness: 0.46, metalness: 0.36 })
-let bronzeParts: T.BufferGeometry | undefined
-function horse() {
-  if (bronzeParts) return bronzeParts
-  const coords: number[] = [],
-    normals: number[] = []
-  const part = (g: T.BufferGeometry) => {
-    const p = g.getAttribute('position'),
-      n = g.getAttribute('normal'),
-      ix = g.index
-    for (let i = 0; i < (ix?.count ?? p.count); i++) {
-      const j = ix ? ix.getX(i) : i
-      coords.push(p.getX(j), p.getY(j), p.getZ(j))
-      normals.push(n.getX(j), n.getY(j), n.getZ(j))
-    }
-  }
-  function mass(x: number, y: number, z: number, a: number, w: number, h: number, d: number) {
-    part(new T.SphereGeometry(1, 14, 8).scale(w, h, d).rotateZ(a).translate(x, y, z))
-  }
-  function curved(path: P[], r: number) {
-    const c = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)))
-    part(new T.TubeGeometry(c, 16, r, 8, false))
-  }
-  mass(0.08, 6.542, 0, -0.409, 1.725, 0.692, 0.612)
-  mass(-0.064, 6.371, 0, -0.336, 1.148, 0.69, 0.608)
-  mass(-0.872, 7.031, 0, 0.18, 0.762, 0.789, 0.62)
-  mass(1.269, 6.048, 0, -0.454, 0.737, 0.737, 0.589)
-  mass(-1.225, 7.721, 0, 0.386, 0.482, 1.084, 0.408)
-  mass(-0.991, 7.844, 0, 0.573, 0.432, 0.872, 0.36)
-  mass(-1.779, 8.317, 0, 0.412, 0.637, 0.387, 0.358)
-  mass(-2.271, 8.011, 0, 0.727, 0.527, 0.237, 0.223)
-  mass(-2.555, 7.805, 0, 0.556, 0.208, 0.207, 0.264)
-  for (const s of [-1, 1]) {
-    mass(-1.575, 8.766, 0.192 * s, 0.243, 0.09, 0.307, 0.081)
-    mass(-1.99, 8.423, 0.311 * s, 0, 0.072, 0.058, 0.055)
-    mass(-0.887, 6.927, 0.41 * s, -0.445, 0.262, 0.562, 0.241)
-    mass(1.241, 5.78, 0.363 * s, 0.25, 0.399, 0.624, 0.307)
-    const z = s * 0.384,
-      dy = s * 0.186
-    curved(
-      [
-        [-1.189, 6.841, z],
-        [-1.765, 6.608 + dy, z],
-        [-2.374, 6.908 + dy, z],
-        [-2.803, 6.345 + dy, z],
-        [-3.096, 6.183 + dy, z],
-      ],
-      0.131,
-    )
-    mass(-3.133, 6.146 + dy, z, 0.394, 0.217, 0.136, 0.145)
-    curved(
-      [
-        [1.286, 5.78, z],
-        [1.111, 5.119 + dy, z],
-        [1.81, 4.582, z],
-        [2.197, 4.098 + dy, z],
-      ],
-      0.154,
-    )
-    mass(2.222, 4.049 + dy, z, 0.065, 0.202, 0.152, 0.173)
-  }
-  for (let j = 0; j < 6; j++) {
-    const s = j * 0.137
-    curved(
-      [
-        [-1.449 + s * 0.45, 8.416 - s * 0.98, -0.047],
-        [-0.916 + s, 8.364 - s * 0.661, 0.023],
-        [-0.327 + s, 8.12 - s * 0.448, 0.033],
-        [0.117 + Math.sin(j * 2.25) * 0.317, 8.36 - s * 0.593, -0.069],
-      ],
-      0.079,
-    )
-    curved(
-      [
-        [1.671, 6.298, s * 0.419],
-        [2.162, 6.016 + s * 0.21, 0.037],
-        [2.791, 6.32 + s * 0.518, 0.052],
-        [3.475 + Math.sin(j) * 0.19, 5.622 + s * 1.271, 0.203],
-      ],
-      0.106,
-    )
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  return (bronzeParts = g)
-}
-
-function statue(b: Batch, z: number) {
-  b.pole(0, 0.25, z, 5.182, 0.237, '#787169')
-  b.pole(0, 0.478, z, 4.847, 0.228, '#625a53')
-  b.pole(0, 0.715, z, 4.331, 0.254, '#5c5953')
-  for (let j = 0; j < 3; j++) {
-    const ribbon = surface('wenfeng-fin-' + j, 8, 22, (u, t) => {
-      const r = 1.358 + 0.693 * Math.sin(t * 3.87) + 0.25 * j
-      const a = t * 3.39 - 0.49
-      const x = 1.27 - Math.sin(a) * r + (u - 0.5) * (1.112 - 0.575 * t)
-      const y = 0.807 + t * (4.75 - j * 0.327) + Math.cos(u * 3.14) * 0.136
-      return [x, y, Math.sin(t * 5.78) * 0.335 + 0.49 * (j - 1) + (u - 0.5) * 0.749]
-    })
-    skin(b, ribbon, [0, 0, z], [1, 1, 1], ['#625443', '#8b6949', '#625549'][j])
-  }
-  for (let i = 0; i < 3; i++)
-    rail(b, [i * 0.536 - 0.578, 0.68, z], [1.933, 4.368, z + (i - 1) * 0.27], 0.274, '#69533e')
-  b.add(horse(), 0, 0, z, 1, 1, 1, bronze)
-  b.ao(0, z, 9, 8, 0.167)
-}
-
-const squareBoxes: LocalBox[] = [[0, -12.4, 4.9, 4.9, 8.9]]
+const squareBoxes: LocalBox[] = [
+  ...arcadeBoxes,
+  [0, -12.4, 5.46, 4.33, 9.37],
+  [0, -18.96, 9.32, 8.91, 1.43],
+]
+const columns = [
+  [4.05, -14.1, 2.41],
+  [8.98, -13.9, 1.73],
+  [13.09, -11.83, 5.31],
+  [16.39, -9.03, 2.21],
+  [18.19, -10.44, 1.25],
+]
 for (const s of [-1, 1]) {
-  for (const j of [-1, 1]) squareBoxes.push([s * 20.1, 15.61 * j, 7.38, 4.76, 7.2])
+  for (const j of [-1, 1])
+    squareBoxes.push([s * (j > 0 ? 23.05 : 20.1), 15.61 * j, j > 0 ? 5.72 : 7.38, 4.76, 7.2])
   for (let j = -1; j <= 1; j++) squareBoxes.push([s * 21.859, j * 8.5, 0.299, 0.299, 5.61])
-  for (let j = -1; j <= 1; j++) squareBoxes.push([s * (6.97 + j * 3.129), -13.23, 0.589, 0.648, 2.239])
-  squareBoxes.push([s * 19.768, 4.741, 2.047, 0.629, 1.08])
+  for (const [x, z, h] of columns) squareBoxes.push([s * x, z, 1.215, 1.215, h + 0.879])
+  squareBoxes.push([s * 13.87, -7.06, 2.047, 0.629, 1.08])
   squareBoxes.push([s * 19.768, -5.48, 2.047, 0.629, 1.08])
   squareBoxes.push([s * 10.02, -18.96, 10.41, 3.456, 6.65], [s * 24.41, 0.24, 2.624, 21.43, 6.84])
-  squareBoxes.push([s * 16.668, 20.861, 12.167, 2.439, 1.12])
+  squareBoxes.push([s * 16.668, 20.748, 12.167, 2.674, 1.12])
 }
 
 // Keep the centre free for dancing and walking. Stone seats, clipped shrubs
@@ -256,7 +160,7 @@ function border(b: Batch, s: number) {
   hedge(s * 10.02, -18.96, 10.41, 3.456)
   hedge(s * 24.41, 0.24, 2.624, 21.43)
   hedge(s * 16.668, 20.861, 12.167, 2.439)
-  for (const j of [-1, 1]) tree(b, s * (10.018 + 2.682 * j), -18.963, 6.63 - 0.428 * j, j * 515 + s)
+  for (const j of [-1, 1]) tree(b, s * (11.936 + 1.982 * j), -18.423, 6.08 + 0.428 * j, j * 515 + s)
   for (let i = -1; i <= 1; i++) {
     tree(b, s * 23.84, 0.297 + i * 7.234, 5.919 + 0.46 * Math.cos(i * 3), 311 * i + s)
     const x = s * (16.683 + i * 3.793)
@@ -284,53 +188,22 @@ export const wenfeng: Landmark = {
   h: 11,
   boxes: squareBoxes,
   build(b) {
-    b.ground(0, 0.137, 0, 53.968, 47.93, tile)
+    b.ground(0, 0.137, 0, 53.968, 47.93, tile, 7.8)
     for (let i = -4; i <= 4; i++) b.ground(i * 5.8, 0.139, 0, 0.053, 47.7, '#9c9280')
     for (let i = -3; i <= 3; i++) b.ground(0, 0.14, i * 5.8, 53.9, 0.05, '#968f80')
-    const circle = surface('plaza-ring', 72, 1, (u, t) => [
-      (1 - t * 0.018) * Math.sin(u * tau),
-      0,
-      (1 - t * 0.018) * Math.cos(u * tau),
-    ])
-    for (const r of [2.112, 7.651, 13.292, 13.855]) {
-      skin(b, circle, [0, 0.152, 4.824], [r, 1, r], '#645952')
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = (tau * i) / 8
-      skin(
-        b,
-        circle,
-        [6.09 * Math.cos(a), 0.154, 4.824 + 6.09 * Math.sin(a)],
-        [6.27, 1, 6.27],
-        '#7f6d5a',
-      )
-    }
-    statue(b, -12.4)
-    b.box(0, 0.57, -10.006, 2.625, 0.589, 0.461, '#625850')
-    b.panel(0, 0.601, -9.748, 2.324, 0.429, lettering('文 峰 广 场', '#dfc492'))
-    for (let i = 0; i < 24; i++) {
-      const a = (i * tau) / 24,
-        x = 13.557 * Math.sin(a),
-        z = 4.824 + 13.557 * Math.cos(a)
-      b.pole(x, 0.157, z, 0.224, 0.031, '#545551')
-      b.pole(x, 0.174, z, 0.138, 0.018, light)
-    }
+    square(b)
+    arcade(b)
     for (const s of [-1, 1]) {
       border(b, s)
       for (const j of [-1, 1]) {
-        const x = s * 20.1,
+        const x = s * (j > 0 ? 23.05 : 20.1),
           z = j * 15.61
-        bed(b, x, z, 7.378, 4.74)
+        bed(b, x, z, j > 0 ? 5.72 : 7.378, 4.74)
         tree(b, x, z, 7.74, j === s ? 4 : 6)
       }
-      for (let j = -1; j <= 1; j++) {
-        lamp(b, s * 21.859, j * 8.5)
-        const x = s * (6.97 + j * 3.129)
-        b.box(x, 1.27, -13.23, 0.518, 2.296, 0.573, '#928677')
-        b.box(x, 2.426, -13.23, 0.629, 0.161, 0.683, '#bfad92')
-        b.box(x, 2.051, -12.931, 0.327, 0.315, 0.048, light)
-      }
-      bench(b, s * 19.768, 4.741)
+      for (let j = -1; j <= 1; j++) lamp(b, s * 21.859, j * 8.5)
+      for (const [x, z, h] of columns) post(b, s * x, z, h, h > 3)
+      bench(b, s * 13.87, -7.06)
       bench(b, s * 19.768, -5.48)
     }
   },

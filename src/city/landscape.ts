@@ -57,7 +57,8 @@ export function landscape(net: Network, town: T.Group, allowed: Free, put: (o: O
     r = rng(1993)
   let count = 0
   const grow = (x: number, z: number, s = 1) => {
-    if (!allowed(x, z, 1.4) || net.wet(x, z)) return
+    const wc = net.sites.wenchang
+    if (Math.hypot(x - wc.x, z - wc.z) < 44 || !allowed(x, z, 1.4) || net.wet(x, z)) return
     const n = net.nearest(x, z)
     if (n && n.d < n.seg.r.w + n.seg.r.s + 1.4) return
     const id = ++count
@@ -110,7 +111,7 @@ export function landscape(net: Network, town: T.Group, allowed: Free, put: (o: O
       d = 19 + r() * 37
     const u = Math.cos(a) * d,
       v = Math.sin(a) * d
-    if (Math.abs(u) < 5 || Math.abs(v) < 5) continue
+    if (Math.abs(u) < 5 || Math.abs(v) < 5 || (Math.abs(u) < 13 && v > 0 && v < 33)) continue
     const q = local(p.x, p.z, p.a, u, v)
     grow(q.x, q.z)
   }

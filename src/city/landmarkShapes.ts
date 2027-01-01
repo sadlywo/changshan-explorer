@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Batch } from '../world/batch'
-import { canvas, light, rng } from '../world/materials'
+import { canvas, light, rng, night } from '../world/materials'
 
 // All measurements are in local metres. A placement owns the transform, including yaw.
 export type LocalBox = [number, number, number, number, number]
@@ -127,11 +127,44 @@ export function roof(
   }
 }
 
+const silkShape = new T.SphereGeometry(0.5, 32, 16)
+let redSilk: T.MeshStandardMaterial
+function paper() {
+  if (redSilk) return redSilk
+  const map = canvas(384, 192, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, 192)
+    grad.addColorStop(0, '#985548')
+    grad.addColorStop(0.5, '#fff2ca')
+    grad.addColorStop(1, '#914d33')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 384, 192)
+    for (let x = 0; x < 384; x += 24) {
+      g.fillStyle = '#381b1383'
+      g.fillRect(x, 0, 2, 192)
+      g.fillStyle = '#ffd89b70'
+      g.fillRect(x + 2, 0, 1, 192)
+    }
+    g.fillStyle = '#feca77'
+    for (const y of [38, 43, 148, 153]) g.fillRect(0, y, 384, 2)
+  })
+  redSilk = new T.MeshStandardMaterial({
+    map,
+    emissiveMap: map,
+    emissive: '#ca4e19',
+    bumpMap: map,
+    bumpScale: 0.021,
+  })
+  night.push(redSilk)
+  return redSilk
+}
 export function lantern(b: Batch, x: number, y: number, z: number, r = 0.4, colour = '#bc3924') {
   b.pole(x, y + r * 0.97, z, 0.023, 0.93 * r, timber)
-  b.sphere(x, y, z, r * 1.28, r * 1.32, r * 1.28, colour)
+  b.add(silkShape, x, y, z, r * 1.28, r * 1.32, r * 1.28, paper(), 0, 0, 0, new T.Color(colour))
   for (const s of [-1, 1]) b.pole(x, y + s * r * 0.56, z, r * 0.65, r * 0.118, '#d39854')
   b.pole(x, y - r * 0.89, z, r * 0.103, r * 0.57, '#b52f1a')
+  b.sphere(x, y - r * 0.836, z, 0.176 * r, 0.195 * r, 0.176 * r, '#f5ae55')
+  for (const s of [-1, 1])
+    b.pole(x + s * r * 0.067, y - r * 1.109, z, 0.043 * r, 0.381 * r, '#a62916', 0, 0.139 * s)
 }
 
 // Transparent lettering keeps the sky visible between the raised characters.

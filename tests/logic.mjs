@@ -1,3 +1,6 @@
+import { Network, local } from '../src/city/network.ts'
+import district from '../src/city/illustration.json' with { type: 'json' }
+import tower from '../data/overrides/clock-tower.json' with { type: 'json' }
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -319,4 +322,42 @@ test('路口共用路面，路缘高度左右连续', () => {
         assert.equal(groundHeight(x + sign * 5.3, z + 10), 0.12)
       }
     }
+})
+
+test('演示街区的独立地标、门面和步行落点', () => {
+  const net = new Network(district)
+  assert.equal(net.fronts.size, 18)
+  assert.equal(new Set(net.fronts.values()).size, 9)
+  assert.equal(tower.world_position_m, null)
+  assert.equal(net.stops.length, 22)
+  for (const [i, name] of [
+    [6, '文峰广场'],
+    [19, '红旗街'],
+    [20, '邮政钟楼'],
+    [21, '百货大楼'],
+  ]) {
+    const q = net.stops[i]
+    assert.equal(q.name, name)
+    assert.equal(net.title(q.x, q.z), name)
+    assert.ok(net.inside(q.x, q.z))
+    assert.ok(!net.drive(q.x, q.z))
+  }
+  const p = net.sites.wenfeng
+  for (const v of [-9.5, 4.82, 22]) {
+    const target = local(p.x, p.z, p.a, 0, v)
+    assert.equal(net.title(target.x, target.z), '文峰广场')
+  }
+})
+
+test('邮政营业厅的三个踏步与门前广场连续衔接', () => {
+  const net = new Network(district)
+  const { x, z, a } = net.sites.post
+  const at = (v) => {
+    const q = local(x, z, a, 3.9, v)
+    return net.y(q.x, q.z)
+  }
+  assert.deepEqual(
+    [12.1, 11.9, 11.5, 11.1].map((z) => Math.round(at(z) * 1000)),
+    [126, 150, 300, 450],
+  )
 })

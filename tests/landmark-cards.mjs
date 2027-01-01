@@ -1,0 +1,67 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:4181/changshan-explorer/')
+const dir = 'output/playwright/' + (process.env.RUN || 'street-cards') + '/'
+fs.mkdirSync(dir, { recursive: true })
+const browser = await chromium.launch({ channel: process.env.PW_BROWSER || 'msedge' })
+const issues = []
+try {
+  for (const [key, title] of [
+    ['post', '邮政钟楼'],
+    ['oldtown', '红旗街'],
+    ['wenfeng', '文峰广场'],
+  ]) {
+    const url = new URL(base)
+    url.searchParams.set('spot', key)
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
+    const snap = async (name) => p.screenshot({ path: dir + key + '-' + name + '.jpg', quality: 93 })
+    p.on('pageerror', (e) => issues.push(e.message))
+    p.on('response', (r) => {
+      if (r.status() >= 400) issues.push(r.url())
+    })
+    try {
+      await p.goto(url.href, { timeout: 60000 })
+      await p.locator('#start:enabled').waitFor({ timeout: 45000 })
+      assert.equal(await p.locator('#start span').innerText(), '从' + title + '出发')
+      await p.waitForTimeout(440)
+      await snap('cover')
+      await p.click('#start')
+      await p.locator('#loc').filter({ hasText: '步行' }).waitFor({ timeout: 6000 })
+      await snap('start')
+      await p.keyboard.down('Shift')
+      await p.keyboard.down('w')
+      try {
+        await p.locator('#prompt').filter({ hasText: '明信片' }).waitFor({ timeout: 18000 })
+      } finally {
+        await p.keyboard.up('w')
+        await p.keyboard.up('Shift')
+      }
+      assert.match(await p.locator('#loc').innerText(), new RegExp(title))
+      await snap('arrive')
+      if (key === 'post') await p.click('#prompt')
+      else await p.keyboard.press('e')
+      await p.locator('#paper canvas').waitFor({ timeout: 5000 })
+      await snap('dialog')
+      const [download] = await Promise.all([p.waitForEvent('download'), p.click('#saveCard')])
+      assert.equal(download.suggestedFilename(), '常山漫游-' + title + '.jpg')
+      const file = dir + key + '-card.jpg'
+      await download.saveAs(file)
+      const bytes = fs.statSync(file).size
+      assert.ok(bytes > 100000, 'Missing view on postcard')
+      await p.click('#close')
+      await p.locator('#hud').waitFor()
+      console.log(key, await p.locator('#loc').innerText(), bytes)
+    } catch (e) {
+      await snap('failed')
+      console.error(key, await p.locator('#loc').innerText(), await p.locator('#prompt').innerText())
+      throw e
+    } finally {
+      await p.close()
+    }
+  }
+  assert.deepEqual(issues, [])
+} finally {
+  await browser.close()
+}

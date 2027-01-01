@@ -1,0 +1,120 @@
+import * as T from 'three'
+import { local, type Network } from './network'
+import type { Pose } from '../save/game'
+import { faceX, faceZ } from './postalFloor'
+
+type Souvenir = {
+  site: string
+  title: string
+  subtitle: string
+  area: [number, number, number]
+  eye: [number, number, number]
+  look: [number, number, number]
+  fov: number
+}
+
+const places: Souvenir[] = [
+  {
+    site: 'post',
+    title: '邮政钟楼',
+    subtitle: '街角的钟声',
+    area: [faceX - 2.26, faceZ + 0.81, 2.7],
+    eye: [-15, 5.7, 35.6],
+    look: [1, 13.1, 6],
+    fov: 56,
+  },
+  {
+    site: 'oldtown',
+    title: '红旗街',
+    subtitle: '照相馆与十字街',
+    area: [0, 1.95, 3.6],
+    eye: [10, 2.67, 12.32],
+    look: [-3, 3.9, 0],
+    fov: 53,
+  },
+  {
+    site: 'wenfeng',
+    title: '文峰广场',
+    subtitle: '天马与花形喷泉',
+    area: [0, -9.45, 3.73],
+    eye: [-6, 8.4, 20.5],
+    look: [0, 3.7, -6.5],
+    fov: 46,
+  },
+]
+
+export function nearbyCard(net: Network | undefined, pos: Pose) {
+  if (!net) return
+  for (const item of places) {
+    const p = net.sites[item.site]
+    if (!p) continue
+    const [u, v, r] = item.area
+    const q = local(p.x, p.z, p.a, u, v)
+    if (Math.hypot(q.x - pos.x, q.z - pos.z) < r) return item
+  }
+}
+
+// Render one clean frame from the landmark camera. Read the actual game canvas in
+// the same frame, so WebGL can keep preserveDrawingBuffer disabled during play.
+export function postcard(
+  item: Souvenir,
+  net: Network,
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  time: string,
+) {
+  const p = net.sites[item.site]
+  const point = ([x, y, z]: number[]) => {
+    const q = local(p.x, p.z, p.a, x, z)
+    return new T.Vector3(q.x, y, q.z)
+  }
+  const lens = new T.PerspectiveCamera(item.fov, 1.6, 0.105, 1840)
+  lens.position.copy(point(item.eye))
+  lens.lookAt(point(item.look))
+  renderer.render(scene, lens)
+  const canvas = document.createElement('canvas')
+  canvas.width = 1536
+  canvas.height = 1120
+  const g = canvas.getContext('2d')!
+  g.fillStyle = '#fff9eb'
+  g.fillRect(0, 0, 1536, 1120)
+  g.drawImage(renderer.domElement, 48, 43, 1440, 900)
+  g.fillStyle = '#173f37'
+  g.font = 'bold 68px "KaiTi",serif'
+  g.fillText(item.title, 55, 1047)
+  const end = g.measureText(item.title).width + 89
+  g.font = '32px "KaiTi",serif'
+  g.fillText(item.subtitle, end, 1023)
+  g.fillStyle = '#636957'
+  g.font = '21px Georgia,serif'
+  g.fillText('C H A N G S H A N   /   Z H E J I A N G', end, 1058)
+  g.textAlign = 'right'
+  g.font = '23px "Microsoft YaHei",sans-serif'
+  g.fillText(item.site === 'post' ? '游戏街景 · 形制待核' : '游戏街景 · 常山漫游', 1170, 1043)
+  g.translate(1350, 943)
+  g.rotate(-0.16)
+  g.strokeStyle = g.fillStyle = '#a83726'
+  g.lineWidth = 4
+  g.fillStyle = '#fff9ebdc'
+  for (const radius of [116, 105]) {
+    g.beginPath()
+    g.arc(0, 0, radius, 0, Math.PI * 2)
+    if (radius === 116) g.fill()
+    g.stroke()
+  }
+  g.fillStyle = '#a83726'
+  g.textAlign = 'center'
+  for (const s of [-1, 1]) {
+    g.beginPath()
+    g.moveTo(-99, 33 * s)
+    g.lineTo(99, 33 * s)
+    g.stroke()
+  }
+  g.font = 'bold 35px KaiTi,serif'
+  g.fillText('浙 江', 0, -50)
+  g.fillText('常 山', 0, 79)
+  g.font = 'bold 37px Georgia,serif'
+  g.fillText('★  ' + time + '  ★', 0, 13, 183)
+  canvas.setAttribute('aria-label', item.title + '纪念明信片')
+  return canvas
+}

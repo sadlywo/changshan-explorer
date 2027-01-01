@@ -140,12 +140,29 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
   }
   const asset = (x: number, z: number, a: number, kind: string, name = '') => {
     if (!spaced(x, z)) return
-    for (const k of ['beimen', 'mall', 'museum', 'gym', 'station', 'park']) {
-      const q = net.sites[k],
-        dx = x - q.x,
+    for (const k of [
+      'beimen',
+      'mall',
+      'museum',
+      'gym',
+      'station',
+      'park',
+      'wenchang',
+      'heritage',
+      'pagoda',
+      'wenfeng',
+      'post',
+      'oldtown',
+      'corner',
+    ]) {
+      const q = net.sites[k]
+      if (!q) continue
+      const clear =
+        k === 'post' ? 19 : k === 'oldtown' ? 44 : k === 'corner' ? 21 : k === 'wenfeng' ? 12 : 6
+      const dx = x - q.x,
         dz = z - q.z
       if (
-        Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) < 6 &&
+        Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) < clear &&
         Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) < 43
       )
         return

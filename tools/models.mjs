@@ -1,3 +1,4 @@
+import { models } from './model-list.mjs'
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import { createServer } from 'vite'
@@ -12,7 +13,7 @@ try {
   await page.goto('http://127.0.0.1:5191/index.html')
   await page.waitForSelector('#start:enabled')
   fs.mkdirSync('output/models', { recursive: true })
-  for (const name of ['bike', 'car', 'bun', 'pie', 'tower-preview', 'district']) {
+  for (const name of models) {
     const [file] = await Promise.all([
       page.waitForEvent('download', { timeout: 75000 }),
       page.evaluate(async (name) => (await import('/tools/export.ts')).exportModel(name), name),

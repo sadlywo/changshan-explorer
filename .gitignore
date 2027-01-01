@@ -41,4 +41,11 @@ __pycache__/
 !/docs/screens/city-atlas.jpg
 !/docs/screens/city-ride.jpg
 !/docs/screens/city-gate.jpg
+!/docs/screens/city-post.jpg
+!/docs/screens/city-square.jpg
+!/docs/screens/city-studio.jpg
+!/docs/screens/city-department.jpg
+!/docs/文峰广场详模.md
+!/docs/老城街面详模.md
+!/docs/邮政钟楼模型.md
 /tests/city-cameras.mjs

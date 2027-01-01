@@ -1,5 +1,6 @@
 import * as T from 'three'
 import spec from '../../data/overrides/clock-tower.json'
+import { dialPrint, postBlade, postFascia, pillarBox } from './postDetails'
 import { Batch } from './batch'
 import { canvas, paint, rng, sign, surface } from './materials'
 
@@ -200,6 +201,7 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
       f.box(-w * 0.27 + dx, roof + 0.99 + j * 0.16, -d * 0.17 + 2.26, 2, 0.036, 0.18, alu, -0.27)
   }
 
+  postFascia(b, f, bw, p.baysLeft, p.baysRight, d)
   // Raised stair tower with a single speculative north-independent front dial.
   b.place(tx, 0, tz)
   f.place(tx, 0, tz)
@@ -246,6 +248,7 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     for (let i = -3; i <= 3; i++) b.box((i * panelW) / 6, base + 1.57, -0.025, 0.074, 3.14, 0.25, alu)
     f.box(0, base + 2.59, -0.06, panelW, 0.058, 0.18, alu)
   }
+  postBlade(b, panelW)
   b.box(0, clockY + 0.16, -0.29, panelW, 7.81, 0.56, tile)
   b.box(0, clockY - p.dialRadius - 0.83, -0.05, tw - 0.73, 0.32, 0.42, slate)
   b.box(0, clockY - p.dialRadius - 0.63, 0.065, tw - 0.75, 0.12, 0.59, cream)
@@ -287,10 +290,11 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     0.043,
     new T.MeshStandardMaterial({ color: '#fff7dd', emissive: '#ffdd89', emissiveIntensity: 0.31 }),
   )
+  dial.add(dialPrint(r))
   for (let i = 0; i < 60; i++) {
     const a = (i * pi) / 30,
       major = i % 5 === 0
-    const depth = major ? 0.295 : 0.104
+    const depth = major ? 0.177 : 0.081
     const radial = r - depth * 0.5 - 0.086
     b.box(
       Math.sin(a) * radial,
@@ -363,12 +367,7 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     f.pole(x, 0.577, 3.219, 0.046, 0.83, alu)
     f.pole(x, 0.178, 3.219, 0.099, 0.067, slate)
   }
-  const post = -2.26
-  f.box(post, 0.91, 0.75, 0.47, 0.97, 0.44, green)
-  f.box(post, 1.43, 0.75, 0.56, 0.25, 0.51, green)
-  f.box(post, 1.57, 0.75, 0.62, 0.064, 0.58, teal)
-  f.box(post, 1.4, 1.01, 0.389, 0.063, 0.025, rubber)
-  f.panel(post, 1.09, 0.984, 0.32, 0.149, sign('邮筒', green, cream, 2.2))
+  pillarBox(f, -2.26, 0.45, 0.81)
   b.finish()
   f.finish()
   function update(hour: number) {

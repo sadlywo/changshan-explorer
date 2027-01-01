@@ -87,7 +87,9 @@ for rows in [north, south]:
             line = line[m:]
         if z == 0:
             m = columns.index(-210)
-            road('大街', line[:m+1], 4.5, 'secondary')
+            cross = columns.index(-660)
+            road('大街', line[:cross+1], 4.5, 'secondary')
+            road('红旗街', line[cross:m+1], 4.5, 'secondary')
             line = line[m:]
         road(name, line, 5.85 if main else 3.8, 'secondary' if main else 'residential')
     for i, x in enumerate(columns):
@@ -125,7 +127,7 @@ def split(point, street):
 # Fine grain pedestrian lanes. Their portals align with the centre of the gate.
 for x, name in [(-760, '北门里巷'), (-585, '书坊巷'), (-438, '竹篱巷'), (-285, '花市巷')]:
     split([x, -165], '北门街')
-    split([x, 0], '大街')
+    split([x, 0], '大街' if x < -660 else '红旗街')
     road(name, [[x, 0], [x, -98], [x, -165]], 2.55, 'pedestrian')
 for x, name in [(-840, '文峰路'), (-660, '北街'), (-500, '塔山路'), (-355, '星月巷'), (-210, '兰桂街')]:
     split([x, -98], name)
@@ -166,8 +168,20 @@ place('bun', -71, -10.85, 7.55, 3.65)
 place('pie', 83, -10.85, 7.7, 3.65)
 place('park', -79, 28, 40, 32, pi)
 place('beimen', -760, -45, 26, 25)
+place('heritage', -679, -49, 22, 24, pi/2)
+place('wenchang', 1000, -1285, 48, 48)
+for plot in [reserve(-675,-49,35,26), reserve(1000,-1250,21,37)]:
+    reservations.append(plot)
+    plazas.append(plot)
+parks.append(reserve(1000,-1285,107,83))
 place('pagoda', -576, 274, 32, 34)
 place('wenfeng', -722, 502, 54, 48)
+plazas.append(reserve(-722,475,81,16))
+# Fictional stage only. No survey coordinate is inferred for the postal clock.
+place('post', -808, 324, 34, 18)
+for area in [reserve(-808,335,45,12), reserve(-828,324,6,18)]:
+    reservations.append(area)
+    plazas.append(area)
 place('gym', -115, -1112, 54, 41)
 place('mall', 726, -1242, 48, 31)
 place('station', 2812, -2058, 96, 44)
@@ -205,7 +219,7 @@ def cells(house):
             yield i,j
 
 
-def add_lot(x,z,a,w,d,h,style,name):
+def add_lot(x,z,a,w,d,h,style,name,front=0):
     c,s = cos(a),sin(a)
     house = Polygon([(x+u*w*c/2+v*d*s/2,z-u*w*s/2+v*d*c/2)
                      for u,v in [(-1,-1),(-1,1),(1,1),(1,-1)]])
@@ -216,9 +230,34 @@ def add_lot(x,z,a,w,d,h,style,name):
         return
     for k in keys:
         lots[k].append(house)
-    buildings.append([*pair(x,z),round(a,5),round(w,2),round(d,2),round(h,2),style,name,0])
+    buildings.append([*pair(x,z),round(a,5),round(w,2),round(d,2),round(h,2),style,name,front])
 
 
+# A short hand-plotted shopping street. Keep narrow gaps for side lanes.
+# Front numbers 10..18 select individual models (0 and 1 are standard lots).
+def shop(x, side, width, depth, h, model, inset=0):
+    street = '红旗街' if x > -660 else '大街'
+    before = len(buildings)
+    add_lot(x, side*(7.65+depth/2+inset), 0 if side<0 else pi,
+            width,depth,h,'shop' if h>10 else 'old',street,10+model)
+    assert len(buildings) == before+1, (x,side,model)
+
+for x,w,d,h,model,offset in [
+        (-710,10,9,7.2,7,.2),(-699.65,10,10,9.1,2,0),(-689,10.5,11,10.1,6,.1),
+        (-675.1,15.4,12,15,8,0),(-648.3,9.3,10,10.8,3,.2),(-637.8,11,10,8.4,0,0),
+        (-627.6,8.7,9,6.6,1,.15),(-617.5,10.7,11,9.4,5,.06),(-605.4,12.6,10,11.7,4,.29),
+        (-593.85,9.7,9,7.4,7,.08)]:
+    shop(x,-1,w,d,h,model,offset)
+for x,w,d,h,model,offset in [
+        (-695,9.3,9,7,1,.4),(-684.2,11.1,10,9,5,.14),(-672.6,10.6,11,12,4,0),
+        (-647.9,10.2,11,9.8,6,0),(-636.3,11.9,10,8.6,2,.11),(-623.6,12.4,11,11.6,3,.26),
+        (-612.4,8.8,9,7.8,7,.16),(-601.3,12.5,11,10.3,6,0)]:
+    shop(x,1,w,d,h,model,offset)
+
+# Two bespoke elevations face the fountain, with a view through the centre.
+for x,w,h,front in [(-745,34,21,19), (-700,31,18,20)]:
+    add_lot(x,463,0,w,11.5,h,'shop','文峰广场',front)
+    assert buildings[-1][-1] == front
 for layer in (0,1):
     for r, line in sorted(lines,key=lambda v:v[0]['w']):
         if r['b'] or r['n'] in decks.values():

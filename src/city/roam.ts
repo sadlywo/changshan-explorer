@@ -52,7 +52,7 @@ export function arrive(
     s.bike = { ...net.spawn.bike }
     s.car = { ...net.spawn.car }
   } else {
-    const auto = motor('car', spot, mode === 'car' ? 0 : 5)
+    const auto = motor('car', spot, mode === 'car' ? 0 : target.name === '红旗街' ? 19 : 5)
     if (!auto) return restore()
     s.car = auto
     const bike = motor('bike', spot, mode === 'bike' ? 0 : -4) || motor('bike', auto, -6)
@@ -77,7 +77,7 @@ export function decorate(demo: boolean) {
     : '道路据公开数据 · 建筑为推估　'
   element('#intro').insertAdjacentHTML(
     'beforeend',
-    '<button id="vistaCity" title="切换实机街景">01　常山大桥　→</button>',
+    '<button id="vistaCity" title="切换实机街景">01　文昌阁　→</button>',
   )
   element('#intro section').insertAdjacentHTML(
     'beforeend',

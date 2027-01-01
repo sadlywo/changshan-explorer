@@ -5,6 +5,8 @@ import { citySave, type Mode } from './save/game'
 import { buildWorld } from './city/world'
 import { cityCrowd } from './city/life'
 import { atlas } from './city/atlas'
+import { nearbyCard, postcard } from './city/postcard'
+import { scenicViews } from './city/vistas'
 import { arrive, decorate } from './city/roam'
 import './city/roam.css'
 import { district } from './world/district'
@@ -128,10 +130,24 @@ async function run() {
     String(Math.floor(s.hour)).padStart(2, '0') +
     ':' +
     String(Math.floor(s.hour * 60) % 60).padStart(2, '0')
+  const vistas = net ? scenicViews(net) : []
+  const requested = vistas.findIndex((v) => v.key === qs.get('spot'))
   let bird = false,
     mapOpen = false,
-    vista = 0
-  const vistas = net?.data.views ?? []
+    vista = Math.max(0, requested),
+    selectedView = requested >= 0
+  function labelView() {
+    if (!net) return
+    const title = vistas[vista].view[3]
+    const note = vistas[vista].key === 'post' ? ' · 形制待核' : ''
+    el('vistaCity').textContent = String(vista + 1).padStart(2, '0') + '　' + title + note + '　→'
+    start.querySelector('span')!.textContent = selectedView ? '从' + title + '出发' : '进入常山'
+  }
+  function enter() {
+    if (!intro) return
+    if (selectedView && net) jump(vistas[vista].stop, 'walk')
+    else startGame()
+  }
   function dismissMap() {
     tour?.hide()
     paused = false
@@ -155,7 +171,7 @@ async function run() {
       v.pitch =
         [
           0.02, 0.09, 0.01, 0.18, 0.255, 0.33, 0.105, 0.185, 0.06, 0.13, 0.39, 0.155, 0.03, 0.06, 0.05,
-          0.06, 0.06,
+          0.06, 0.06, 0.18, 0.423, 0.16, 0.393, 0.253,
         ][index] || 0
     guide = index === 0 ? 0 : 7
     dismissMap()
@@ -178,7 +194,19 @@ async function run() {
     snd.quiet()
     tour.open()
   }
+  function frameView() {
+    if (
+      intro &&
+      net &&
+      !preview &&
+      innerWidth / innerHeight > 1.2 &&
+      !['station', 'bridge', 'baima'].includes(vistas[vista].key)
+    ) {
+      camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.155, 0, innerWidth, innerHeight)
+    } else if (camera.view?.enabled) camera.clearViewOffset()
+  }
   function resize() {
+    frameView()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
@@ -190,6 +218,7 @@ async function run() {
   window.addEventListener('resize', resize)
   resize()
   function refresh() {
+    frameView()
     lighting.set(dusk())
     el('sun').innerHTML = icons[+dusk()]
     el('audio').innerHTML = icons[2 + Number(s.mute)]
@@ -266,6 +295,7 @@ async function run() {
       (net && town.userData.benches?.some((q: { x: number; z: number }) => dist(p, q) < 2.2))
     )
       return 'seat'
+    if (nearbyCard(net, p)) return 'postcard'
     if (crowd.customers.some((q) => dist(p, q) < 2.3)) return 'chat'
     return ''
   }
@@ -295,21 +325,23 @@ async function run() {
     el('bag').innerText = '背包 ' + s.bag.reduce((n, i) => i.count + n, 0) + '　·　¥ ' + s.money
     const n = nearest()
     const str =
-      n === 'chat'
-        ? '和等位的街坊聊聊'
-        : n === 'ride'
-          ? s.mode === 'walk'
-            ? dist(p, s.bike) < 2.7
-              ? '骑自行车'
-              : '驾驶汽车'
-            : '停车下车'
-          : n === 'seat'
-            ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
-            : n === 'bun'
-              ? '阿满包子铺'
-              : n === 'pie'
-                ? '巷口夹饼'
-                : ''
+      n === 'postcard'
+        ? '制作纪念明信片'
+        : n === 'chat'
+          ? '和等位的街坊聊聊'
+          : n === 'ride'
+            ? s.mode === 'walk'
+              ? dist(p, s.bike) < 2.7
+                ? '骑自行车'
+                : '驾驶汽车'
+              : '停车下车'
+            : n === 'seat'
+              ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
+              : n === 'bun'
+                ? '阿满包子铺'
+                : n === 'pie'
+                  ? '巷口夹饼'
+                  : ''
     show('prompt', !!str && !order)
     el('prompt').textContent = (n === 'ride' ? 'F' : 'E') + '　' + str
     const routes = [
@@ -350,6 +382,23 @@ async function run() {
     dialog.innerHTML = '<article>' + inside + '</article>'
     refresh()
     if (el('close')) click('close', close)
+  }
+  function souvenir() {
+    if (!net) return
+    const item = nearbyCard(net, drive.pos())
+    if (!item) return
+    const card = postcard(item, net, renderer, scene, now())
+    panel(
+      'postcard',
+      '<div id="paper"></div><div><button id="close">继续漫游</button><button class="primary" id="saveCard">保存明信片</button></div>',
+    )
+    el('paper').append(card)
+    click('saveCard', () => {
+      const file = document.createElement('a')
+      file.href = card.toDataURL('image/jpeg', 0.96)
+      file.download = '常山漫游-' + item.title + '.jpg'
+      file.click()
+    })
   }
   function shop(k: Kind, choice = 0, qty = 1) {
     const o = { kind: k, choice, qty, ticket: s.served },
@@ -574,7 +623,7 @@ async function run() {
       return
     }
     if (intro) {
-      if (key === 'Enter') startGame()
+      if (key === 'Enter') enter()
       return
     }
     if (key === 'Escape') {
@@ -630,6 +679,7 @@ async function run() {
     if (key === 'KeyE') {
       let n = nearest()
       if (n === 'bun' || n === 'pie') shop(n)
+      else if (n === 'postcard') souvenir()
       else if (n === 'seat') time()
       else if (n === 'chat')
         toast(dusk() ? '「夹饼加块臭豆腐，记得趁热吃。」' : '「刚出笼的辣包子，前头就有。」')
@@ -647,7 +697,9 @@ async function run() {
   if (net) {
     click('vistaCity', () => {
       vista = (vista + 1) % vistas.length
-      el('vistaCity').textContent = '0' + (vista + 1) + '　' + vistas[vista][3] + '　→'
+      selectedView = true
+      labelView()
+      frameView()
     })
     click('chooseCity', toggleMap)
     click('mapCity', toggleMap)
@@ -657,7 +709,7 @@ async function run() {
       if (intro) startGame()
     })
   }
-  click('start', startGame)
+  click('start', enter)
   click('pause', pause)
   click('sun', time)
   click('bag', () => action('KeyB'))
@@ -798,15 +850,15 @@ async function run() {
         hour: s.hour,
       }
       if (intro && net) {
-        const [eye, focus] = vistas[vista]
-        actor.x = vista === 0 ? focus[0] : eye[0]
-        actor.z = vista === 0 ? focus[2] : eye[2]
+        const [eye, focus] = vistas[vista].view
+        actor.x = vistas[vista].key === 'bridge' ? focus[0] : eye[0]
+        actor.z = vistas[vista].key === 'bridge' ? focus[2] : eye[2]
       }
       crowd.update(t, dt, dusk(), actor, s.served)
-      if (city) city.updateWater(t, dusk())
+      if (city) city.animate(t, dusk(), s.hour)
       if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
       else if (intro && net) {
-        const [eye, dest, fov] = vistas[vista]
+        const [eye, dest, fov] = vistas[vista].view
         cam.set(eye, dest, fov)
       } else if (bird && !order && board !== 'order') {
         const tilt = p.a + v.look
@@ -874,6 +926,7 @@ async function run() {
   render(0)
   start.disabled = false
   start.querySelector('span')!.textContent = '进入常山'
+  labelView()
   let last = performance.now(),
     debt = 0
   function loop(n: number) {

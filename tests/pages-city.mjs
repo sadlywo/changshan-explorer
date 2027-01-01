@@ -99,8 +99,10 @@ async function check(mobile) {
     await click('#chooseCity')
     await page.locator('.cs-atlas').waitFor()
     report.stops = await page.locator('.cs-stop-list button span').allTextContents()
-    assert.equal(report.stops.length, 17)
-    assert.equal(new Set(report.stops).size, 17)
+    assert.equal(report.stops.length, 22)
+    assert.equal(new Set(report.stops).size, 22)
+    for (const name of ['文峰广场', '红旗街', '邮政钟楼', '百货大楼'])
+      assert.ok(report.stops.includes(name))
     await snap('map')
     if (!mobile) {
       await press('Escape')
@@ -128,6 +130,17 @@ async function check(mobile) {
     await click('#mapCity')
     await jump('北门老街', 'walk')
     await snap('gate')
+    for (const [key, name] of [
+      ['post', '邮政钟楼'],
+      ['wenfeng', '文峰广场'],
+      ['oldtown', '红旗街'],
+      ['corner', '百货大楼'],
+    ]) {
+      await click('#mapCity')
+      await jump(name, 'walk')
+      await visible('#loc', name)
+      await snap(key)
+    }
     await click('#mapCity')
     await choose('常山站')
     await visible('.cs-km', '沿路')

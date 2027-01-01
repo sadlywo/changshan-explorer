@@ -19,10 +19,10 @@
   "roof": null,
   "neighbours": [],
   "photo_refs": [],
-  "render_policy": "preview_only_until_location_checked",
+  "render_policy": "fictional_scene_and_preview_only",
   "public_asset_clearance": "pending",
   "preview": {
-    "purpose": "邮政钟楼候选·形制待核。以下参数只供独立原创样机试验，不能作位置、形制或存续依据。",
+    "purpose": "邮政钟楼候选·形制待核。以下参数只供独立原创样机和虚构街区演示，不能作位置、形制或存续依据。",
     "unit": "m",
     "bayWidth": 2.6,
     "baysLeft": 6,

@@ -1,4 +1,8 @@
 import type { CityData, Point, Road, Stop } from './types'
+import { heritageHeight } from './heritageFloor.ts'
+import { terraceHeight } from './terrace.ts'
+import { coreFronts } from './core.ts'
+import { postHeight } from './postalFloor.ts'
 import type { Pose } from '../save/game'
 
 export function local(x: number, z: number, a: number, u: number, v: number) {
@@ -21,8 +25,15 @@ export class Network {
   sites: Record<string, Pose> = {}
   spawn!: { person: Pose; bike: Pose; car: Pose }
   data: CityData
+  fronts: ReturnType<typeof coreFronts>
   constructor(data: CityData) {
     this.data = data
+    this.fronts = coreFronts(data)
+    for (const [lot, slot] of this.fronts) {
+      const [x, z, a, , d] = lot
+      if (slot === 0) this.sites.oldtown = local(x, z, a, 0, d / 2)
+      if (slot === 8) this.sites.corner = local(x, z, a, 0, d / 2)
+    }
     for (const r of data.roads)
       for (let i = 1; i < r.p.length; i++) {
         const [x, z] = r.p[i - 1],
@@ -82,9 +93,9 @@ export class Network {
     mark('park', '白马公园', '树荫、长椅与小广场', 15.2)
     mark('pie', '巷口夹饼', '点一份现炸的夹饼', 2.65)
     mark('pavilion', '滨江路', '步道、江风与亭阁', 7.5)
-    mark('beimen', '北门老街', '穿过门楼，沿巷子慢走', 28)
+    mark('beimen', '北门老街', '穿过观澜门，沿巷子慢走', 28)
     mark('pagoda', '塔山公园', '探访文峰塔下的公园', 34)
-    mark('wenfeng', '文峰广场', '天马与广场花坛', 29)
+    mark('wenfeng', '文峰广场', '沿喷泉走到天马前，制作明信片', 25)
     mark('museum', '南滨江路', '江畔公共文化建筑', 32)
     add('常山大桥', '沿双塔斜拉桥向北过江', anchor('bridge'))
     mark('gym', '紫港体育馆', '城东文教片区', 49)
@@ -95,6 +106,22 @@ export class Network {
     add('城南', '定阳南路与车站街区', anchor('south'))
     add('富足山大桥', '从东南面横穿江面', anchor('east'))
     add('新都大道', '城西工业片区', anchor('factory'))
+    mark('heritage', '方文彬故居', '由东门进天井，沿中轴看月洞门', 18)
+    mark('wenchang', '文昌阁', '沿石阶登台，绕阁看飞檐与金刹', 41)
+    const studio = this.sites.oldtown
+    if (studio) {
+      const lane = this.nearest(studio.x, studio.z)
+      const distance = lane ? lane.d + lane.seg.r.w + lane.seg.r.s * 0.44 : 12.8
+      mark('oldtown', '红旗街', '照相馆门前可制明信片，向左逛到百货大楼', distance)
+    }
+    const post = this.sites.post
+    if (post)
+      add('邮政钟楼', '位置与形制待核 · 邮筒旁可制明信片', local(post.x, post.z, post.a, 3.9, 33.7))
+    const corner = this.sites.corner
+    if (corner && data.edition === 'illustration') {
+      const spot = local(corner.x, corner.z, corner.a, 20.1, 13.27)
+      add('百货大楼', '从十字街看削角橱窗，右转去红旗街', { ...spot, a: corner.a + 0.798 })
+    }
   }
   at(x: number, z: number) {
     return this.grid.get(cell(x, z)) || []
@@ -137,14 +164,39 @@ export class Network {
     return near && !wet
   }
   y(x: number, z: number) {
+    const terrace =
+      postHeight(this.sites.post, x, z) ??
+      terraceHeight(this.sites.wenchang, x, z) ??
+      heritageHeight(this.sites.heritage, x, z)
+    if (terrace !== undefined) return terrace
     let d = 2
     for (const s of this.at(x, z)) if (s.r.s) d = Math.min(d, project(s, x, z).d - s.r.w)
     return 0.035 + Math.min(1, Math.max(0, (d + 0.06) / 0.23)) * 0.085
   }
   title(x: number, z: number) {
-    const loc = this.stops.find(
-      (q, i) => i > 0 && Math.hypot(q.x - x, q.z - z) < (i === 2 ? 5 : i === 1 ? 8 : 21),
-    )
+    const square = this.sites.wenfeng
+    if (square) {
+      const dx = x - square.x,
+        dz = z - square.z,
+        c = Math.cos(square.a),
+        s = Math.sin(square.a)
+      if (Math.abs(dx * c - dz * s) < 27 && Math.abs(dx * s + dz * c) < 26) return '文峰广场'
+    }
+    const corner = this.sites.corner
+    if (corner && Math.hypot(x - corner.x, z - corner.z) < 13) return '百货大楼'
+    if (postHeight(this.sites.post, x, z) !== undefined) return '邮政钟楼 · 形制待核'
+    if (terraceHeight(this.sites.wenchang, x, z) !== undefined) return '文昌阁'
+    if (heritageHeight(this.sites.heritage, x, z) !== undefined) return '方文彬故居'
+    let loc: Stop | undefined,
+      nearest = 21
+    for (let i = 1; i < this.stops.length; i++) {
+      const q = this.stops[i],
+        d = Math.hypot(q.x - x, q.z - z)
+      if (d < nearest && d < (i === 2 ? 5 : i === 1 ? 8 : 21)) {
+        nearest = d
+        loc = q
+      }
+    }
     if (loc) return loc.name
     const n = this.nearest(x, z)
     if (n?.seg.r.n) return n.seg.r.n

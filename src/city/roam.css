@@ -1,3 +1,26 @@
+#dialog.postcard article {
+  width: min(92vw, 94dvh, 860px);
+  padding: 14px;
+  border-radius: 6px;
+}
+#dialog.postcard #paper {
+  display: block;
+  margin: 0;
+}
+#dialog.postcard canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  position: static;
+  box-shadow: 0 1px 5px #46340c30;
+}
+#dialog.postcard button {
+  flex: 0 0 auto;
+}
+#dialog.postcard article div:last-child {
+  margin: 12px 0 0;
+  justify-content: flex-end;
+}
 #vistaCity {
   position: absolute;
   right: 4vw;
@@ -90,7 +113,8 @@
 }
 .urban #intro section {
   display: grid;
-  grid-template-columns: max-content max-content;
+  grid-template-columns: max-content 1fr;
+  column-gap: 14px;
   align-items: center;
 }
 .urban #intro section > :is(h1, .eyebrow, .hint) {
@@ -103,9 +127,10 @@
 }
 .urban #chooseCity {
   grid-row: 3;
-  grid-column: 1;
+  grid-column: 2;
   justify-self: start;
-  margin-left: 207px;
+  width: max-content;
+  margin-left: 0;
 }
 @media (pointer: coarse), (max-width: 760px) {
   #bar #mapCity,
@@ -135,10 +160,11 @@
     padding: 12px 17px;
     gap: 13px;
   }
-  .urban #chooseCity {
-    margin-left: 147px;
+  .urban #start {
+    letter-spacing: 1px;
   }
   .urban #intro section {
+    column-gap: 8px;
     margin-bottom: 30px;
   }
   .urban .hint {
@@ -152,5 +178,19 @@
   }
   .urban #bar {
     top: 57px;
+  }
+}
+@media (max-width: 380px) {
+  .urban #start {
+    padding: 11px 13px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .urban #chooseCity {
+    padding: 9px 10px;
+    letter-spacing: 0.04em;
+  }
+  .urban #chooseCity b {
+    display: none;
   }
 }
