@@ -1,28 +1,37 @@
 # 常山漫游
 
-**[进入常山 · 在线试玩](https://sadlywo.github.io/changshan-explorer/)**　·　[查看钟楼样机](https://sadlywo.github.io/changshan-explorer/?tower)　·　[操作说明](#怎么玩)
+**[进入城区 · 在线试玩](https://sadlywo.github.io/changshan-explorer/)**　·　[地图](docs/screens/city-atlas.jpg)　·　[白马街区旧版](https://sadlywo.github.io/changshan-explorer/?classic)　·　[钟楼预览](https://sadlywo.github.io/changshan-explorer/?tower)
 
-在浙江常山的街头吃一顿早饭。步行到阿满包子铺，骑车去白马公园，再开过十字路口，去巷口买一份夹饼。也可以直接散步到江边，看天色慢慢暗下来。
+清晨从白马路出发，买一笼辣包子，穿过北门的灯笼巷，骑车过江。天色晚了，可以坐在滨江的长椅上看桥灯亮起来。
 
-**当前为原创示意街区试玩版。** 推荐使用支持 WebGL 2 的电脑浏览器，手机请横屏。无需登录或地图密钥。
+![城区版实机画面，常山大桥与江岸](docs/screens/city-intro.jpg)
 
-![白马生活街区实机画面](docs/screens/intro.jpg)
+**公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
-## 可游玩的范围
+## 从哪里出发
 
-主游戏采用原创示意布局。一个单位对应一米。边界为 X 轴 -137 到 137、Z 轴 -126 到 96 的矩形，建筑、树池、车辆和围栏等会挡路。不能把整个包围框当作已复原面积。
+在首页点「选择出发地」，选地点与出行方式，点「直接前往」。想沿街走到下一站，在地图上选目的地，点「沿路导航」。切换交通方式时路线会更新。
 
-- 主街东西向共 274 米可探索。北侧两个 87 米连续铺面区段各有 8 个单元，沿线从 -99 到 +99 米，含中间 24 米路口。对面还有 7 个单元，支路两侧共 8 个。31 个主街与支路立面使用模块组合，并非 31 栋实地测定建筑。
-- 公园有小方砖广场、双头灯、低栏、长椅、红褐色绿篱及南侧树荫小道。东南侧增加窄巷，22 个小型门面单元分布在两侧。北端能走到滨水步道，远景斜拉桥和对岸仅供观景。
-- 白马路、白马公园与当地早餐提供了创作参考。游戏中的道路角度、店铺顺序、公园入口、街宽和楼高均为演示设定。这里没有复原整个县城，请勿据此导航。
-- 通过开始画面的「钟楼预览」打开独立样机，可切换四个机位。邮政钟楼的真实位置、钟面数、建筑形制和存续情况待核。[样机参数](data/overrides/clock-tower.json)中保留了这些未知项。
+| 推荐行程 | 沿途看点 |
+| --- | --- |
+| 白马路 → 白马公园 → 巷口夹饼 | 在两家早餐摊挑口味、等出餐、查看背包，或坐一会儿 |
+| 北门老街 → 塔山公园 → 文峰广场 | 穿门楼走小巷，逛文峰塔和广场花坛 |
+| 滨江路 → 常山大桥 → 紫港体育馆 → 金川大桥 → 南滨江路 | 骑行过江，傍晚沿江返回 |
+| 赵家坪 → 新都大道 → 城南 → 富足山大桥 → 东方广场 → 常山站 | 驾车穿过住宅区、厂房和商业街，停车看站房与列车 |
+
+[![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
+
+城区版设有 17 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。建筑只做外景，背景山地不可攀爬。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
-点击「进入常山」，按住 W 朝包子铺走，出现提示后按 E。选两只辣包子花 4 元。收好后跟左下方的方向箭头找公园一侧的自行车。按 F 上车，向前骑约 16 米，留出倒车空间，空格停稳再按 F。走到汽车附近按 F，上车后沿原方向过路口。停车下车，按 T 进入傍晚，走到对面巷口夹饼摊选不辣的夹饼花 6 元。整条路线可以自由跳过。店名、角色、营业时间和价格均为虚构。
+点「进入常山」，按住 W 朝包子铺走，出现提示后按 E。两只辣包子花 4 元。按 G 找到自行车，靠近后按 F 骑行。停稳再按 F 下车，走到汽车附近换乘。按 M 选择想去的街区，随时可用 V 鸟瞰。
+
+![桥上驾驶](docs/screens/city-ride.jpg)
 
 | 操作 | 按键 |
 | --- | --- |
+| 打开全城地图、切换鸟瞰 | M，V |
 | 步行、横移，骑车或开车时加速、倒车和转向 | WASD 或方向键 |
 | 观察、锁定鼠标、退出锁定 | 鼠标拖动、双击、Esc |
 | 快走或加力骑行，停车 | Shift，空格 |
@@ -59,6 +68,12 @@ npm run preview
 ```powershell
 $env:BASE_URL = 'http://127.0.0.1:4173/'
 $env:RUN = 'check'
+npm run test:pages
+node tests/city-paths.mjs
+node tests/city-crossing.mjs
+node tests/city-route.mjs
+node tests/city-views.mjs
+# 下列脚本回归旧版白马街区
 npm run test:e2e
 npm run test:extra
 npm run test:walk
@@ -66,11 +81,14 @@ npm run shots
 npm run test:perf
 ```
 
+- 城区版的路径检查验证两套路网、三种碰撞范围和 51 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
 - `npm run models:export` 导出六个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
-### 网站发布
+### 布局与网站发布
+
+公开布局由 [生成器](tools/demo_city.py) 独立生成，已将 [结果](src/city/illustration.json) 一并提交。日常运行无需安装 Python。需要改造街道时可用 Python 3.13、Shapely 2.2 运行 <code>python tools/demo_city.py</code>。变更后请检查路口、模型、出发点、实机画面和数据来源，经复核后在 [构建白名单](tools/validate/illustration.mjs) 更新散列值。
 
 源码维护在 `main`。GitHub Pages 从独立的 `gh-pages` 分支读取静态文件。向 `main` 推送代码不会更新线上试玩。
 
@@ -79,6 +97,10 @@ npm run test:perf
 [可选的 Actions 配置示例](.github/pages.yml.example)保留了拉取请求测试与手动发布流程，当前未启用。
 
 ## 实机与资料
+
+[城区导览](docs/screens/city-atlas.jpg) · [常山大桥](docs/screens/city-ride.jpg) · [北门老街](docs/screens/city-gate.jpg)
+
+旧版街区和独立预览的实机画面
 
 [步行路口](docs/screens/corner.jpg) · [公园](docs/screens/parkWest.jpg) · [包子](docs/screens/bun-making.jpg) · [自行车](docs/screens/bike.jpg) · [驾驶](docs/screens/car.jpg) · [夹饼](docs/screens/pie-making.jpg) · [窄巷](docs/screens/lane.jpg) · [江边](docs/screens/bank.jpg) · [钟楼样机](docs/screens/tower.jpg) · [傍晚](docs/screens/dusk.jpg)
 

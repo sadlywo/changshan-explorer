@@ -29,7 +29,8 @@ export async function boot(mobile = false) {
   page.on('request', (r) => {
     if (r.url().startsWith('http') && !r.url().startsWith(url)) issues.push(r.url())
   })
-  await page.goto(url + '?qa=1')
+  const city = /city-[\w-]+\.mjs$/.test(process.argv[1] || '')
+  await page.goto(url + (city ? '?qa=1' : '?qa=1&classic'))
   await page.waitForFunction(() => window.qa?.stats().frame > 2, null, { timeout: 40000 })
   const snap = async (name) => {
     await page.evaluate(
@@ -67,6 +68,6 @@ export const shots = {
   pie: [[27.32, 1.76, -7.95], [27, 1.31, -10.25], 53],
   lane: [[17, 1.75, 42.87], [53, 2.85, 43], 65],
   boat: [[14, 1.76, -125.9], [16, -0.49, -137], 62],
-  breakfast: [[-57.8,1.91,2.87],[-38.7,4.55,-7.05],61],
+  breakfast: [[-57.8, 1.91, 2.87], [-38.7, 4.55, -7.05], 61],
   bank: [[109, 1.76, -125.5], [162, 5, -162], 62],
 }

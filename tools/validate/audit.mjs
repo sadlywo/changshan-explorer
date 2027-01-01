@@ -1,3 +1,4 @@
+import { illustration } from './illustration.mjs'
 import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile, mkdir, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
@@ -45,6 +46,8 @@ export async function audit(root) {
   const names=await list(root)
   if(!names.includes('index.html')||!names.some(x=>x.endsWith('.js')))throw new Error('缺少 HTML 或 JS 入口')
   const html=await withNotices(root,await utf8(file(root,'index.html')))
+  const city = [...html.matchAll(/<script type="application\/json" id="urban-data">([\s\S]*?)<\/script>/g)]
+  if(city.length!==1 || city[0][1]!==illustration(root)) throw new Error('仅允许经复核的原创城区布局')
   let scripts=0
   const base=process.env.SITE_BASE || './'
   for(const [,url] of html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)=["']([^"']+)["']/gi)) {

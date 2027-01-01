@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "city": "node tools/city.mjs --serve",
+    "city:build": "node tools/city.mjs",
+    "test:city": "node tests/city-offline.mjs",
+    "test:pages": "node tests/pages-city.mjs",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/logic.mjs",
     "test:e2e": "node tests/browser.mjs",

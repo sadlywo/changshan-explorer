@@ -37,3 +37,8 @@ __pycache__/
 !/docs/screens/bank.jpg
 !/docs/screens/tower.jpg
 !/docs/screens/dusk.jpg
+!/docs/screens/city-intro.jpg
+!/docs/screens/city-atlas.jpg
+!/docs/screens/city-ride.jpg
+!/docs/screens/city-gate.jpg
+/tests/city-cameras.mjs

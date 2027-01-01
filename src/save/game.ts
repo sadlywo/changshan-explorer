@@ -2,12 +2,20 @@ export type Kind = 'bun' | 'pie'
 export type Mode = 'walk' | 'car' | 'bike'
 export type Pose = { x: number; z: number; a: number }
 export type Food = { name: string; count: number }
+let start: { person: Pose; bike: Pose; car: Pose } | undefined
+let validPose: ((x: number, z: number) => boolean) | undefined
+export function citySave(spawn: typeof start, inside: typeof validPose, demo = false) {
+  start = spawn
+  validPose = inside
+  slot = demo ? 'cs-roam-illustration-v1' : 'cs-roam-urban-v1'
+}
 export const fresh = () => ({
   version: 2,
   mode: 'walk' as Mode,
   person: { x: -55, z: -7.02, a: -1.16 },
   bike: { x: -42, z: 4.27, a: -Math.PI / 2 },
   car: { x: -20, z: 4.02, a: -Math.PI / 2 },
+  ...(start ? { person: { ...start.person }, bike: { ...start.bike }, car: { ...start.car } } : {}),
   hour: 7.25,
   day: 1,
   money: 36,
@@ -67,7 +75,10 @@ export function decode(raw: string | null) {
       d = fresh()
     if (![1, 2].includes(s.version) || !['walk', 'car', 'bike'].includes(s.mode)) throw Error()
     for (let p of [s.person, s.bike, s.car])
-      if (![p.x, p.z, p.a].every(Number.isFinite) || Math.abs(p.x) >= 137 || p.z >= 96 || p.z <= -126)
+      if (
+        ![p.x, p.z, p.a].every(Number.isFinite) ||
+        (validPose ? !validPose(p.x, p.z) : Math.abs(p.x) >= 137 || p.z >= 96 || p.z <= -126)
+      )
         throw Error()
     if (
       !Array.isArray(s.bag) ||
@@ -113,7 +124,7 @@ export function decode(raw: string | null) {
     return fresh()
   }
 }
-export const slot = 'cs-roam-v2'
+export let slot = 'cs-roam-v2'
 export function save(s: State) {
   try {
     localStorage.setItem(slot, JSON.stringify(s))

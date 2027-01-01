@@ -1,0 +1,156 @@
+#vistaCity {
+  position: absolute;
+  right: 4vw;
+  bottom: 11vh;
+  font-size: 14px;
+  letter-spacing: 0.09em;
+  border-radius: 32px;
+  padding: 10px 16px;
+  border: 1px solid #fff8;
+  background: #142d2e55;
+  backdrop-filter: blur(8px);
+}
+#vistaCity:hover {
+  background: #18382cbd;
+  color: white;
+}
+@media (max-height: 550px), (max-width: 640px) {
+  #vistaCity {
+    font-size: 12px;
+    bottom: auto;
+    top: 17px;
+    right: auto;
+    left: 15px;
+  }
+}
+.urban #start {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.urban #chooseCity {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 24px;
+  border: 1px solid #fff9;
+  border-radius: 32px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  background: #0c302e66;
+  backdrop-filter: blur(10px);
+  margin-left: 14px;
+  vertical-align: middle;
+}
+#chooseCity b {
+  font-size: 19px;
+  font-weight: 400;
+}
+.urban #chooseCity:hover {
+  background: #16342fd9;
+  color: white;
+}
+#bar #mapCity,
+#bar #skyCity {
+  width: auto;
+  padding: 9px 15px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+#sourceCity {
+  position: fixed;
+  bottom: 4px;
+  left: 8px;
+  max-width: 96vw;
+  text-shadow:
+    0 1px 2px #112d23,
+    0 0 4px #142720;
+  opacity: 0.88;
+  font:
+    10px/1.2 Arial,
+    'Microsoft YaHei',
+    sans-serif;
+  pointer-events: none;
+  color: white;
+}
+#sourceCity a {
+  color: inherit;
+  pointer-events: auto;
+  text-decoration: none;
+}
+#sourceCity a:hover {
+  text-decoration: underline;
+}
+.urban #intro {
+  background:
+    linear-gradient(0deg, #0b191ddb, transparent 49%),
+    linear-gradient(64deg, #0c292479, transparent 53%);
+}
+.urban .hint {
+  color: #fffbed;
+}
+.urban #intro section {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+}
+.urban #intro section > :is(h1, .eyebrow, .hint) {
+  grid-column: 1/-1;
+}
+.urban #start {
+  grid-row: 3;
+  grid-column: 1;
+  width: max-content;
+}
+.urban #chooseCity {
+  grid-row: 3;
+  grid-column: 1;
+  justify-self: start;
+  margin-left: 207px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #bar #mapCity,
+  #bar #skyCity {
+    font-size: 12px;
+    padding: 6px 11px;
+  }
+  .urban #chooseCity {
+    font-size: 12px;
+    padding: 9px 13px;
+    gap: 10px;
+  }
+  .urban #bar {
+    gap: 5px;
+  }
+  #sourceCity {
+    font-size: 8px;
+  }
+  .urban footer {
+    font-size: 10px;
+    bottom: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .urban #start {
+    font-size: 15px;
+    padding: 12px 17px;
+    gap: 13px;
+  }
+  .urban #chooseCity {
+    margin-left: 147px;
+  }
+  .urban #intro section {
+    margin-bottom: 30px;
+  }
+  .urban .hint {
+    font-size: 11px;
+  }
+  .urban .eyebrow {
+    font-size: 12px;
+  }
+  .urban h1 {
+    font-size: 52px;
+  }
+  .urban #bar {
+    top: 57px;
+  }
+}

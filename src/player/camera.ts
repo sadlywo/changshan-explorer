@@ -1,5 +1,6 @@
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
+import { local, net } from '../city/network'
 import { clamp, offset } from './move'
 import type { Pose, State } from '../save/game'
 import { groundHeight, shops } from '../world/layout'
@@ -23,11 +24,15 @@ export function follow(
   let prior = ''
   return {
     set,
+    reset() {
+      prior = ''
+    },
     update(dt: number, stall?: keyof typeof shops) {
       const p: Pose = drive.pos()
       if (stall) {
         let q = shops[stall]
-        set([q.x + 0.36, 1.74, q.z + 2.12], [q.x, 1.36, q.z], 53)
+        const eye = local(q.x, q.z, net?.sites[stall].a || 0, 0.36, 2.12)
+        set([eye.x, 1.74, eye.z], [q.x, 1.36, q.z], 53)
         prior = stall
         return
       }

@@ -1,5 +1,12 @@
 import * as T from 'three'
 import './ui/style.css'
+import { prepareNetwork, local } from './city/network'
+import { citySave, type Mode } from './save/game'
+import { buildWorld } from './city/world'
+import { cityCrowd } from './city/life'
+import { atlas } from './city/atlas'
+import { arrive, decorate } from './city/roam'
+import './city/roam.css'
 import { district } from './world/district'
 import { makeTower } from './world/tower'
 import { environment } from './world/sky'
@@ -48,17 +55,27 @@ const icons = [
 const qs = new URLSearchParams(location.search)
 const session = qs.has('qa')
 async function run() {
+  const net = prepareNetwork()
+  if (net) {
+    const demo = net.data.edition === 'illustration'
+    decorate(demo)
+    citySave(net.spawn, (x, z) => net.inside(x, z), demo)
+    const bench = net.sites.park
+    Object.assign(timeSeat, local(bench.x, bench.z, bench.a, 5.144, -6.476))
+    for (const k of ['bun', 'pie'] as const) Object.assign(shops[k], net.sites[k])
+  }
   const s = load(),
     snd = sound(s)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(58, 1, 0.045, 760)
+    camera = new T.PerspectiveCamera(58, 1, net ? 0.105 : 0.045, net ? 1840 : 760)
   const renderer = new T.WebGLRenderer({
     canvas: view,
     antialias: true,
     powerPreference: 'high-performance',
   })
-  const lighting = environment(scene, renderer)
-  const town = district(),
+  const lighting = environment(scene, renderer, !!net)
+  const city = net ? buildWorld(net) : null
+  const town = city?.town || district(),
     skyline = makeTower()
   scene.add(town, skyline.root)
   const towerFloor = new T.Mesh(
@@ -69,7 +86,7 @@ async function run() {
   towerFloor.receiveShadow = true
   skyline.root.add(towerFloor)
   skyline.root.visible = false
-  const crowd = createCrowd(town)
+  const crowd = net && city ? cityCrowd(town, net.data.roads, city.allowed) : createCrowd(town)
   const stores = { bun: createStall('bun'), pie: createStall('pie') }
   const taskLights = {
     bun: new T.PointLight(0xffdb9f, 1, 4.5, 2),
@@ -80,6 +97,7 @@ async function run() {
     let q = shops[k]
     taskLights[k].position.set(-0.24, 2.18, 0.48)
     stores[k].root.add(taskLights[k])
+    if (net) stores[k].root.rotation.y = net.sites[k].a
     stores[k].root.position.set(q.x, 0.123, q.z)
     town.add(stores[k].root)
   })
@@ -110,6 +128,56 @@ async function run() {
     String(Math.floor(s.hour)).padStart(2, '0') +
     ':' +
     String(Math.floor(s.hour * 60) % 60).padStart(2, '0')
+  let bird = false,
+    mapOpen = false,
+    vista = 0
+  const vistas = net?.data.views ?? []
+  function dismissMap() {
+    tour?.hide()
+    paused = false
+    mapOpen = false
+    input.clear()
+    refresh()
+    view.focus()
+  }
+  function jump(index: number, mode: Mode) {
+    if (!city || !net) return false
+    abort()
+    if (!arrive(net, city, s, drive, index, mode)) {
+      toast('这里太挤，试试附近的街口')
+      return false
+    }
+    if (intro) startGame()
+    bird = false
+    fixedCam = undefined
+    cam.reset()
+    if (mode === 'walk')
+      v.pitch =
+        [
+          0.02, 0.09, 0.01, 0.18, 0.255, 0.33, 0.105, 0.185, 0.06, 0.13, 0.39, 0.155, 0.03, 0.06, 0.05,
+          0.06, 0.06,
+        ][index] || 0
+    guide = index === 0 ? 0 : 7
+    dismissMap()
+    toast(net.stops[index].name + '　·　' + net.stops[index].note)
+    refresh()
+    persist()
+    return true
+  }
+  const tour = net ? atlas(net.data, net.stops, jump, dismissMap) : null
+  function toggleMap() {
+    if (!tour || preview || board || order) return
+    if (mapOpen) {
+      dismissMap()
+      return
+    }
+    tour.update(drive.pos(), s.mode, false)
+    document.exitPointerLock?.()
+    input.clear()
+    mapOpen = paused = true
+    snd.quiet()
+    tour.open()
+  }
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
@@ -127,6 +195,13 @@ async function run() {
     el('audio').innerHTML = icons[2 + Number(s.mute)]
     skyline.root.visible = preview
     town.visible = !preview
+    if (net) {
+      show('skyCity', !preview)
+      show('mapCity', !preview)
+      el('skyCity').textContent = bird ? '回街面' : '鸟瞰'
+      show('sourceCity', !hidden && !preview)
+      tour?.update(drive.pos(), s.mode, !intro && !preview && !hidden && !board)
+    }
     show('tour', preview)
     show('intro', intro && !preview)
     show('pause', !intro && !preview)
@@ -176,16 +251,31 @@ async function run() {
     const p = drive.pos()
     if (s.mode !== 'walk') return 'ride'
     if (dist(p, s.bike) < 2.7 || dist(p, s.car) < 3.55) return 'ride'
-    for (let k of kinds) if (dist(p, shops[k]) < 3.22 && p.z > shops[k].z) return k
-    if (dist(p, timeSeat) < 2.7) return 'seat'
+    for (let k of kinds)
+      if (
+        dist(p, shops[k]) < 3.22 &&
+        (net
+          ? (p.x - shops[k].x) * Math.sin(net.sites[k].a) +
+              (p.z - shops[k].z) * Math.cos(net.sites[k].a) >
+            0.35
+          : p.z > shops[k].z)
+      )
+        return k
+    if (
+      dist(p, timeSeat) < 2.7 ||
+      (net && town.userData.benches?.some((q: { x: number; z: number }) => dist(p, q) < 2.2))
+    )
+      return 'seat'
     if (crowd.customers.some((q) => dist(p, q) < 2.3)) return 'chat'
     return ''
   }
   function hud() {
     const p = drive.pos(),
       km = Math.abs(v.speed * 3.6)
-    const place =
-      p.z < -115
+    tour?.update(p, s.mode, true)
+    const place = net
+      ? net.title(p.x, p.z)
+      : p.z < -115
         ? '滨水步道'
         : p.x < -12 && p.x > -100 && p.z > 9 && p.z < 62
           ? '白马公园'
@@ -228,8 +318,8 @@ async function run() {
       ['小汽车', s.car],
       ['夹饼摊', shops.pie],
       ['公园长椅', timeSeat],
-      ['滨水步道', { x: 0, z: -123 }],
-      ['后街小巷', { x: 18, z: 43 }],
+      ['滨水步道', net?.stops[3] || { x: 0, z: -123 }],
+      [net ? '北门老街' : '后街小巷', net?.stops[4] || { x: 18, z: 43 }],
     ] as const
     if (guide < routes.length) {
       const [name, q] = routes[guide],
@@ -242,7 +332,7 @@ async function run() {
         '　' +
         Math.round(dist(p, q)) +
         ' m　 ·　G 换目标'
-    } else el('nav').innerText = 'G 选择去处'
+    } else el('nav').innerText = net ? 'M 全城地图　·　G 找车 / 早餐' : 'G 选择去处'
   }
   const click = (id: string, fn: () => void) => (el(id).onclick = fn)
   function close() {
@@ -462,6 +552,23 @@ async function run() {
       remap()
       return
     }
+    if (net && mapOpen) {
+      if (key === 'KeyM' || key === 'Escape') dismissMap()
+      return
+    }
+    if (net && !board && !preview && !order) {
+      if (key === 'KeyM') {
+        toggleMap()
+        return
+      }
+      if (key === 'KeyV') {
+        if (intro) startGame()
+        bird = !bird
+        cam.reset()
+        refresh()
+        return
+      }
+    }
     if (preview) {
       if (key === 'Escape') showTower(false)
       return
@@ -480,6 +587,9 @@ async function run() {
       refresh()
     }
     if (key === 'KeyR') {
+      bird = false
+      cam.reset()
+      refresh()
       abort()
       drive.reset()
       persist()
@@ -499,6 +609,8 @@ async function run() {
       toast(v.push ? '步行推车 · 再按 P 骑行' : '重新骑行')
     }
     if (key === 'KeyC') {
+      bird = false
+      refresh()
       v.first = !v.first
       v.pitch = v.look = 0
     }
@@ -527,11 +639,24 @@ async function run() {
     hudTimer = 0
   }
   const input = controls(view, s, action, (x, y) => {
-    if (board || intro || preview || order) return
+    if (board || intro || preview || order || mapOpen) return
     if (s.mode === 'walk') s.person.a -= x * 0.0033
     else v.look = clamp(v.look - x * 0.0033, -2.3, 2.3)
     v.pitch = clamp(v.pitch - y * 0.0032, -1.12, v.first ? 1.08 : 0.24)
   })
+  if (net) {
+    click('vistaCity', () => {
+      vista = (vista + 1) % vistas.length
+      el('vistaCity').textContent = '0' + (vista + 1) + '　' + vistas[vista][3] + '　→'
+    })
+    click('chooseCity', toggleMap)
+    click('mapCity', toggleMap)
+    click('skyCity', () => action('KeyV'))
+    document.addEventListener('citymap', toggleMap)
+    document.addEventListener('cityguide', () => {
+      if (intro) startGame()
+    })
+  }
   click('start', startGame)
   click('pause', pause)
   click('sun', time)
@@ -553,7 +678,7 @@ async function run() {
   })
   window.addEventListener('blur', () => {
     input.clear()
-    if (!intro && !board && !preview) pause()
+    if (!intro && !board && !preview && !mapOpen) pause()
   })
   window.addEventListener('pagehide', persist)
   function progressOrder(dt: number) {
@@ -672,15 +797,30 @@ async function run() {
         parked,
         hour: s.hour,
       }
+      if (intro && net) {
+        const [eye, focus] = vistas[vista]
+        actor.x = vista === 0 ? focus[0] : eye[0]
+        actor.z = vista === 0 ? focus[2] : eye[2]
+      }
       crowd.update(t, dt, dusk(), actor, s.served)
+      if (city) city.updateWater(t, dusk())
       if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
-      else if (intro) cam.set([-57.8, 1.91, 2.87], [-38.7, 4.55, -7.05], 61)
+      else if (intro && net) {
+        const [eye, dest, fov] = vistas[vista]
+        cam.set(eye, dest, fov)
+      } else if (bird && !order && board !== 'order') {
+        const tilt = p.a + v.look
+        const boom = offset({ ...p, a: tilt }, 0, -105)
+        const focus = offset({ ...p, a: tilt }, 0, 77)
+        cam.set([boom.x, 159, boom.z], [focus.x, 3, focus.z], 58)
+      } else if (intro) cam.set([-57.8, 1.91, 2.87], [-38.7, 4.55, -7.05], 61)
       else
         cam.update(
           dt,
           order?.kind ||
             (board === 'order' ? (dist(s.person, shops.bun) < 4 ? 'bun' : 'pie') : undefined),
         )
+      if (city) city.sync(camera.position.x, camera.position.z, camera.position.y > 68)
       lighting.move(camera.position)
     }
     if (!intro && !preview && !board && !hidden && (hudTimer -= dt) <= 0) {
@@ -702,6 +842,10 @@ async function run() {
         s,
         v,
         drive,
+        net,
+        city,
+        tour,
+        jump,
         action,
         decode,
         fresh,

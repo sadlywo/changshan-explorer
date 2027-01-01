@@ -1,0 +1,483 @@
+.cs-guide {
+  --pine: #214d41;
+  --paper: #faf6e9;
+  --seal: #a6442c;
+}
+.cs-mini,
+.cs-way {
+  position: fixed;
+  background: #132d27d9;
+  color: #fff9e9;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 3px 20px #091d1d25;
+  border: 1px solid #fff9;
+}
+.cs-mini {
+  width: 164px;
+  height: 164px;
+  padding: 5px;
+  border-radius: 100%;
+  bottom: 88px;
+  right: 30px;
+}
+.cs-mini canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 100%;
+  pointer-events: none;
+}
+.cs-mini span {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #193a31eb;
+  border-radius: 20px;
+  padding: 4px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cs-mini kbd {
+  font-size: 10px;
+  padding: 1px 3px;
+  margin: 0 0 0 2px;
+}
+.cs-way {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  top: 26px;
+  left: 50%;
+  translate: -50%;
+  max-width: 36vw;
+  min-height: 44px;
+  border-radius: 28px;
+  padding: 8px 16px 8px 13px;
+  white-space: nowrap;
+}
+.cs-way b {
+  display: grid;
+  place-items: center;
+  color: #f9ce84;
+}
+.cs-way span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-way em {
+  color: #f9ce84;
+  font-style: normal;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-atlas {
+  z-index: 25;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: clamp(292px, 24vw, 365px) minmax(0, 1fr);
+  background: var(--paper);
+  color: var(--pine);
+}
+.cs-atlas button {
+  color: var(--pine);
+}
+.cs-atlas button:focus-visible {
+  outline: 2px solid #a3683a;
+  outline-offset: -3px;
+}
+.cs-atlas aside {
+  isolation: isolate;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  box-shadow: 4px 0 16px #2c3a2317;
+  border-right: 1px solid #484d2738;
+}
+.cs-atlas header {
+  padding: 26px 24px 17px;
+  border-bottom: 1px solid #4c603028;
+}
+.cs-atlas header div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.cs-atlas h2 {
+  font-family: STKaiti, KaiTi, FangSong, serif;
+  font-size: 34px;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+.cs-atlas header i {
+  display: block;
+  background: var(--seal);
+  color: #fff3e0;
+  font:
+    12px/1.04 KaiTi,
+    serif;
+  text-align: center;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #fff2d0;
+  outline: 1px solid var(--seal);
+  padding: 3px;
+  transform: rotate(4deg);
+}
+.cs-atlas header small {
+  font-size: 12px;
+  display: block;
+  color: #657163;
+  margin-top: 8px;
+  letter-spacing: 0.055em;
+}
+.cs-stop-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #7e907f69 transparent;
+  scrollbar-width: thin;
+  padding: 12px 13px;
+  position: relative;
+}
+.cs-stop-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  min-height: 46px;
+  padding: 7px 12px;
+  font-size: 14px;
+  border-radius: 9px;
+}
+.cs-stop-list i {
+  display: grid;
+  place-items: center;
+  font: 600 12px Arial;
+  color: #53705e;
+  background: #e7e9da;
+  border-radius: 100%;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.cs-stop-list em {
+  margin-left: auto;
+  color: #798375;
+  font: 12px Arial;
+  white-space: nowrap;
+}
+.cs-stop-list button:hover,
+.cs-tools button:hover,
+.cs-close:hover,
+.cs-navigate:hover:not(:disabled),
+.cs-modes button:hover {
+  background: #eee9d9;
+  color: #99452a;
+}
+.cs-stop-list button[aria-current='true'] {
+  background: #efe2cb;
+  color: #893e2b;
+  font-weight: 600;
+}
+.cs-stop-list button[aria-current='true'] i {
+  background: var(--seal);
+  color: var(--paper);
+}
+.cs-plan {
+  padding: 19px 22px 23px;
+  box-shadow: 0 -5px 25px #2935100d;
+  border-top: 1px solid #4c603028;
+}
+.cs-plan > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cs-plan strong {
+  font-size: 18px;
+}
+.cs-km {
+  margin-left: auto;
+  font:
+    600 13px Arial,
+    sans-serif;
+  color: var(--seal);
+  white-space: nowrap;
+}
+.cs-plan p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 7px 0 14px;
+  color: #667466;
+}
+.cs-plan button {
+  white-space: nowrap;
+}
+.cs-plan svg {
+  width: 18px;
+  height: 18px;
+}
+.cs-modes {
+  background: #ebe9db;
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 11px;
+}
+.cs-modes button,
+.cs-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-radius: 7px;
+  font-size: 13px;
+  flex: 1;
+}
+.cs-modes button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 6px #293f221f;
+  font-weight: 700;
+}
+.cs-actions button {
+  padding: 12px 5px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+.cs-actions .cs-jump {
+  background: var(--pine);
+  color: var(--paper);
+  flex: 1.12;
+}
+.cs-actions .cs-jump:hover {
+  background: #336955;
+}
+.cs-navigate {
+  border: 1px solid #214d4161;
+}
+.cs-navigate:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cs-sheet {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  background: #e9e2cf;
+}
+.cs-sheet canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.cs-sheet canvas:active {
+  cursor: grabbing;
+}
+.cs-map-title,
+.cs-credit,
+.cs-tools,
+.cs-close {
+  position: absolute;
+  box-shadow: 0 3px 14px #142a241c;
+  border: 1px solid #24493e1a;
+  background: #fffbedf0;
+}
+.cs-map-title,
+.cs-credit {
+  pointer-events: none;
+}
+.cs-map-title {
+  top: 19px;
+  left: 17px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  letter-spacing: 0.11em;
+}
+.cs-map-title i {
+  width: 22px;
+  height: 1px;
+  background: #7b8979;
+}
+.cs-credit {
+  bottom: 0;
+  left: 0;
+  border-radius: 0 6px 0 0;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-family: Arial, 'Microsoft YaHei', sans-serif;
+}
+.cs-credit a {
+  color: inherit;
+  pointer-events: auto;
+}
+.cs-close,
+.cs-tools button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+.cs-close {
+  top: 15px;
+  right: 15px;
+  border-radius: 50%;
+}
+.cs-tools {
+  right: 15px;
+  bottom: 23px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.cs-tools button + button {
+  border-top: 1px solid #4c603027;
+}
+@media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
+  .cs-mini {
+    display: none;
+  }
+  .cs-way {
+    top: auto;
+    bottom: 15px;
+    padding: 6px 9px;
+    gap: 5px;
+    min-height: 34px;
+    font-size: 12px;
+    max-width: 45vw;
+  }
+  .cs-way em {
+    font-size: 11px;
+  }
+  .cs-way svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cs-atlas {
+    grid-template-columns: min(33vw, 272px) minmax(0, 1fr);
+  }
+  .cs-plan {
+    padding: 10px 12px 12px;
+  }
+  .cs-atlas header {
+    padding: 11px 16px;
+  }
+  .cs-atlas h2 {
+    font-size: 24px;
+  }
+  .cs-atlas header i {
+    font-size: 9px;
+  }
+  .cs-atlas header small {
+    display: none;
+  }
+  .cs-stop-list {
+    padding: 5px 7px;
+  }
+  .cs-stop-list button {
+    font-size: 13px;
+    min-height: 35px;
+    gap: 7px;
+    padding: 4px 7px;
+  }
+  .cs-stop-list i {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  .cs-stop-list em {
+    font-size: 11px;
+  }
+  .cs-plan strong {
+    font-size: 15px;
+  }
+  .cs-km {
+    font-size: 12px;
+  }
+  .cs-plan p {
+    font-size: 12px;
+    line-height: 1.45;
+    margin: 3px 0 8px;
+    max-height: 3em;
+    overflow-y: auto;
+  }
+  .cs-plan > div {
+    gap: 4px;
+  }
+  .cs-plan button {
+    font-size: 12px;
+    padding: 7px 0;
+    gap: 3px;
+  }
+  .cs-plan svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cs-modes {
+    padding: 2px;
+    margin-bottom: 7px;
+  }
+  .cs-close,
+  .cs-tools button {
+    width: 35px;
+    height: 35px;
+  }
+  .cs-tools {
+    right: 11px;
+    bottom: 12px;
+  }
+  .cs-close {
+    right: 12px;
+    top: 11px;
+  }
+  .cs-map-title {
+    top: 12px;
+    left: 11px;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .cs-atlas {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(240px, 40dvh);
+  }
+  .cs-atlas aside {
+    grid-row: 2;
+  }
+  .cs-sheet {
+    grid-row: 1;
+  }
+  .cs-atlas header {
+    display: none;
+  }
+  .cs-atlas aside {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .cs-stop-list {
+    display: grid;
+    align-content: start;
+    grid-template-columns: 1fr 1fr;
+  }
+  .cs-stop-list em {
+    display: none;
+  }
+}
+@media (max-width: 670px) and (orientation: landscape) {
+  .cs-atlas {
+    grid-template-columns: 202px minmax(0, 1fr);
+  }
+  .cs-plan svg,
+  .cs-stop-list em {
+    display: none;
+  }
+}

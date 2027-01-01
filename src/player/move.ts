@@ -1,4 +1,5 @@
 import R from '@dimforge/rapier3d-compat'
+import { net } from '../city/network'
 import { barriers } from '../world/batch'
 import { inBounds, roadDistance, groundHeight } from '../world/layout'
 import type { State, Pose, Mode } from '../save/game'
@@ -56,7 +57,8 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
       return false
     for (const a of near[kind]) {
       const q = offset(p, 0, a)
-      if (kind === 'car' && (q.z < -116 || roadDistance(q.x, q.z) > 4.18)) return false
+      if (kind === 'car' && (net ? !net.drive(q.x, q.z) : q.z < -116 || roadDistance(q.x, q.z) > 4.18))
+        return false
       if (people && obs.some((o) => dist(q, o) < o.r + radii[kind])) return false
       for (const k of ['car', 'bike'] as const) {
         if (k === kind || dist(q, s[k]) > 3.8) continue
@@ -93,6 +95,23 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
     return '已停好车'
   }
   function reset(all = false) {
+    if (net) {
+      if (all) {
+        s.bike = { ...net.spawn.bike }
+        s.car = { ...net.spawn.car }
+      }
+      s.mode = 'walk'
+      stop()
+      state.first = true
+      for (const r of [0, 1.5, -1.5, 3, -3, 5, -5, 8, -8]) {
+        const p = offset(net.spawn.person, 0, r)
+        if (clear(p, 'walk', false)) {
+          s.person = p
+          break
+        }
+      }
+      return
+    }
     if (all) {
       s.bike = { x: -42, z: 4.27, a: -Math.PI / 2 }
       s.car = { x: -20, z: 4.02, a: -Math.PI / 2 }
@@ -138,7 +157,7 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
         v += dt * force
         v = Math.sign(v) * Math.max(0, Math.abs(v) - dt * (car ? 0.7 : 0.4))
       }
-      state.speed = clamp(v, car ? -4 : -1, car ? 13 : gas ? 8.3 : 5.48)
+      state.speed = clamp(v, car ? -4 : -1, car ? (net ? 19.5 : 13) : gas ? (net ? 10 : 8.3) : 5.48)
       state.steer +=
         ((-right * (car ? 0.64 : 0.58)) / (1 + 0.085 * Math.abs(v)) - state.steer) *
         (1 - Math.exp(-8 * dt))
@@ -162,5 +181,5 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
     if (walk) state.speed = dist(before, p) / dt
     state.distance += state.speed * dt
   }
-  return { state, pos, tick, reset, ride, clear, world }
+  return { state, pos, tick, reset, ride, clear, world, stop }
 }

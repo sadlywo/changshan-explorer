@@ -6,7 +6,9 @@
 
 | 输出 | 生成器 | 素材和加工 | 外部依赖 |
 | --- | --- | --- | --- |
-| 白马生活街区、后巷与河岸 | src/world/district.ts、facades.ts、lane.ts、everyday.ts、river.ts | 米制示意布局，规则网格、材质、字牌及天空由代码生成。未从地图描线，未使用实拍贴图 | Three.js，系统字体 |
+| 城区街道、楼房、桥梁、地表、山体与导航 | tools/demo_city.py、src/city/illustration.json、src/city | 由自定街道、函数曲线和固定随机种子生成。仓库提供完整的生成逻辑，未载入第三方地图数据 | Three.js，构建游戏布局时使用 Shapely |
+| 北门、塔山、广场、体育馆、商业街、车站与列车 | src/city/landmark*.ts、world.ts、rail.ts 等 | 以程序绘制几何、材质和文字，位置与比例为游戏设定 | Three.js，系统字体 |
+| 旧版白马生活街区、后巷与河岸 | src/world/district.ts、facades.ts、lane.ts、everyday.ts、river.ts | 米制示意布局，规则网格、材质、字牌及天空由代码生成。未从地图描线，未使用实拍贴图 | Three.js，系统字体 |
 | 邮政钟楼样机 | src/world/tower.ts、data/overrides/clock-tower.json | 原创办公楼与单面表盘，假设值在 preview 下，真实位置为空 | Three.js |
 | 两处早餐摊、店主与物件 | src/shops | 几何体、顶点色、蒸汽粒子、关节和手工关键帧 | Three.js，系统字体 |
 | 车辆、行人和交通信号 | src/vehicles、src/npc | 原创网格、动态骨架、车辆部件、信号时序 | Three.js |
@@ -20,5 +22,7 @@
 - [浙江在线的白马公园报道](https://cs.zjol.com.cn/gfkxc/202301/t20230118_25321115.shtml)是公园低栏、草坪和对街底商的参考。[公园周边小道报道](https://www.apdnews.com/post/2eae505)提供了树荫和围墙的线索。
 - [常山味道](https://m.thepaper.cn/newsDetail_forward_32304662)和[小城微旅行](https://m.thepaper.cn/newsDetail_forward_32961067)提供地方饮食参考。摊位名称、人物、位置和价格均为游戏设定。
 - [2015 年公共自行车服务点资料](https://m.csw0570.com/e/action/ShowInfo.php?classid=3&id=1742)中出现过邮政钟楼的称呼，仅作历史线索。样机尺寸、立面与钟面布置为创作假设。
+
+- [北门街报道](https://tidenews.com.cn/news.html?id=3196896)、[文峰广场俯瞰图](https://commons.wikimedia.org/wiki/File:俯瞰常山文峰广场_-_panoramio.jpg)、[常山站站房](https://commons.wikimedia.org/wiki/File:201712_Changshan_Station.jpg)、[体育馆报道](https://tidenews.com.cn/news.html?id=3554260)和[常山大桥资料](https://www.china-qiao.com/ql15/qzql/qzql020.htm)作为外观线索。游戏内的门楼、广场、站房、体育馆与桥梁均由代码建模，未附带上述照片或以其作贴图。
 
 这些资料用于了解地方日常生活。正文、原图、地图瓦片和可还原真实位置的图层均未随游戏分发。

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { night, rng } from './materials'
-export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
+export function environment(scene: T.Scene, renderer: T.WebGLRenderer, urban = false) {
   const hemi = new T.HemisphereLight(0xd9edff, 0xd7c7b1, 1.7),
     sun = new T.DirectionalLight(0xffe0af, 2.65)
   scene.add(hemi, sun, sun.target)
@@ -14,11 +14,11 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
   sh.radius = 2
   Object.assign(sh.camera, { left: -41, right: 41, bottom: -41, top: 41, near: 1, far: 175 })
   sh.camera.updateProjectionMatrix()
-  const haze = new T.FogExp2('#c5d8db', 0.0059)
+  const haze = new T.FogExp2('#c5d8db', urban ? 0.00295 : 0.0059)
   scene.fog = haze
   const sunDir = new T.Vector3(-0.48, 0.65, 0.55).normalize()
   const sky = new T.Mesh(
-    new T.SphereGeometry(590, 40, 16),
+    new T.SphereGeometry(urban ? 1670 : 590, 40, 16),
     new T.ShaderMaterial({
       uniforms: { dusk: { value: 0 }, dir: { value: sunDir } },
       side: T.BackSide,
@@ -45,13 +45,16 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
   )
   sky.renderOrder = -1
   scene.add(sky)
+  const ridge = new T.Group()
+  scene.add(ridge)
   const random = rng(2399)
   for (let ring = 0; ring < 3; ring++) {
     const pts: number[] = [],
       faces: number[] = []
-    for (let j = 0; j <= 360; j++) {
-      const a = (j * Math.PI) / 180,
-        dist = 260 + ring * 68
+    const segments = urban ? 2048 : 360
+    for (let j = 0; j <= segments; j++) {
+      const a = (j * 2 * Math.PI) / segments,
+        dist = urban ? 1250 + ring * 116 : 260 + ring * 68
       const h =
         18 +
         Math.sin(a * 8) * 6 +
@@ -59,21 +62,47 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
         random() * 6 +
         ring * 15 +
         Math.pow(Math.max(0, Math.cos(a - 0.6)), 4) * 68
-      for (let y of [-30, h]) pts.push(dist * Math.sin(a), y, dist * Math.cos(a))
+      for (let y of [
+        urban ? -250 : -30,
+        urban
+          ? h * 1.86 + 39 + 22 * Math.cos(a * 5 + ring) + 10 * Math.sin(a * 35) + 4 * Math.cos(a * 74)
+          : h,
+      ])
+        pts.push(dist * Math.sin(a), y, dist * Math.cos(a))
       let i = j * 2
       if (j > 0) faces.push(i - 2, i - 1, i, i - 1, i + 1, i)
     }
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
     g.setIndex(faces)
-    scene.add(
+    ridge.add(
       new T.Mesh(
         g,
-        new T.MeshBasicMaterial({
-          color: ['#679080', '#809c93', '#a2b6ab'][ring],
-          side: T.DoubleSide,
-          fog: false,
-        }),
+        urban
+          ? new T.ShaderMaterial({
+              uniforms: {
+                tint: { value: new T.Color(['#709783', '#85a09b', '#a3b5ae'][ring]) },
+                mist: { value: haze.color },
+              },
+              vertexShader: `varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+              fragmentShader: `varying vec3 v;uniform vec3 tint,mist;
+          float hash(vec2 p){return fract(sin(dot(p,vec2(36.5,71.2)))*22734.61);}
+          float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+          void main(){
+            vec2 p=v.xz*.013+vec2(v.y*.009,.005*v.y);
+            float n=.51*noise(p)+.28*noise(p*3.)+.14*noise(p*11.)+.07*noise(p*39.);
+            float mask=smoothstep(3.,125.,v.y+n*28.-13.);
+            vec3 c=mix(mist,tint*(.81+.38*n),.82*mask);
+            gl_FragColor=vec4(c,1.);
+            #include <colorspace_fragment>
+          }`,
+              side: T.DoubleSide,
+            })
+          : new T.MeshBasicMaterial({
+              color: ['#679080', '#809c93', '#a2b6ab'][ring],
+              side: T.DoubleSide,
+              fog: false,
+            }),
       ),
     )
   }
@@ -88,6 +117,8 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
     night.forEach((m) => (m.emissiveIntensity = evening ? 1.65 : 0.048))
   }
   function move(p: T.Vector3) {
+    if (urban) haze.density = p.y > 65 ? 0.00185 : p.y > 16 ? 0.00208 : 0.00295
+    if (urban) ridge.position.set(p.x, 0, p.z)
     sky.position.copy(p)
     sun.target.position.set(Math.round(p.x / 3) * 3, 0, Math.round(p.z / 3) * 3)
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 85)
