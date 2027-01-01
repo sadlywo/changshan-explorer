@@ -12,7 +12,17 @@ try {
     ['post', '邮政钟楼'],
     ['oldtown', '红旗街'],
     ['wenfeng', '文峰广场'],
+    ['tashanGate', '塔山公园大门'],
+    ['huoran', '豁然亭'],
+    ['academy', '常山书画院'],
+    ['library', '人民路老图书馆'],
+    ['citrus', '胡柚交易中心'],
+    ['dechuan', '德川行'],
+    ['expo', '文化博览中心'],
+    ['lize', '里择祠'],
+    ['tangxi', '傥溪桥'],
   ]) {
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(key)) continue
     const url = new URL(base)
     url.searchParams.set('spot', key)
     const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
@@ -33,7 +43,7 @@ try {
       await p.keyboard.down('Shift')
       await p.keyboard.down('w')
       try {
-        await p.locator('#prompt').filter({ hasText: '明信片' }).waitFor({ timeout: 18000 })
+        await p.locator('#prompt').filter({ hasText: '明信片' }).waitFor({ timeout: 42000 })
       } finally {
         await p.keyboard.up('w')
         await p.keyboard.up('Shift')

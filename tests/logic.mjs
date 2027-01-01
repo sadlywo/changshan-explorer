@@ -1,3 +1,5 @@
+import { destinations } from '../src/city/destinations.ts'
+import { terraceRise, stride, landing, stairFoot, stairHead, riser } from '../src/city/hillProfile.ts'
 import { Network, local } from '../src/city/network.ts'
 import district from '../src/city/illustration.json' with { type: 'json' }
 import tower from '../data/overrides/clock-tower.json' with { type: 'json' }
@@ -329,7 +331,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 22)
+  assert.equal(net.stops.length, 31)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
@@ -346,6 +348,44 @@ test('演示街区的独立地标、门面和步行落点', () => {
   for (const v of [-9.5, 4.82, 22]) {
     const target = local(p.x, p.z, p.a, 0, v)
     assert.equal(net.title(target.x, target.z), '文峰广场')
+  }
+})
+
+test('九个新景点可从街面抵达，明信片点位显示建筑名', () => {
+  const net = new Network(district)
+  assert.equal(net.extraStops.size, 9)
+  assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
+  for (const {
+    key,
+    name,
+    stamp: [u, v],
+  } of destinations) {
+    const start = net.stops[net.extraStops.get(key)]
+    assert.equal(start.name, name)
+    assert.ok(net.inside(start.x, start.z), name)
+    assert.equal(net.title(start.x, start.z), name)
+    const p = net.sites[key],
+      q = local(p.x, p.z, p.a, u, v)
+    assert.equal(net.title(q.x, q.z), name)
+  }
+})
+
+test('两路石阶有相同的上升距离，中间休息平台保持平整', () => {
+  const net = new Network(district),
+    p = net.sites.pagoda
+  for (const u of [-4.46, 4.46]) {
+    const at = (v) => {
+      const q = local(p.x, p.z, p.a, u, v)
+      return net.y(q.x, q.z)
+    }
+    const foot = at(stairFoot)
+    for (let i = 0; i <= 32; i++) {
+      const start = stairFoot - stride * i - (i > 16 ? landing : 0)
+      assert.ok(Math.abs(at(start) - foot - riser * i) < 1e-6)
+      if (i === 16) assert.ok(Math.abs(at(start) - at(start - landing)) < 1e-6)
+    }
+    assert.ok(Math.abs(at(stairHead) - foot - terraceRise) < 1e-6)
+    assert.equal(at(0), at(stairHead - 1))
   }
 })
 

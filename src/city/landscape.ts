@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { creekBanks } from './creek'
+import { towerPark } from './towerPark'
 import { Batch, block } from '../world/batch'
 import { rng, sign, tile, grass, light, parkTile } from '../world/materials'
 import { local, project, type Network } from './network'
@@ -65,55 +67,59 @@ export function landscape(net: Network, town: T.Group, allowed: Free, put: (o: O
     put({ x, z, a: 0, kind: 'grove', name: '', seed: id + 5283 })
     if (s === 1) block(x, z, 0.32, 0.32, 4.9)
   }
-  b.place(p.x, 0, p.z, p.a)
-  b.ground(0, 0.127, 0, 30, 31, parkTile, 6)
-  b.ground(0, 0.129, 24, 5.85, 22, tile, 4)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      b.box(s * 12, 0.384, i * 7 - 10, 1.91, 0.403, 5.22, '#afa796')
-      b.box(s * 12, 0.752, i * 7 - 10, 1.66, 0.529, 4.986, i % 2 ? '#82933e' : '#78493e')
-      for (let k = 0; k < 14; k++)
-        b.sphere(
-          s * 12 + (r() - 0.5) * 1.1,
-          1.02,
-          i * 7 - 12.12 + k * 0.32,
-          0.62,
-          0.52,
-          0.65,
-          '#667b38',
-        )
-      const q = local(p.x, p.z, p.a, s * 12, i * 7 - 10)
-      block(q.x, q.z, 1.93, 5.22, 1.16, p.a)
+  if (net.data.areas.inlet && net.sites.tangxi) creekBanks(town, net.sites.tangxi)
+  if (net.sites.tashanGate) towerPark(town, p)
+  else {
+    b.place(p.x, 0, p.z, p.a)
+    b.ground(0, 0.127, 0, 30, 31, parkTile, 6)
+    b.ground(0, 0.129, 24, 5.85, 22, tile, 4)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        b.box(s * 12, 0.384, i * 7 - 10, 1.91, 0.403, 5.22, '#afa796')
+        b.box(s * 12, 0.752, i * 7 - 10, 1.66, 0.529, 4.986, i % 2 ? '#82933e' : '#78493e')
+        for (let k = 0; k < 14; k++)
+          b.sphere(
+            s * 12 + (r() - 0.5) * 1.1,
+            1.02,
+            i * 7 - 12.12 + k * 0.32,
+            0.62,
+            0.52,
+            0.65,
+            '#667b38',
+          )
+        const q = local(p.x, p.z, p.a, s * 12, i * 7 - 10)
+        block(q.x, q.z, 1.93, 5.22, 1.16, p.a)
+      }
+      for (let i = 0; i < 4; i++) {
+        const u = s * 3.25,
+          v = 14 + i * 6
+        b.box(u, 0.696, v, 0.345, 1.16, 0.345, '#423932')
+        b.box(u, 1.159, v, 0.299, 0.331, 0.37, light)
+        b.box(u, 1.381, v, 0.436, 0.094, 0.428, '#383632')
+        const q = local(p.x, p.z, p.a, u, v)
+        block(q.x, q.z, 0.36, 0.36, 1.4, p.a)
+      }
     }
-    for (let i = 0; i < 4; i++) {
-      const u = s * 3.25,
-        v = 14 + i * 6
-      b.box(u, 0.696, v, 0.345, 1.16, 0.345, '#423932')
-      b.box(u, 1.159, v, 0.299, 0.331, 0.37, light)
-      b.box(u, 1.381, v, 0.436, 0.094, 0.428, '#383632')
+    b.box(-6.4, 1.19, 13.8, 3.3, 2.25, 0.51, '#958c7e')
+    b.panel(
+      -6.4,
+      1.19,
+      14.083,
+      3.1,
+      1.96,
+      sign('文峰塔', '#a0957e', '#44342c', 1.68, 'bold', '塔 山 公 园'),
+    )
+    const plaque = local(p.x, p.z, p.a, -6.4, 13.8)
+    block(plaque.x, plaque.z, 3.3, 0.53, 2.27, p.a)
+    for (let i = 0; i < 180; i++) {
+      const a = r() * 6.284,
+        d = 19 + r() * 37
+      const u = Math.cos(a) * d,
+        v = Math.sin(a) * d
+      if (Math.abs(u) < 5 || Math.abs(v) < 5 || (Math.abs(u) < 13 && v > 0 && v < 33)) continue
       const q = local(p.x, p.z, p.a, u, v)
-      block(q.x, q.z, 0.36, 0.36, 1.4, p.a)
+      grow(q.x, q.z)
     }
-  }
-  b.box(-6.4, 1.19, 13.8, 3.3, 2.25, 0.51, '#958c7e')
-  b.panel(
-    -6.4,
-    1.19,
-    14.083,
-    3.1,
-    1.96,
-    sign('文峰塔', '#a0957e', '#44342c', 1.68, 'bold', '塔 山 公 园'),
-  )
-  const plaque = local(p.x, p.z, p.a, -6.4, 13.8)
-  block(plaque.x, plaque.z, 3.3, 0.53, 2.27, p.a)
-  for (let i = 0; i < 180; i++) {
-    const a = r() * 6.284,
-      d = 19 + r() * 37
-    const u = Math.cos(a) * d,
-      v = Math.sin(a) * d
-    if (Math.abs(u) < 5 || Math.abs(v) < 5 || (Math.abs(u) < 13 && v > 0 && v < 33)) continue
-    const q = local(p.x, p.z, p.a, u, v)
-    grow(q.x, q.z)
   }
   const gym = net.sites.gym
   b.place(gym.x, 0, gym.z, gym.a)

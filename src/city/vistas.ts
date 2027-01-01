@@ -1,3 +1,4 @@
+import { destinations } from './destinations'
 import { local, type Network } from './network'
 import type { CityData } from './types'
 type View = CityData['views'][number]
@@ -15,7 +16,7 @@ export function scenicViews(net: Network): Vista[] {
     const origin = net.sites[key]
     const transform = ([u, h, v]: Position) => {
       const p = local(origin.x, origin.z, origin.a, u, v)
-      return [p.x, h, p.z]
+      return [p.x, h + net.elevation(key), p.z]
     }
     return { key, stop, view: [transform(eye), transform(look), fov, title] }
   }
@@ -42,6 +43,9 @@ export function scenicViews(net: Network): Vista[] {
     ...(net.data.edition === 'illustration'
       ? [at('corner', 21, '百货大楼', [16.8, 2.7, 13.67], [1.5, 6.7, -2], 54)]
       : []),
+    ...destinations
+      .filter((d) => net.extraStops.has(d.key))
+      .map((d) => at(d.key, net.extraStops.get(d.key)!, d.name, d.eye, d.look, d.fov)),
     existing('bridge', 8, 0),
     existing('baima', 0, 3),
     existing('station', 11, 4),

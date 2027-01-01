@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { local, type Network } from './network'
 import type { Pose } from '../save/game'
+import { destinations } from './destinations'
 import { faceX, faceZ } from './postalFloor'
 
 type Souvenir = {
@@ -13,7 +14,27 @@ type Souvenir = {
   fov: number
 }
 
+const captions: Record<string, string> = {
+  tangxi: '明川旧渡',
+  dechuan: '商行与天井',
+  expo: '胡柚花开',
+  lize: '马车弄的天井',
+  library: '人民路书香',
+  citrus: '老城柚香',
+  huoran: '亭下听风',
+  academy: '竹篱墨香',
+  tashanGate: '塔山拾景',
+}
 const places: Souvenir[] = [
+  ...destinations.map(({ key: site, name: title, stamp: area, eye, look, fov }) => ({
+    site,
+    title,
+    area,
+    eye,
+    look,
+    fov,
+    subtitle: captions[site],
+  })),
   {
     site: 'post',
     title: '邮政钟楼',
@@ -66,7 +87,7 @@ export function postcard(
   const p = net.sites[item.site]
   const point = ([x, y, z]: number[]) => {
     const q = local(p.x, p.z, p.a, x, z)
-    return new T.Vector3(q.x, y, q.z)
+    return new T.Vector3(q.x, y + net.elevation(item.site), q.z)
   }
   const lens = new T.PerspectiveCamera(item.fov, 1.6, 0.105, 1840)
   lens.position.copy(point(item.eye))

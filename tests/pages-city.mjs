@@ -99,8 +99,8 @@ async function check(mobile) {
     await click('#chooseCity')
     await page.locator('.cs-atlas').waitFor()
     report.stops = await page.locator('.cs-stop-list button span').allTextContents()
-    assert.equal(report.stops.length, 22)
-    assert.equal(new Set(report.stops).size, 22)
+    assert.equal(report.stops.length, 31)
+    assert.equal(new Set(report.stops).size, 31)
     for (const name of ['文峰广场', '红旗街', '邮政钟楼', '百货大楼'])
       assert.ok(report.stops.includes(name))
     await snap('map')
@@ -135,6 +135,10 @@ async function check(mobile) {
       ['wenfeng', '文峰广场'],
       ['oldtown', '红旗街'],
       ['corner', '百货大楼'],
+      ['tashanGate', '塔山公园大门'],
+      ['lize', '里择祠'],
+      ['expo', '文化博览中心'],
+      ['tangxi', '傥溪桥'],
     ]) {
       await click('#mapCity')
       await jump(name, 'walk')

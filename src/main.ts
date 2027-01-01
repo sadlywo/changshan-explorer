@@ -169,10 +169,12 @@ async function run() {
     cam.reset()
     if (mode === 'walk')
       v.pitch =
+        net.pitch.get(index) ??
         [
           0.02, 0.09, 0.01, 0.18, 0.255, 0.33, 0.105, 0.185, 0.06, 0.13, 0.39, 0.155, 0.03, 0.06, 0.05,
           0.06, 0.06, 0.18, 0.423, 0.16, 0.393, 0.253,
-        ][index] || 0
+        ][index] ??
+        0
     guide = index === 0 ? 0 : 7
     dismissMap()
     toast(net.stops[index].name + '　·　' + net.stops[index].note)
@@ -202,7 +204,11 @@ async function run() {
       innerWidth / innerHeight > 1.2 &&
       !['station', 'bridge', 'baima'].includes(vistas[vista].key)
     ) {
-      camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.155, 0, innerWidth, innerHeight)
+      const wide = ['library', 'lize', 'expo', 'tangxi'].includes(vistas[vista].key)
+      const shift = wide
+        ? Math.min(0.126, Math.max(0.04, (innerWidth / innerHeight - 1.27) * 0.28))
+        : 0.155
+      camera.setViewOffset(innerWidth, innerHeight, -innerWidth * shift, 0, innerWidth, innerHeight)
     } else if (camera.view?.enabled) camera.clearViewOffset()
   }
   function resize() {

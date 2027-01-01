@@ -47,13 +47,20 @@ function edge(rings: Point[][], y: number, height: number) {
   return geom(v, faces, uv)
 }
 export function terrain(town: T.Group, data: CityData) {
+  const bridge = data.places.find(([id]) => id === 'tangxi')
   const water = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 }, evening: { value: 0 } },
+    defines: bridge ? { STONE_BRIDGE: 1 } : {},
+    uniforms: {
+      origin: { value: bridge ? new T.Vector2(bridge[1], bridge[2]) : new T.Vector2() },
+      clock: { value: 0 },
+      evening: { value: 0 },
+    },
     side: T.DoubleSide,
     vertexShader: `varying vec3 pos;
   void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec3 pos;
   uniform float clock,evening;
+  uniform vec2 origin;
   void main(){
     vec2 p=pos.xz; vec3 eye=normalize(cameraPosition-pos);
     p+=vec2(1.62*sin(p.y*.65+p.x*.2+clock*.22),.776*sin(p.x*1.04-clock*.44));
@@ -68,6 +75,22 @@ export function terrain(town: T.Group, data: CityData) {
     float light=pow(max(0.,dot(reflected,normalize(vec3(-.76+evening*1.61,.24,.48)))),140.);
     tint+=vec3(1.,.86,.6)*light*.85+vec3(.35,.55,.60)*max(0.,a*b*c)*.12;
     tint=mix(tint,mix(vec3(.61,.71,.75),vec3(.55,.31,.18),evening),smoothstep(145.,720.,length(cameraPosition-pos)));
+    #ifdef STONE_BRIDGE
+      // Intersect a reflected ray with the near parapet and arch soffits.
+      // The water can show the three spans without a second scene pass.
+      vec2 q=pos.xz-origin;
+      if(abs(q.x)<66. && abs(q.y)<28.){
+        tint*=mix(.52,1.,smoothstep(1.,9.,abs(q.x)));
+        float t=(q.x-sign(q.x)*3.79)/(eye.x+.00001);
+        vec2 hit=vec2(q.y-t*eye.z,pos.y+t*eye.y)+.18*vec2(b,c)+.12*vec2(a,b);
+        float span=mod(hit.x+8.,16.)-8.;
+        float soffit=-7.43+sqrt(max(0.,40.96-span*span));
+        if(t>0.&&abs(hit.x)<24.&&hit.y<.4&&hit.y>soffit){
+          vec3 stone=vec3(.158,.094,.067)*(.81+.22*a-.19*evening);
+          tint=mix(tint,stone,.66*(1.-smoothstep(52.,66.,abs(q.x))));
+        }
+      }
+    #endif
     gl_FragColor=vec4(tint,1.);
     #include <colorspace_fragment>
   }`,
@@ -89,9 +112,21 @@ export function terrain(town: T.Group, data: CityData) {
     const [y, scale, m] = defs[key]
     for (const block of data.areas[key]) add(sheet(block, y, scale), m, key !== 'water')
   }
+  // Lower the western tributary under the historic arches. Match the river
+  // again at the mouth so no step shows between the two water surfaces.
+  if (bridge && data.areas.inlet)
+    for (const block of data.areas.inlet) {
+      const g = sheet(block, -6.6, 1)
+      const pos = g.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const t = T.MathUtils.smoothstep(bridge[2] - pos.getZ(i), 54, 103)
+        pos.setY(i, -6.6 + t * 2.8)
+      }
+      add(g, water, false)
+    }
   const granite = surface('#8d897c', 'wall', 6)
   granite.side = T.DoubleSide
-  add(edge(data.banks, -4.3, 4.32), granite)
+  add(edge(data.banks, -7.1, 7.12), granite)
   add(
     edge(data.curbs, 0.02, 0.099),
     new T.MeshStandardMaterial({ color: '#a49f91', side: T.DoubleSide }),

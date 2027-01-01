@@ -19,6 +19,15 @@ export async function inspect(name: string) {
   })
   if (!nodes || !size.every((x) => Number.isFinite(x) && x > 0)) throw Error('无法读取 ' + name)
   const views: Record<string, number[]> = {
+    academy: [-4, 3.1, 21, 3.3, 46],
+    library: [0, 5, 45, 11, 49],
+    citrus: [-4, 4, 43, 12, 49],
+    huoran: [-4, 3.1, 13, 3.4, 48],
+    tashanGate: [-4, 2.15, 17, 4.1, 47],
+    dechuan: [7, 6, 42, 3.1, 44],
+    tangxi: [-53, 11, 15, -3.6, 47],
+    lize: [-5, 6, 40, 3.6, 51],
+    expo: [26, 89, 163, 10, 42],
     wenfeng: [-9, 12, 37, 2, 53],
     studio: [3, 3, 17, 3.9, 45],
     department: [18, 3, 20, 6, 52],

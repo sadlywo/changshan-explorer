@@ -8,6 +8,20 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 新增九处地标
+
+建议从塔山公园大门出发。沿花坛两边的石阶走到文峰塔，左转去豁然亭，右转去看竹篱后的书画院。按 **M** 可以换到其他地点。试着在黄昏穿过德川行的天井，或走到傥溪桥中央，按 **E** 保存纪念明信片。
+
+| [塔山公园大门](https://sadlywo.github.io/changshan-explorer/?spot=tashanGate) | [豁然亭](https://sadlywo.github.io/changshan-explorer/?spot=huoran) | [常山书画院](https://sadlywo.github.io/changshan-explorer/?spot=academy) |
+| --- | --- | --- |
+| [![塔山公园大门](docs/screens/tashanGate-gate.jpg)](docs/screens/tashanGate-gate.jpg) | [![豁然亭](docs/screens/huoran-dusk.jpg)](docs/screens/huoran-dusk.jpg) | [![常山书画院](docs/screens/academy-gate.jpg)](docs/screens/academy-gate.jpg) |
+| [德川行](https://sadlywo.github.io/changshan-explorer/?spot=dechuan) | [里择祠](https://sadlywo.github.io/changshan-explorer/?spot=lize) | [傥溪桥](https://sadlywo.github.io/changshan-explorer/?spot=tangxi) |
+| [![德川行](docs/screens/dechuan-dusk.jpg)](docs/screens/dechuan-dusk.jpg) | [![里择祠](docs/screens/lize-court.jpg)](docs/screens/lize-court.jpg) | [![傥溪桥](docs/screens/tangxi-angled.jpg)](docs/screens/tangxi-angled.jpg) |
+| [人民路老图书馆](https://sadlywo.github.io/changshan-explorer/?spot=library) | [胡柚交易中心](https://sadlywo.github.io/changshan-explorer/?spot=citrus) | [文化博览中心](https://sadlywo.github.io/changshan-explorer/?spot=expo) |
+| [![人民路老图书馆](docs/screens/library-street.jpg)](docs/screens/library-street.jpg) | [![胡柚交易中心](docs/screens/citrus-street.jpg)](docs/screens/citrus-street.jpg) | [![文化博览中心](docs/screens/expo-roof.jpg)](docs/screens/expo-roof.jpg) |
+
+点地名进游戏，点图片查看实机大图。[地标盘点与建模依据](docs/城区地标补遗.md)列出各处的可达范围、历史照片、推估部分和仍待细化的建筑。老图书馆、交易中心和书画院主要参考 2015 年的外观。
+
 ## 老城一日
 
 | [邮政钟楼](https://sadlywo.github.io/changshan-explorer/?spot=post) | [文峰广场](https://sadlywo.github.io/changshan-explorer/?spot=wenfeng) |
@@ -41,6 +55,8 @@
 
 | 推荐行程 | 沿途看点 |
 | --- | --- |
+| 塔山公园大门 → 豁然亭 → 常山书画院 | 爬石阶看文峰塔，从亭中望塔，再到院门看题匾 |
+| 方文彬故居 → 德川行 → 里择祠 → 傥溪桥 | 逐个探访天井、货栈和祠堂，再到溪面看红砂岩石拱 |
 | 白马路 → 白马公园 → 巷口夹饼 | 在两家早餐摊挑口味、等出餐、查看背包，或坐一会儿 |
 | 北门老街 → 百货大楼 → 红旗街 | 穿门楼走小巷，拐进十字街，到照相馆看看橱窗里的老照片 |
 | 塔山公园 → 邮政钟楼 → 文峰广场 | 看文峰塔，去老邮筒和天马石座前收藏明信片 |
@@ -49,7 +65,7 @@
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-公开版设有 22 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 31 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -103,6 +119,7 @@ node tests/city-route.mjs
 node tests/city-views.mjs
 node tests/city-landmarks.mjs
 node tests/city-thresholds.mjs
+node tests/city-explore.mjs
 node tests/landmark-cards.mjs
 # 下列脚本回归旧版白马街区
 npm run test:e2e
@@ -112,10 +129,10 @@ npm run shots
 npm run test:perf
 ```
 
-- 城区版的路径检查验证两套路网、三种碰撞范围和 66 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
+- 城区版的路径检查验证两套路网、三种碰撞范围和 93 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 13 个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查文昌阁、方文彬故居、观澜门、文峰塔、文峰广场、照相馆及百货大楼这七个地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 22 个静态 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 16 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

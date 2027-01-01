@@ -9,6 +9,8 @@ export type Landmark = {
   d: number
   h: number
   boxes?: LocalBox[]
+  /** Additional local boxes followed by a yaw in radians. */
+  rotated?: [...LocalBox, number][]
   build: (b: Batch) => void
 }
 export type P = [number, number, number]

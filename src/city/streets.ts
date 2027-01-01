@@ -138,6 +138,18 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
     nearby.add(key)
     return true
   }
+  const setbacks: Record<string, number> = {
+    expo: 18,
+    library: 26,
+    citrus: 13,
+    dechuan: 13,
+    tashanGate: 13,
+    tangxi: 10,
+    post: 19,
+    oldtown: 44,
+    corner: 21,
+    wenfeng: 12,
+  }
   const asset = (x: number, z: number, a: number, kind: string, name = '') => {
     if (!spaced(x, z)) return
     for (const k of [
@@ -154,11 +166,17 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
       'post',
       'oldtown',
       'corner',
+      'tangxi',
+      'lize',
+      'dechuan',
+      'library',
+      'citrus',
+      'tashanGate',
+      'expo',
     ]) {
       const q = net.sites[k]
       if (!q) continue
-      const clear =
-        k === 'post' ? 19 : k === 'oldtown' ? 44 : k === 'corner' ? 21 : k === 'wenfeng' ? 12 : 6
+      const clear = setbacks[k] ?? 6
       const dx = x - q.x,
         dz = z - q.z
       if (

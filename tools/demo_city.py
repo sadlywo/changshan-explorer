@@ -39,7 +39,12 @@ xs = list(range(bounds[0] - 50, bounds[2] + 51, 45))
 xs.append(bounds[2] + 100)
 shore = [pair(x, river(x) - half(x)) for x in xs]
 shore += [pair(x, river(x) + half(x)) for x in reversed(xs)]
-water = orient(Polygon(shore))
+main_channel = orient(Polygon(shore))
+# A tributary and a peninsula for the old stone bridge. The walking axis stays
+# clear of the motor road. These are illustrative banks, not survey lines.
+creek = LineString([(-3314,-256),(-3250,-265),(-3147,-265),(-3126,-274),
+                    (-3108,-299),(-3106,-324),(-3115,-367),(-3112,-428)]).buffer(23.7)
+water = orient(main_channel.union(creek))
 columns = [-3010, -2650, -2320, -2060, -1810, -1480, -1230, -1030, -840,
            -660, -500, -355, -210, 0, 180, 410, 630, 870, 1140, 1410, 1690,
            1990, 2310, 2670, 3130]
@@ -85,6 +90,10 @@ for rows in [north, south]:
             m = columns.index(-1030)
             road('南滨江路', line[:m+1], 5.3, 'secondary')
             line = line[m:]
+        if z == 350:
+            m = columns.index(-840)
+            road('文峰西路', line[:m+1], 5.85, 'secondary')
+            line = line[m:]
         if z == 0:
             m = columns.index(-210)
             cross = columns.index(-660)
@@ -94,6 +103,8 @@ for rows in [north, south]:
         road(name, line, 5.85 if main else 3.8, 'secondary' if main else 'residential')
     for i, x in enumerate(columns):
         name = '大桥北路' if x == 0 and rows is north else vertical[i]
+        if rows is north and x == 1410:
+            name = '朝阳路'
         main = x in decks or i % 4 == 0
         road(name, [node(x, z) for z in rows], 5.8 if main else 3.65,
              'primary' if main else 'residential')
@@ -140,6 +151,9 @@ road('南环路', outer, 6, 'primary')
 for a, b in zip(pts, outer):
     road('南环支路', [a, b], 3.65)
 
+road('溪畔路', [node(-3010,-165),[-3087,-178],[-3190,-187]], 4.05)
+road('傥溪桥', [[-3190,-187],[-3190,-229],[-3190,-301],[-3190,-341]], 2.68,'footway')
+
 lines = [(r, LineString(r['p'])) for r in roads]
 # No implicit junctions or overlapping roads. Both graphs must agree on turns.
 for i, (a, first) in enumerate(lines):
@@ -174,7 +188,29 @@ for plot in [reserve(-675,-49,35,26), reserve(1000,-1250,21,37)]:
     reservations.append(plot)
     plazas.append(plot)
 parks.append(reserve(1000,-1285,107,83))
+# Seven bespoke buildings. These are stage positions in the illustrated town.
+# Footprints in this generator are axis-aligned envelopes after rotation.
 place('pagoda', -576, 274, 32, 34)
+places.append(['tangxi', -3190, -265, 0, 7.6, 57])
+reservations.append(reserve(-3190,-265,137,140))
+for side in [-1,1]:
+    plazas.append(reserve(-3190,-265+side*33.3,13.8,12))
+place('tashanGate', -576, 319, 18, 6)
+place('huoran', -598, 272, 10, 9)
+place('academy', -556, 260, 21, 16)
+place('library', -724, 122, 54, 40)
+place('citrus', -871, 319, 39, 39, pi/4)
+place('dechuan', -245, 232, 36, 30, pi/2)
+place('lize', -165, 202, 20, 36, pi)
+forecourt = reserve(-165,179,29,25)
+reservations.append(forecourt)
+plazas.append(forecourt)
+place('expo', 1310, -728, 148, 170, pi/2)
+for area in [reserve(-724,145,62,20), reserve(-869,320,43,40), reserve(-222,232,17,36),
+             reserve(1390,-728,28,179),reserve(1310,-637,158,11),reserve(-576,330,31,23)]:
+    reservations.append(area)
+    plazas.append(area)
+reservations.extend([reserve(-724,123,62,43), reserve(1310,-728,163,184),reserve(-245,232,40,36)])
 place('wenfeng', -722, 502, 54, 48)
 plazas.append(reserve(-722,475,81,16))
 # Fictional stage only. No survey coordinate is inferred for the postal clock.
@@ -260,7 +296,7 @@ for x,w,h,front in [(-745,34,21,19), (-700,31,18,20)]:
     assert buildings[-1][-1] == front
 for layer in (0,1):
     for r, line in sorted(lines,key=lambda v:v[0]['w']):
-        if r['b'] or r['n'] in decks.values():
+        if r['b'] or r['n'] in decks.values() or r['n'] in ('傥溪桥','溪畔路'):
             continue
         for side in (-1,1):
             u = 5 + rng.random()*9
@@ -345,7 +381,7 @@ payload = dict(edition='illustration',bounds=bounds,roads=roads,places=places,
                anchors=anchors,views=views,buildings=buildings,banks=[ring(water.exterior)],
                curbs=[ring(p.exterior) for p in parts(asphalt)],
                areas=dict(grass=tile(world.difference(water)),walk=tile(walk),road=tile(asphalt),
-                          green=tile(green),water=tile(water)),
+                          green=tile(green),water=tile(main_channel),inlet=tile(creek.difference(main_channel))),
                cover=dict(**frame,classes=classes), hills=dict(**frame,heights=heights))
 OUT.write_bytes(json.dumps(payload,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()+b'\n')
 print(OUT.name,OUT.stat().st_size,'bytes',len(roads),'paths',len(buildings),'buildings')

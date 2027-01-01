@@ -7,7 +7,26 @@ import { district } from '../src/world/district'
 import * as T from 'three'
 export async function exportModel(name: string) {
   let root: T.Group
-  if (['wenchang', 'heritage', 'pagoda', 'beimen', 'wenfeng', 'studio', 'department'].includes(name))
+  if (
+    [
+      'wenchang',
+      'heritage',
+      'pagoda',
+      'beimen',
+      'wenfeng',
+      'studio',
+      'department',
+      'academy',
+      'library',
+      'citrus',
+      'dechuan',
+      'tashanGate',
+      'huoran',
+      'expo',
+      'lize',
+      'tangxi',
+    ].includes(name)
+  )
     root = standalone(name)
   else if (name === 'tower-preview') root = makeTower().root
   else if (name === 'bike' || name === 'car') root = makeVehicle(name).root

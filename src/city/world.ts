@@ -42,7 +42,7 @@ function features(net: Network, town: T.Group) {
   for (const [id, x, z, a, w, d] of net.data.places) {
     const obj = new T.Group(),
       b = new Batch(obj)
-    b.place(x, 0, z, a)
+    b.place(x, net.elevation(id), z, a)
     const lm = landmarks[id]
     if (id === 'station') stationScene(town, x, z, a)
     if (id === 'post') clock = buildPost(b)
@@ -61,8 +61,18 @@ function features(net: Network, town: T.Group) {
       const p = local(x, z, a, u, v)
       block(p.x, p.z, c, e, h, a)
     }
+    for (const [u, v, c, e, h, yaw] of lm?.rotated || []) {
+      const p = local(x, z, a, u, v)
+      block(p.x, p.z, c, e, h, a + yaw)
+    }
     b.finish()
-    town.add(obj)
+    if (net.extraStops.has(id)) {
+      const lod = new T.LOD()
+      lod.position.set(x, 0, z)
+      obj.position.copy(lod.position).negate()
+      lod.addLevel(obj, 0).addLevel(new T.Group(), id === 'expo' ? 720 : 465, 0.07)
+      town.add(lod)
+    } else town.add(obj)
   }
   return clock
 }
@@ -198,6 +208,12 @@ export function buildWorld(net: Network) {
             'post',
             'wenfeng',
             'corner',
+            'tangxi',
+            'lize',
+            'dechuan',
+            'library',
+            'citrus',
+            'expo',
           ].some((key) => {
             const place = net.sites[key]
             if (!place) return false
@@ -205,6 +221,11 @@ export function buildWorld(net: Network) {
               dz = p.z - place.z
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
+            if (key === 'tangxi') return Math.abs(side) < 17 && Math.abs(forward) < 42
+            if (key === 'expo') return Math.abs(side) < 94 && Math.abs(forward) < 98
+            if (key === 'library') return Math.abs(side) < 31 && Math.abs(forward) < 42
+            if (key === 'pagoda' && net.sites.tashanGate)
+              return Math.abs(side) < 51 && Math.abs(forward) < 62
             if (key === 'wenfeng') return Math.abs(side) < 34 && Math.abs(forward) < 45
             if (key === 'wenchang') return Math.abs(side) < 35 && Math.abs(forward) < 44
             if (key === 'pagoda') return Math.abs(side) < 13 && Math.abs(forward) < 36

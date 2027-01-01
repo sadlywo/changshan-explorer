@@ -1,3 +1,7 @@
+import { destinations } from './destinations.ts'
+import { onHill, terraceRise } from './hillProfile.ts'
+import { huoranHeight } from './tashanFloor.ts'
+import { dechuanHeight } from './dechuanFloor.ts'
 import type { CityData, Point, Road, Stop } from './types'
 import { heritageHeight } from './heritageFloor.ts'
 import { terraceHeight } from './terrace.ts'
@@ -7,6 +11,14 @@ import type { Pose } from '../save/game'
 
 export function local(x: number, z: number, a: number, u: number, v: number) {
   return { x: x + u * Math.cos(a) + v * Math.sin(a), z: z - u * Math.sin(a) + v * Math.cos(a), a }
+}
+const titleRadius: Record<string, number> = {
+  tangxi: 34,
+  huoran: 6,
+  academy: 10,
+  citrus: 18,
+  library: 18,
+  lize: 18,
 }
 type Segment = { x: number; z: number; dx: number; dz: number; l: number; r: Road; a: number }
 type Hit = { seg: Segment; d: number; x: number; z: number }
@@ -22,6 +34,20 @@ export class Network {
   grid = new Map<number, Segment[]>()
   water = new Map<number, Point[][]>()
   stops: Stop[] = []
+  extraStops = new Map<string, number>()
+  pitch = new Map<number, number>()
+  elevation(key: string) {
+    return this.sites.tashanGate && (key === 'pagoda' || key === 'huoran' || key === 'academy')
+      ? terraceRise
+      : 0
+  }
+  expoAt(x: number, z: number) {
+    const p = this.sites.expo
+    if (!p || Math.abs(x - p.x) > 124 || Math.abs(z - p.z) > 124) return false
+    const u = (x - p.x) * Math.cos(p.a) - (z - p.z) * Math.sin(p.a)
+    const v = (x - p.x) * Math.sin(p.a) + (z - p.z) * Math.cos(p.a)
+    return Math.abs(u) < 86 && Math.abs(v) < 80
+  }
   sites: Record<string, Pose> = {}
   spawn!: { person: Pose; bike: Pose; car: Pose }
   data: CityData
@@ -94,7 +120,8 @@ export class Network {
     mark('pie', '巷口夹饼', '点一份现炸的夹饼', 2.65)
     mark('pavilion', '滨江路', '步道、江风与亭阁', 7.5)
     mark('beimen', '北门老街', '穿过观澜门，沿巷子慢走', 28)
-    mark('pagoda', '塔山公园', '探访文峰塔下的公园', 34)
+    mark('pagoda', '塔山公园', '探访文峰塔下的公园', this.sites.tashanGate ? 19.35 : 34)
+    if (this.sites.tashanGate) this.pitch.set(5, 0.47)
     mark('wenfeng', '文峰广场', '沿喷泉走到天马前，制作明信片', 25)
     mark('museum', '南滨江路', '江畔公共文化建筑', 32)
     add('常山大桥', '沿双塔斜拉桥向北过江', anchor('bridge'))
@@ -121,6 +148,19 @@ export class Network {
     if (corner && data.edition === 'illustration') {
       const spot = local(corner.x, corner.z, corner.a, 20.1, 13.27)
       add('百货大楼', '从十字街看削角橱窗，右转去红旗街', { ...spot, a: corner.a + 0.798 })
+    }
+    for (const {
+      key,
+      name,
+      note,
+      arrival: [u, v, pitch],
+    } of destinations) {
+      const q = this.sites[key]
+      if (!q) continue
+      const i = this.stops.length
+      this.extraStops.set(key, i)
+      this.pitch.set(i, pitch)
+      add(name, note, local(q.x, q.z, q.a, u, v))
     }
   }
   at(x: number, z: number) {
@@ -154,6 +194,7 @@ export class Network {
   inside(x: number, z: number) {
     const [l, t, r, b] = this.data.bounds
     if (x <= l + 2 || x >= r - 2 || z <= t + 2 || z >= b - 2) return false
+    if (this.expoAt(x, z) || (this.sites.tashanGate && onHill(this.sites.pagoda, x, z))) return true
     const wet = this.wet(x, z)
     let near = false
     for (const s of this.at(x, z)) {
@@ -164,7 +205,21 @@ export class Network {
     return near && !wet
   }
   y(x: number, z: number) {
+    const hill = this.sites.tashanGate && onHill(this.sites.pagoda, x, z)
+    if (hill) {
+      let y = 0.12 + hill.up + huoranHeight(this.sites.huoran, x, z)
+      const a = this.sites.academy
+      if (a) {
+        const dx = x - a.x,
+          dz = z - a.z,
+          u = dx * Math.cos(a.a) - dz * Math.sin(a.a),
+          v = dx * Math.sin(a.a) + dz * Math.cos(a.a)
+        if (Math.abs(u) < 1.61 && v > 5.9 && v < 7.11) y += 0.305 * Math.min(1, (7.11 - v) / 0.57)
+      }
+      return y
+    }
     const terrace =
+      dechuanHeight(this.sites.dechuan, x, z) ??
       postHeight(this.sites.post, x, z) ??
       terraceHeight(this.sites.wenchang, x, z) ??
       heritageHeight(this.sites.heritage, x, z)
@@ -174,6 +229,18 @@ export class Network {
     return 0.035 + Math.min(1, Math.max(0, (d + 0.06) / 0.23)) * 0.085
   }
   title(x: number, z: number) {
+    if (this.expoAt(x, z)) return '文化博览中心'
+    if (this.sites.tashanGate) {
+      const p = onHill(this.sites.pagoda, x, z)
+      if (p && Math.abs(p.u) < 8 && p.v > 22) return '塔山公园大门'
+      if (p && Math.hypot(p.u, p.v) < 10) return '文峰塔'
+    }
+    if (dechuanHeight(this.sites.dechuan, x, z) !== undefined) return '德川行'
+    for (const [key, i] of this.extraStops) {
+      const p = this.sites[key]
+      const radius = titleRadius[key] ?? 9
+      if (Math.hypot(x - p.x, z - p.z) < radius) return this.stops[i].name
+    }
     const square = this.sites.wenfeng
     if (square) {
       const dx = x - square.x,

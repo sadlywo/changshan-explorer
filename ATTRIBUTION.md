@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | 城区街道、楼房、桥梁、地表、山体与导航 | tools/demo_city.py、src/city/illustration.json、src/city | 由自定街道、函数曲线和固定随机种子生成。仓库提供完整的生成逻辑，未载入第三方地图数据 | Three.js，构建游戏布局时使用 Shapely |
 | 北门、塔山、广场、体育馆、商业街、车站与列车 | src/city/landmark*.ts、world.ts、rail.ts 等 | 以程序绘制几何、材质和文字，位置与比例为游戏设定 | Three.js，系统字体 |
+| 塔山三处、德川行、里择祠、傥溪桥、老图书馆、胡柚交易中心与文化博览中心 | [九处地标与实景来源](docs/城区地标补遗.md) | 对照资料手工编写几何和程序材质。参考照片仅作目视比对，游戏展示的是不同时期的场景 | Three.js，系统字体 |
 | 旧版白马生活街区、后巷与河岸 | src/world/district.ts、facades.ts、lane.ts、everyday.ts、river.ts | 米制示意布局，规则网格、材质、字牌及天空由代码生成。未从地图描线，未使用实拍贴图 | Three.js，系统字体 |
 | 邮政钟楼样机 | src/world/tower.ts、data/overrides/clock-tower.json | 原创办公楼与单面表盘，假设值在 preview 下，真实位置为空 | Three.js |
 | 两处早餐摊、店主与物件 | src/shops | 几何体、顶点色、蒸汽粒子、关节和手工关键帧 | Three.js，系统字体 |
