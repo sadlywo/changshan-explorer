@@ -1,19 +1,22 @@
 import * as T from 'three'
+import { diners } from './diningLife'
 import { rig } from '../vehicles/person'
 import { contact } from '../vehicles/geometry'
 import { local, type Network } from './network'
 
+const hatShape = new T.CylinderGeometry(0.104, 0.101, 0.124, 24)
+const cotton = new T.MeshStandardMaterial({ color: '#f4eee0', roughness: 0.98 })
 // Standing characters have fixed foot contacts. Only their attention, hands and
 // upper bodies follow the player, so the solid footprint stays behind the desk.
 export function counterStaff(town: T.Group, net: Network) {
   function station(
-    id: 'citrus' | 'library' | 'aifei',
+    id: 'citrus' | 'library' | 'aifei' | 'kitchen' | 'market',
     u: number,
     v: number,
     turn: number,
     seed: number,
+    site = net.sites[id],
   ) {
-    const site = net.sites[id]
     if (!site) return () => {}
     const p = local(site.x, site.z, site.a, u, v),
       yaw = p.a + turn
@@ -34,7 +37,13 @@ export function counterStaff(town: T.Group, net: Network) {
         return
       }
       if (!person) {
-        person = rig(seed, fruit || id === 'aifei' ? 'clerk' : 'resident')
+        person = rig(seed, fruit || id === 'aifei' || id === 'kitchen' ? 'clerk' : 'resident')
+        if (id === 'kitchen' && site === net.eateries.find((e) => e.key === 'dazhong')) {
+          const cap = new T.Mesh(hatShape, cotton)
+          cap.scale.z = 1.17
+          cap.position.set(0, 0.191, 0.012)
+          person.root.getObjectByName('head')?.add(cap)
+        }
         person.root.position.set(p.x, net.y(p.x, p.z), p.z)
         person.root.rotation.y = yaw
         contact(person.root, 0, 0, 0.38, 0.34)
@@ -70,6 +79,14 @@ export function counterStaff(town: T.Group, net: Network) {
       )
     }
   }
+  const tables = diners(town, net)
+  const buyers = [
+    station('market', -2.924, 4.48, Math.PI / 2, 85, net.sites.youxiang),
+    station('market', 2.924, 9.018, -Math.PI / 2, 116, net.sites.youxiang),
+    station('market', -2.989, 3.24, Math.PI / 2 + 0.28, 72, net.sites.youxiang),
+    station('market', 3.043, 8.216, -Math.PI / 2 - 0.45, 47, net.sites.youxiang),
+  ]
+  const cooks = net.eateries.map((e, i) => station('kitchen', -0.1, -3.21, Math.PI, 123 + i * 7, e))
   const desk = station('aifei', 9.833, 1.996, Math.PI / 2, 87)
   const fruit = station('citrus', -1.034, -5.582, Math.PI, 43)
   const books = station('library', 3.296, -7.041, Math.PI / 2, 55)
@@ -77,5 +94,8 @@ export function counterStaff(town: T.Group, net: Network) {
     fruit(t, dt, p)
     books(t, dt, p)
     desk(t, dt, p)
+    for (const cook of cooks) cook(t, dt, p)
+    for (const buyer of buyers) buyer(t, dt, p)
+    tables(t, p.x, p.z)
   }
 }

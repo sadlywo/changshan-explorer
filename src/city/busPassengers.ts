@@ -31,7 +31,7 @@ function visit(b: Coach) {
   const laps = Math.ceil((b.travel - b.m - 1e-5) / length)
   return laps * stops.length + stops.findLastIndex((stop) => stop.at <= b.m)
 }
-type Mark = [x: number, z: number, heading: number, height?: number]
+export type Mark = [x: number, z: number, heading: number, height?: number]
 const entering = seats.map(([x, z], slot) => {
   const face = z > 0 ? Math.PI : 0
   const marks: Mark[] = [
@@ -80,6 +80,16 @@ function boardingStep(t: number, slot: number) {
 }
 function exitStep(t: number, slot: number) {
   return (t - (slot === 2 ? 2.355 : 0.822)) / stepSeconds
+}
+// Last resident's threshold crossing during this visit. The player queues
+// behind them, whichever pair of seats changes at the stop.
+export function lastCrossing(b: Coach, exit: boolean) {
+  const first = mod(visit(b), 2)
+  const slot = first === Number(exit) ? 2 : first
+  const path = exit ? leaving[slot] : entering[slot]
+  const i = path.findIndex((p) => (exit ? p[1] > 1.18 : p[1] < 1.24))
+  const start = -(exit ? exitStep(0, slot) : boardingStep(0, slot))
+  return (start + i + 0.34) * stepSeconds
 }
 // At the door both feet face either directly in or directly out. Count
 // a passenger when the midpoint between their feet crosses the glass.
@@ -131,7 +141,7 @@ function stride(marks: Mark[], step: number, exiting: boolean, side: number, gro
   const lift = Math.min(1, Math.hypot(x1 - x0, z1 - z0) * 5) * Math.sin(Math.PI * t)
   return { x: mix(x0, x1, f), z: mix(z0, z1, f), height, y: height + lift * 0.113, lift }
 }
-function animate(
+export function posePassenger(
   rider: Person,
   net: Network,
   frame: Pose,
@@ -200,6 +210,7 @@ function animate(
     clock,
     walk * 0.082 * Math.sin(Math.PI * q),
   )
+  return { x, z, y: y + h, sit, heading, walk, hips }
 }
 
 // Sample a short strip of the pavement once per stop. The same static
@@ -305,7 +316,7 @@ export function passengerScene(net: Network, town: T.Group, sim: Service) {
     const mat = person.mesh.material as T.Material
     mat.opacity = opacity
     mat.transparent = opacity < 1
-    animate(person, net, frame, slot, step, exiting, sim.elapsed + seed, phase, track)
+    posePassenger(person, net, frame, slot, step, exiting, sim.elapsed + seed, phase, track)
   }
   function exchange(bus: Coach, v: number, frame: Pose, t: number) {
     const first = mod(v, 2)

@@ -10,6 +10,16 @@ fs.mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.PW_BROWSER || 'msedge' })
 const cases = [
   { name: '龙川路左转', coach: 14, m: 5052.58, lead: 109, seed: 124925 },
+  // The first car used to steer back into the leading bus. In the second
+  // queue the turning car blocked a follower alongside the same coach.
+  ...[124841, 124909].map((seed, i) => ({
+    name: i ? '东站路右转排队' : '东站路车头交错',
+    coach: 13,
+    m: 5051.829191643819,
+    lead: 109,
+    seed,
+    turnCar: i ? 13 : 15,
+  })),
   { name: '白马路交会', coach: 3, m: 2645.059, lead: 88.8, seed: 124822, cross: true },
   { name: '站前路自行车', coach: 13, lead: 0, seed: 124816, queue: true },
 ]
@@ -66,6 +76,7 @@ try {
           for (const [i, b] of line.entries()) {
             b.m = route.wrap(((i - line.indexOf(coach)) * route.length) / line.length + mark)
             if (test.queue && b.index === 12) b.m = route.wrap(mark - 10.307)
+            if (test.turnCar && b.index === 12) b.m = route.wrap(mark - 10.3)
             Object.assign(b, route.pose(b.m), {
               speed: test.lead ? 8 : 0,
               next: Math.max(
@@ -143,6 +154,8 @@ try {
         const observer = { ...ride, parked }
         crowd.update(0, 1 / 60, false, observer, 0)
         const distance = test.lead + 39
+        const turn = test.turnCar && { right: 0, sweep: 0, maxYaw: 0, maxStep: 0 }
+        let previous
         for (let i = 0; i < 60 * 90 && ride.travel < distance; i++) {
           seconds = i / 60
           sim.tick(seconds, 1 / 60)
@@ -161,6 +174,22 @@ try {
               minGap = Math.min(minGap, separation(ride, { ...b, half: 4.04, width: 1.219 }))
           for (const [j, obj] of scene.root.children.entries()) {
             if (j < 12 || !obj.visible) continue
+            if (turn && j === test.turnCar) {
+              // Follow the same car across the mouth of Dongzhan Road.
+              // Net yaw alone would also pass after steering back and forth.
+              const { x, z } = obj.position
+              const a = obj.rotation.y
+              if (x >= 3149 && x < 3158 && z >= -1406 && z <= -1398) {
+                if (previous) {
+                  const angle = previous.a - a
+                  turn.right += angle
+                  turn.sweep += Math.abs(angle)
+                  turn.maxYaw = Math.max(turn.maxYaw, Math.abs(angle))
+                  turn.maxStep = Math.max(turn.maxStep, Math.hypot(x - previous.x, z - previous.z))
+                }
+                previous = { x, z, a }
+              } else previous = undefined
+            }
             const gap = separation(ride, {
               x: obj.position.x,
               z: obj.position.z,
@@ -182,6 +211,7 @@ try {
           recycled,
           longest,
           actors: scene.root.children.length,
+          turn,
         }
       },
       { data, test },
@@ -195,6 +225,11 @@ try {
     assert.ok(r.travel >= r.required && r.longest < 20, r.name + ' must clear')
     assert.ok(r.close > 0 && r.minGap > 0, r.name + ' vehicle clearance')
     assert.equal(r.recycled, 0, r.name + ' no nearby recycling')
+    if (r.turn) {
+      const { right, sweep, maxYaw, maxStep } = r.turn
+      assert.ok(right > 1.4 && sweep < 2.2, r.name + ' single right turn')
+      assert.ok(maxYaw < 0.08 && maxStep < 0.45, r.name + ' smooth steering and motion')
+    }
   }
 } finally {
   await browser.close()

@@ -344,6 +344,26 @@
   }
 }
 @media (max-height: 500px) and (min-width: 660px) {
+  .on-bus #toast {
+    left: 12px;
+    bottom: 26px;
+    transform: none;
+    max-width: 37vw;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .on-bus #prompt {
+    left: auto;
+    right: 12px;
+    bottom: 26px;
+    transform: none;
+  }
+  .bus-alighting #toast {
+    bottom: 25px;
+  }
+  .bus-alighting #prompt {
+    bottom: 76px;
+  }
   .transit article {
     width: min(748px, 96vw);
   }

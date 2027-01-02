@@ -1,8 +1,9 @@
 import { local, type Network } from './network'
 import { onboard } from './busPassengers'
-import { service, nextStop, type Coach, closest } from './busService'
+import { service, nextStop, type Coach, closest, departureIn } from './busService'
 import { atStop, connection, duration, metres, stopsTo, type Transfer } from './busJourney'
 import { busGuide } from './busGuide'
+import { busTraveller } from './busTraveller'
 import { distance, type Platform, type Route } from './busRoute'
 import type { makeDrive } from '../player/move'
 import type { State, Pose } from '../save/game'
@@ -31,6 +32,7 @@ export function publicTransport(
 ) {
   const sim = service(net, clear),
     v = drive.state
+  const traveller = busTraveller(net, sim, s, v)
   let ride: Coach | undefined, requested: Platform | undefined, waiting: Platform | undefined
   let transfer: Transfer | undefined
   const guide = busGuide(sim, plan, cross, cancel)
@@ -45,12 +47,16 @@ export function publicTransport(
     waiting = undefined
     requested = undefined
     wasHere = undefined
+    traveller.reset()
     guide.hide()
   }
-  function walk(stop: Platform, keep?: Transfer) {
+  function walk(stop: Platform, keep?: Transfer, alighting = false) {
     const { x, z, a } = stop.pos
+    const offsets = alighting
+      ? [-2.94, -2.6, -1.9, -1.3, -0.7, 0, 0.6]
+      : [0, -0.7, -1.3, -1.9, -2.6, 0.6]
     for (const dynamic of [true, false])
-      for (const offset of [0, -0.7, 0.6, -1.3, -1.9, -2.6]) {
+      for (const offset of offsets) {
         const q = local(x, z, a, offset, 0.14)
         q.a = a + 0.04
         if (!clear(q.x, q.z, 0.37) || !drive.clear(q, 'walk', dynamic)) continue
@@ -73,12 +79,19 @@ export function publicTransport(
     const stop = ride.stop
     if (stop) {
       const change = transfer?.via === stop ? transfer : undefined
-      if (walk(stop, change)) {
+      const seated = ride,
+        first = v.first,
+        look = v.look,
+        pitch = v.pitch
+      const queued = traveller.beforeSteps
+      if (walk(stop, change, !queued)) {
+        v.first = first
+        if (!queued) traveller.leave(seated, s.person, look, pitch)
         ui.ding()
         ui.toast(
           change
             ? '白马公园 · 到对侧换乘 ' + change.line.no + ' 前往' + change.end.name
-            : stop.name + ' · 已下车',
+            : stop.name + (queued ? ' · 已取消上车' : ' · 请从后门下车'),
         )
       }
     } else {
@@ -94,6 +107,9 @@ export function publicTransport(
     }
     const onward =
       transfer?.line === bus.route && transfer.platform === bus.stop ? transfer.end : undefined
+    const origin = { ...s.person },
+      first = v.first,
+      pitch = v.pitch
     reset()
     drive.stop()
     cam.reset()
@@ -105,9 +121,10 @@ export function publicTransport(
     s.person = { ...bus.stop.pos }
     document.body.classList.add('on-bus')
     el('skyCity').textContent = '镜头'
-    v.first = true
+    v.first = first
     v.pitch = -0.055
-    v.look = 0.195
+    v.look = 0
+    traveller.enter(bus, origin, pitch)
     ui.arrive()
     ui.save()
     ui.ding()
@@ -115,8 +132,8 @@ export function publicTransport(
       onward
         ? '换乘成功 · 已预约在' + onward.name + '下车'
         : touch
-          ? '已上车 · 点公交选择下车站'
-          : '已上车 · C 切换视角 · J 选下车站',
+          ? '前门上车 · 点公交选择下车站'
+          : '前门上车 · C 切换视角 · J 选下车站',
     )
   }
   function cancel() {
@@ -144,7 +161,9 @@ export function publicTransport(
       waiting = undefined
       rate = 1
     } else {
+      const first = v.first
       if (!walk(here.stop, transfer?.platform === here.stop ? transfer : undefined)) return
+      v.first = first
       waiting = here.stop
       rate = 16
       ui.toast(touch ? '加速候车 · 再点一次取消' : '加速候车 · 走开或再按 E 取消')
@@ -396,17 +415,19 @@ export function publicTransport(
       el('loc').innerText =
         b.route.no +
         ' · ' +
-        (b.stop ? '到站 ' : '下一站 ') +
+        (b.stop ? (traveller.waiting ? '排队 ' : traveller.boarding ? '上车 ' : '到站 ') : '下一站 ') +
         st.name +
         '　' +
-        (b.stop ? duration(b.remain) : Math.round(b.speed * 3.6) + ' km/h') +
+        (b.stop ? duration(departureIn(b)) : Math.round(b.speed * 3.6) + ' km/h') +
         '　乘客 ' +
         (onboard(b) + 1) +
         ' 人'
       el('prompt').textContent =
         'E　' +
         (b.stop
-          ? '在' + st.name + '下车'
+          ? traveller.beforeSteps
+            ? '取消上车'
+            : '在' + st.name + '下车'
           : requested
             ? '取消预约 · ' + requested.name
             : '预约下一站下车')
@@ -418,6 +439,7 @@ export function publicTransport(
     const here = sim.platform(s.person)
     if (!here) return
     const { route, stop } = here
+    if (traveller.exiting) el('loc').innerText = route.no + ' · 后门下车　' + stop.name
     if (transfer && stop === transfer.via) {
       el('prompt').textContent = 'E　到对侧 ' + transfer.line.no + ' 站台'
       el('prompt').hidden = false
@@ -429,28 +451,30 @@ export function publicTransport(
       route.no +
       '　' +
       (bus.stop === stop && bus.remain > 0.55
-        ? '上车 · ' + duration(bus.remain)
+        ? '上车 · ' + duration(departureIn(bus))
         : waiting
           ? '取消加速候车'
           : '加速候车 · ' + status)
     el('prompt').hidden = false
   }
   function camera() {
-    const b = ride!
+    if (traveller.camera(cam)) return
+    const b = ride
+    if (!b) return
     const a = b.a + v.look,
       dx = Math.cos(a),
       dz = -Math.sin(a)
-    if (v.first) {
-      const seat = local(b.x, b.z, b.a, 0.41, 0.336)
-      cam.set([seat.x, 2.112, seat.z], [seat.x + dx, 2.112 + Math.tan(v.pitch), seat.z + dz], 78)
-    } else
-      cam.set(
-        [b.x - 10 * dx, 4.38 - 3 * v.pitch, b.z - 10 * dz],
-        [b.x + Math.cos(b.a), 1.51, b.z - Math.sin(b.a)],
-        61,
-      )
+    cam.set(
+      [b.x - 10 * dx, 4.38 - 3 * v.pitch, b.z - 10 * dz],
+      [b.x + Math.cos(b.a), 1.51, b.z - Math.sin(b.a)],
+      61,
+    )
   }
   return {
+    traveller,
+    get exiting() {
+      return traveller.exiting
+    },
     sim,
     open,
     hud,

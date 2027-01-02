@@ -1,4 +1,4 @@
-import { nextStop, type Coach, type Service } from './busService'
+import { nextStop, type Coach, type Service, departureIn } from './busService'
 import type { Platform, Route } from './busRoute'
 
 export function duration(seconds: number) {
@@ -33,7 +33,7 @@ export function atStop(sim: Service, route: Route, stop: Platform) {
   const status = present
     ? first.remain <= 0.55
       ? '即将发车'
-      : duration(first.remain) + '后发车'
+      : duration(departureIn(first)) + '后发车'
     : remaining < 25
       ? '即将到站'
       : '约 ' + duration(sim.estimate(first, stop))

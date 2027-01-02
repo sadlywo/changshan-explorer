@@ -88,6 +88,43 @@ export function buyFruit(s: State, qty: number, ticket: number) {
   s.served++
   return ''
 }
+export const kitchen = {
+  dazhong: [
+    ['梅干菜扣肉', 14, '五花肉蒸透倒扣，梅干菜在底下吸足了肉汁。'],
+    ['蒸臭豆腐', 8, '豆腐摊在浅盘里，上面是剁碎的蒜、辣椒和肉末。'],
+  ],
+  donglu: [
+    ['辣椒炒肉', 10, '先给薄肉片勾芡，油热了再下青红椒。'],
+    ['口水鸡', 12, '姜黄的鸡皮、红椒段和一勺咸鲜的凉汁。'],
+  ],
+  yaoji: [['黑鱼面', 8, '揭开一层葱花红椒，碗里是滑嫩的鱼片和宽面。']],
+  tiantian: [
+    ['炒脆肠', 10, '青红椒丝裹着脆肠，趁热吃最爽口。'],
+    ['生炒鸡', 12, '鸡块带皮下锅，炒到表面焦黄，再和辣椒一起收汁。'],
+  ],
+  chungeng: [
+    ['剁椒蒸海鲈鱼', 16, '整鱼上笼，红剁椒铺满鱼背，再淋一圈热油。'],
+    ['啤酒鸭', 14, '山茶油煸香鸭块，再加啤酒和香料焖到入味。'],
+  ],
+} as const
+export type Restaurant = keyof typeof kitchen
+export const mealNames = Object.values(kitchen)
+  .flat()
+  .map((d) => d[0])
+export function buyMeal(s: State, key: Restaurant, choice: number, ticket: number) {
+  if (!Object.hasOwn(kitchen, key) || !Number.isInteger(choice) || s.served !== ticket)
+    return '订单已失效'
+  const dish = kitchen[key][choice]
+  if (!dish) return '订单已失效'
+  const [name, cost] = dish
+  if (s.money < cost) return '余额不足'
+  s.money -= cost
+  const found = s.bag.find((i) => i.name === name)
+  if (found) found.count++
+  else s.bag.push({ name, count: 1 })
+  s.served++
+  return ''
+}
 export function decode(raw: string | null) {
   try {
     const s = JSON.parse(raw || '{}'),
@@ -106,7 +143,9 @@ export function decode(raw: string | null) {
           typeof i.name !== 'string' ||
           !Number.isInteger(i.count) ||
           i.count <= 0 ||
-          !['辣包子', '鲜肉包', '微辣夹饼', '不辣夹饼', '加辣夹饼', '常山胡柚'].includes(i.name),
+          !['辣包子', '鲜肉包', '微辣夹饼', '不辣夹饼', '加辣夹饼', '常山胡柚', ...mealNames].includes(
+            i.name,
+          ),
       )
     )
       throw Error()

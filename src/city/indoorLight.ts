@@ -38,6 +38,17 @@ export function interiorLights(town: T.Group, net: Network) {
       for (const z of [-7.82, -3.54, 1.12, 4.74]) add(citrus, x, 2.39, z, 5.37, 6.6)
   }
   if (library) {
+    for (const [u, t, y, power, range] of [
+      [6.1, 3.35, 2.8, 6, 5.7],
+      [10.76, 1.02, 3.22, 7, 6.3],
+      [17.6, 1.02, 3.22, 7, 6.3],
+      [22.35, 3.26, 4.89, 9, 5.4],
+      [22.33, 7.85, 7.12, 9, 5.3],
+      [9.16, 5.64, 7.23, 14, 6.5],
+      [14.04, 5.64, 7.23, 14, 6.5],
+      [18.76, 5.64, 7.23, 14, 6.5],
+    ])
+      add(library, (u + t) * Math.SQRT1_2, y, (u - t) * Math.SQRT1_2 - 7, power, range)
     add(library, 1.75, 2.77, -5.5, 6.4, 7)
     for (const v of [-10, -14]) add(library, 0, 2.77, v, 6.4, 7)
     for (const [u, t] of [
@@ -80,6 +91,12 @@ export function interiorLights(town: T.Group, net: Network) {
   add(beimen, 13.1, 3.16, -1.43, 11.5, 5.4)
   add(beimen, 17.42, 3.1, -1.77, 14, 5.9)
   add(beimen, 15.36, 2.89, 0.43, 7.3, 4.31)
+  for (const e of net.eateries)
+    for (const x of [-2.42, 2.42]) {
+      add(e, x, 2.98, 2.37, 11, 6.2)
+      add(e, x, 2.87, -1.41, 9, 5.98)
+      add(e, x, 2.73, -3.9, 6)
+    }
   const inn = net.sites.aifei
   if (inn) {
     for (const u of [4, 7.76]) for (const v of [0.2, 3.4]) add(inn, u, 3.28, v, 16.9, 6.72)

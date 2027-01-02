@@ -574,9 +574,36 @@ export function cityCrowd(
         keepKerb
           ? Math.max(lane(laneEdge, kind, side), laneEdge.road.w - radius - 0.1)
           : lane(laneEdge, kind, walk ? sidewalk(laneEdge, side) : side)
+      // On a sharp right turn the two *lanes* meet before the road node.
+      // Blending their endpoints at the node sends a car pulled over to
+      // the kerb backwards across the coach's nose. Aim for the outgoing
+      // lane itself: the kerb requested by the bus belongs to this road.
+      const cross = next ? e.dx * next.dz - e.dz * next.dx : 0
+      const corner =
+        next && !walk && cross > 0.65 && e.len > 2 * next.road.w && next.len > 2 * e.road.w
+          ? next
+          : undefined
+      const entryLane = corner ? lane(corner, kind, side) : 0
+      const cut = corner
+        ? clamp(
+            (entryLane - offset * (e.dx * corner.dx + e.dz * corner.dz)) / cross,
+            0,
+            e.signal?.line ?? e.len,
+          )
+        : 0
       if (reversing > 0 || crossing || pullAside) {
         tx = x + forward * e.dx + lateralStep * rightX
         tz = z + forward * e.dz + lateralStep * rightZ
+      } else if (corner && rest < cut + 4.56) {
+        // Ease into the bend and advance only the distance projected
+        // along the approach. Heading and collision limits still apply.
+        const bend = clamp((1 - (rest - cut) / 2.4) * 0.54, 0, 0.54)
+        const ux = e.dx + (corner.dx - e.dx) * bend,
+          uz = e.dz + (corner.dz - e.dz) * bend
+        const travel = forward / Math.hypot(ux, uz)
+        tx = x + travel * ux + lateralStep * rightX
+        tz = z + travel * uz + lateralStep * rightZ
+        forward = travel * (ux * e.dx + uz * e.dz)
       } else if (next && aim > 0) {
         const entry = enter(next)
         tx += (next.x - next.dz * entry - (e.x + e.dx * e.len + rightX * offset)) * aim * 0.5
@@ -716,16 +743,18 @@ export function cityCrowd(
       transform(nx, nz)
       if (!obeying && wait <= 0 && v < 0.046) blocked += dt
       else blocked = 0
-      if (next && at >= e.len) {
+      if (next && at >= e.len - cut && (!corner || (!obeying && !reversing))) {
         if (!walk) {
           trail.push(e)
           if (trail.length > 8) trail.shift()
         }
-        at -= e.len
+        at = corner
+          ? clamp((nx - corner.x) * corner.dx + (nz - corner.z) * corner.dz, 0, corner.len)
+          : at - e.len
         edge = next
         if (walk) side = sidewalk(edge, side)
         homeLane = lane(edge, kind, side)
-        offset = enter(edge)
+        offset = corner ? entryLane : enter(edge)
         next = continuation(edge, kind)
       } else if (reversing > 0 && at <= 0) {
         // A road can be split at a bend or at the mouth of a small alley.

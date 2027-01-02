@@ -119,8 +119,23 @@ export function makeBike(variant = 0) {
       ],
       0.013,
     )
-    fork.rod(leather, [s * 0.199, 1.055, 0.222], [s * 0.313, 1.055, 0.222], 0.021)
-    fork.rod(steel, [s * 0.184, 1.049, 0.207], [s * 0.288, 1.032, 0.168], 0.006)
+    const handle = (x: number): V => [s * x, 1.055, 0.222]
+    fork.rod(leather, handle(0.199), handle(0.311), 0.021, 0.021, 16)
+    fork.rod(steel, handle(0.195), handle(0.205), 0.022, 0.023, 12)
+    fork.rod(steel, handle(0.308), handle(0.315), 0.022, 0.022, 12)
+    fork.rod(metal, handle(0.315), handle(0.316), 0.015, 0.014, 12)
+    fork.rod(rubber, handle(0.316), handle(0.317), 0.009, 0.009, 10)
+    fork.chain(
+      steel,
+      [
+        [s * 0.184, 1.049, 0.207],
+        [s * 0.199, 1.042, 0.175],
+        [s * 0.272, 1.035, 0.171],
+        [s * 0.286, 1.033, 0.175],
+      ],
+      0.0055,
+      6,
+    )
     fork.chain(
       rubber,
       [

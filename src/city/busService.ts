@@ -15,6 +15,8 @@ export type Coach = Pose & {
   next: number
   stop?: Platform
   remain: number
+  // Additional interlock only when a player starts crossing late in a stop.
+  doorHold?: number
   brake: boolean
 }
 function firstAfter(r: Route, m: number) {
@@ -30,7 +32,8 @@ export function closest(r: Route, p: Pose) {
 }
 function advance(b: Coach, t: number, dt: number, gap: number) {
   if (b.remain > 0) {
-    b.remain = Math.max(0, b.remain - dt)
+    if (b.doorHold) b.doorHold = Math.max(0, b.doorHold - dt)
+    b.remain = Math.max(0, b.remain - dt, Math.min(0.58, b.doorHold ?? 0))
     if (!b.remain) b.stop = undefined
     return
   }
@@ -100,7 +103,8 @@ function projection(b: Coach, t: number, until?: Platform) {
     if (copy.stop) {
       times.set(copy.stop, elapsed)
       if (copy.stop === until || times.size === b.route.stops.length) break
-      elapsed += copy.remain
+      elapsed += departureIn(copy)
+      copy.doorHold = 0
       copy.stop = undefined
       copy.remain = 0
     }
@@ -111,6 +115,9 @@ function projection(b: Coach, t: number, until?: Platform) {
 }
 export function arrival(b: Coach, stop: Platform, t: number) {
   return projection(b, t, stop).get(stop) ?? Infinity
+}
+export function departureIn(bus: Coach) {
+  return Math.max(bus.remain, bus.doorHold ?? 0)
 }
 export function service(net: Network, clear: (x: number, z: number, r: number) => boolean) {
   const routes = lines(net).map((l) => trace(net, l, clear))
@@ -170,7 +177,14 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
   let signalTime = 0
   const forecasts = new WeakMap<
     Coach,
-    { at: number; signal: number; stop?: Platform; next: Platform; times: Map<Platform, number> }
+    {
+      at: number
+      signal: number
+      leave: number
+      stop?: Platform
+      next: Platform
+      times: Map<Platform, number>
+    }
   >()
   function estimate(bus: Coach, stop: Platform, full = false) {
     if (bus.stop === stop) return 0
@@ -180,6 +194,7 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
       !record ||
       record.stop !== bus.stop ||
       record.next !== next ||
+      (bus.stop && Math.abs(record.leave - elapsed - departureIn(bus)) > 0.1) ||
       elapsed - record.at >= 1.25 ||
       Math.abs(signalTime - record.signal - (elapsed - record.at)) > 0.15 ||
       !record.times.has(stop) ||
@@ -188,6 +203,7 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
       record = {
         at: elapsed,
         signal: signalTime,
+        leave: elapsed + departureIn(bus),
         stop: bus.stop,
         next,
         times: projection(bus, signalTime, full ? undefined : stop),

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { litShelf, pothos } from './libraryStacks'
 import type { Batch } from '../world/batch'
 import { canvas, light, sign, rng } from '../world/materials'
 import type { LocalBox } from './landmarkShapes'
@@ -51,11 +52,12 @@ const pierJoin = wingAxis - 4.34 + 0.081
 const outerJoin = wingAxis - 5.875 + 0.08
 const shell: LocalBox[] = [
   [0, -16.812, 11.75, 0.296, 24],
-  [4.418, -8.933, 0.267, 15.766, 24],
+  [4.418, -11.219, 0.267, 11.192, 24],
+  [4.418, -1.832, 0.267, 1.668, 4.47],
   [-4.334, (rear + pierJoin) / 2, 0.264, pierJoin - rear, 24],
   [-4.333, -1.82, 0.22, 1.69, 4.47],
   [-5.107, (rear + outerJoin) / 2, 1.535, outerJoin - rear, 24],
-  [5.107, -10.87, 1.535, 12.18, 24],
+  [5.107, (rear + outerJoin) / 2, 1.535, outerJoin - rear, 24],
 ]
 export const walls: LocalBox[] = [...shell, [-2.938, 0.275, 1.165, 0.751, 1.612]]
 // The archives remain closed. Close the two short returns where their
@@ -76,7 +78,6 @@ export const angled: Turned[] = [
   wing(wingLength - 0.141, wingDepth / 2, 0.282, wingDepth, 24),
   wing(wingLength / 2, wingDepth - 0.124, wingLength, 0.248, 24),
   wing(0, 7.848, 0.198, 3.614, 24),
-  [q * (14.849 + 4.82), wingAxis + q * (14.849 - 4.82), 17.506, 9.783, 24, -turn],
   ...archiveReturn,
   ...items.map(([, ...box]) => box),
 ]
@@ -131,20 +132,20 @@ function support(b: Batch, w: number, d: number, h: number) {
   b.box(0, h - 0.039, 0, w, 0.078, d, edge)
   b.box(0, h - 0.104, 0, w - 0.093, 0.095, d - 0.073, wood)
 }
-function chair(b: Batch, w: number, d: number) {
+export function chair(b: Batch, w: number, d: number) {
   support(b, w, d, 0.464)
   for (const s of [-1, 1])
     b.box(s * (w * 0.5 - 0.062), 0.711, -d * 0.5 + 0.061, 0.059, 0.577, 0.069, wood)
   b.box(0, 0.887, -d * 0.5 + 0.061, w, 0.253, 0.081, wood)
   b.box(0, 0.474, 0.016, w - 0.064, 0.047, d - 0.113, green)
 }
-function volume(b: Batch, x: number, y: number, z: number, i: number) {
+export function volume(b: Batch, x: number, y: number, z: number, i: number) {
   b.box(x, y + 0.027, z, 0.228, 0.041, 0.322, '#eee0bd')
   b.box(x - 0.116, y + 0.03, z, 0.017, 0.049, 0.333, covers[i % 7])
   b.box(x, y + 0.05, z, 0.249, 0.012, 0.334, covers[i % 7])
   b.box(x, y + 0.058, z - 0.044, 0.155, 0.007, 0.056, white)
 }
-function study(b: Batch, w: number, d: number) {
+export function study(b: Batch, w: number, d: number) {
   support(b, w, d, 0.785)
   for (const x of [-1.09, 1.09]) {
     b.pole(x, 0.825, 0, 0.207, 0.053, green)
@@ -152,6 +153,7 @@ function study(b: Batch, w: number, d: number) {
     b.sphere(x, 1.293, 0, 0.486, 0.166, 0.225, green)
     b.box(x, 1.25, 0, 0.387, 0.026, 0.185, light)
   }
+  pothos(b, 0, 0.792, 0, 0.23)
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) volume(b, 0.199 * s, 0.79 + i * 0.056, s * 0.257, i + (s > 0 ? 1 : 3))
     for (const k of [-1, 1]) {
@@ -200,6 +202,7 @@ const flooring = new T.MeshStandardMaterial({
 })
 export function libraryRooms(b: Batch, wall: T.Material) {
   const base = b.parent.clone()
+  for (const s of [-1, 1]) b.box(4.084 * s, 2.166, -1.023, 0.45, 4.208, 0.161, wall)
   b.ground(0, deck, -8.96, 8.73, 15.957, flooring)
   b.box(0, 4.387, -8.96, 8.76, 0.216, 16, white)
   for (const [x, z, w, d] of shell) b.box(x, 2.23, z, w, 4.46, d, wall)
@@ -226,8 +229,11 @@ export function libraryRooms(b: Batch, wall: T.Material) {
       0,
     )
   }
-  b.panel(4.268, 2.768, -6.546, 3.363, 0.704, sign('常山县图书馆', '#365f54', '#fff2d4', 4.73), -pi / 2)
-  b.panel(-0.421, 3.612, -4.072, 2.854, 0.586, sign('←  外借区     借还  →', '#35625a', '#fff4d8', 4.9))
+  b.box(4.379, 3.626, -4.167, 0.168, 1.315, 3.069, wall)
+  b.box(4.256, 3.326, -4.142, 0.104, 0.529, 2.628, green)
+  b.panel(4.191, 3.328, -4.142, 2.563, 0.469, sign('二楼阅览室   ↗', green, white, 5.463), -pi / 2)
+  b.panel(4.268, 2.768, -7.318, 2.856, 0.604, sign('常山县图书馆', '#365f54', '#fff2d4', 4.73), -pi / 2)
+  b.panel(-0.421, 3.612, -4.072, 2.854, 0.586, sign('← 外借   阅览室 →', '#35625a', '#fff4d8', 4.9))
   b.box(-0.421, 3.612, -4.118, 2.918, 0.636, 0.068, green)
   for (const s of [-1, 1]) {
     b.pole(-0.421 + s * 1.126, 4.09, -4.118, 0.023, 0.428, metal)
@@ -240,7 +246,19 @@ export function libraryRooms(b: Batch, wall: T.Material) {
     if (kind === 'chair') chair(b, w, d)
     if (kind === 'table') study(b, w, d)
     if (kind === 'pier') b.box(0, 2.16, 0, w, 4.38, d, wall)
-    if (kind === 'shelf') stack(b, w, d, h, index++)
+    if (kind === 'shelf') {
+      if (h > 2)
+        litShelf(
+          b,
+          w,
+          d,
+          h - deck,
+          index,
+          ['地方文献', '历史地理', '文学', '自然科学', '艺术'][index % 5],
+        )
+      else stack(b, w, d, h, index)
+      index++
+    }
     if (kind === 'case') exhibit(b, w, d)
     if (kind === 'desk') counter(b, w, d)
     if (kind === 'catalog') {

@@ -1,0 +1,73 @@
+#dialog.dining article {
+  width: min(450px, 94vw);
+  text-align: center;
+  padding: clamp(14px, 3vw, 24px);
+  border-top: 5px solid #a23d26;
+  background: #faf2df;
+  color: #412719;
+}
+#dialog.dining header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #b8936e84;
+  padding-bottom: 0.5em;
+}
+#dialog.dining h2 {
+  margin: 0;
+  font-family: KaiTi, serif;
+  letter-spacing: 0.09em;
+}
+#dialog.dining div {
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+#dialog.dining div button {
+  flex: 1;
+  padding: 10px 4px;
+  font-size: 14px;
+}
+#dialog.dining #close {
+  flex: 0.55;
+}
+#dialog.dining [aria-pressed='true'],
+#dialog.dining #payMeal {
+  color: #fffae9;
+  background: #993720;
+}
+#dialog.dining #payMeal:disabled {
+  background: #826857;
+}
+#dialog.dining #turnPlate {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border: none;
+  position: relative;
+  width: 100%;
+  color: #876247;
+}
+#turnPlate small {
+  position: absolute;
+  right: 1%;
+  bottom: 1%;
+}
+#turnPlate canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  height: min(28vh, 215px);
+  object-fit: contain;
+  filter: drop-shadow(0 12px 10px #603d1c55);
+}
+#dialog.dining p {
+  margin: 6px auto 4px;
+  min-height: 2.96em;
+  line-height: 1.48;
+  font-size: 15px;
+}
+#dialog.dining small {
+  font-size: 12px;
+  color: #876247;
+}

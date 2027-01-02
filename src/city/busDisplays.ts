@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { canvas } from '../world/materials'
 import { atStop, duration, metres, segment } from './busJourney'
-import type { Coach, Service } from './busService'
+import { departureIn, type Coach, type Service } from './busService'
 import type { Platform, Route } from './busRoute'
 
 // One mutable texture per sign. Distance and time are unbounded, so the
@@ -70,7 +70,7 @@ export function cabinDisplay(route: Route) {
     const leg = segment(bus)
     const progress = Math.round(leg.progress * 100)
     const label = bus.stop ? '到站' : '下一站'
-    const right = bus.stop ? duration(bus.remain) + '发车' : metres(leg.left)
+    const right = bus.stop ? duration(departureIn(bus)) + '发车' : metres(leg.left)
     draw(label + ' ' + leg.to.name + ' · ' + right + ' · ' + progress + '%', () => {
       box(17, 24, 122, 85, route.color)
       text(route.no, 78, 68, 64, '#ffffff', 104, 'center')

@@ -7,6 +7,7 @@ import { distance, type Route } from './busRoute'
 import { dwell, type Coach, type Service, type Disc } from './busService'
 import { cabinDisplay, platformDisplay } from './busDisplays'
 import { passengerScene, throughSeats } from './busPassengers'
+import type { Traveller } from './busTraveller'
 import type { Pose } from '../save/game'
 const rubber = '#182427',
   ivory = '#f3f1e4',
@@ -222,6 +223,8 @@ export function busModel(route: Route, seed: number) {
     for (const x of [-3.41, -1.52, -0.213, 2.598]) inside.pole(x, 1.616, z, 0.045, 1.8, saffron)
     for (let j = 0; j < 9; j++) {
       const u = -3.06 + j * 0.653
+      // Leave the line of sight from the window seat to the sign clear.
+      if (z > 0 && (j === 6 || j === 7)) continue
       inside.box(u, 2.354, z, 0.036, 0.205, 0.034, '#425354')
       inside.box(u, 2.189, z, 0.173, 0.032, 0.037, saffron)
       for (const t of [-1, 1])
@@ -231,9 +234,23 @@ export function busModel(route: Route, seed: number) {
   const sitter = (x: number, z: number, index: number, driver = false) => {
     const y = 1.148
     inside.box(x, 0.919, z, 0.128, 0.396, 0.119, steel)
-    inside.box(x, y, z, 0.471, 0.127, 0.446, driver ? rubber : '#296997')
-    inside.box(x - 0.207, y + 0.281, z, 0.095, 0.631, 0.45, driver ? rubber : '#296997', 0, 0, 0.132)
-    inside.box(x - 0.249, y + 0.58, z, 0.116, 0.063, 0.439, driver ? rubber : saffron)
+    // The seat by the rear doors has a deep cushion to accommodate the
+    // player's backpack without moving their knees into the row ahead.
+    const depth = index === 10 ? 0.176 : 0
+    inside.box(x - depth / 2, y, z, 0.471 + depth, 0.127, 0.446, driver ? rubber : '#296997')
+    inside.box(
+      x - 0.207 - depth,
+      y + 0.281,
+      z,
+      0.095,
+      0.631,
+      0.45,
+      driver ? rubber : '#296997',
+      0,
+      0,
+      0.132,
+    )
+    inside.box(x - 0.249 - depth, y + 0.58, z, 0.116, 0.063, 0.439, driver ? rubber : saffron)
     if (!driver && !throughSeats.includes(index)) return
     const person = rig(
       index + seed * 9 + 29,
@@ -265,9 +282,9 @@ export function busModel(route: Route, seed: number) {
   screen.name = '车内报站屏'
   screen.rotation.y = -Math.PI / 2
   // Hang the sign above the front aisle, clear of the two handrails.
-  screen.position.set(2.462, 2.675, -0.215)
-  inside.box(2.5, 2.675, -0.215, 0.058, 0.31, 1.411, rubber)
-  for (const z of [-0.69, 0.26]) inside.box(2.5, 2.85, z, 0.05, 0.06, 0.071, rubber)
+  screen.position.set(2.462, 2.675, -0.357)
+  inside.box(2.5, 2.675, -0.357, 0.058, 0.31, 1.411, rubber)
+  for (const z of [-0.83, 0.12]) inside.box(2.5, 2.85, z, 0.05, 0.06, 0.071, rubber)
   seats.add(screen)
   b.finish()
   inside.finish()
@@ -289,7 +306,13 @@ export function busModel(route: Route, seed: number) {
     },
   }
 }
-export function transitScene(net: Network, town: T.Group, sim: Service, obstacles: Disc[]) {
+export function transitScene(
+  net: Network,
+  town: T.Group,
+  sim: Service,
+  obstacles: Disc[],
+  traveller: Traveller,
+) {
   const pools = sim.routes.map(() => [] as ReturnType<typeof busModel>[])
   const signs = sim.routes.flatMap((r) => r.stops.map((_, i) => pole(net, town, r, i, sim)))
   for (const sign of signs) obstacles.push(sign.shape)
@@ -299,9 +322,11 @@ export function transitScene(net: Network, town: T.Group, sim: Service, obstacle
   for (const row of shapes) obstacles.push(...row)
   const apron = net.sites.station
   const passengers = passengerScene(net, town, sim)
+  town.add(traveller.root)
   return (p: Pose) => {
     for (const sign of signs) if (distance(p, sign.shape) < 39) sign.update()
     passengers(p)
+    traveller.update()
     sim.routes.forEach((route, i) => {
       const pool = pools[i]
       let count = 0

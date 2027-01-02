@@ -3,6 +3,7 @@ import { academyAt, citrusAt } from './orchardFloor.ts'
 import { libraryAt } from './libraryFloor.ts'
 import { sedanAt, passage, setback } from './sedanFloor.ts'
 import { departmentAt } from './departmentFloor.ts'
+import { diningUnits, diningBlock, diningAt } from './diningFloor.ts'
 import { baimaBlock, baimaAt } from './baimaFloor.ts'
 import { northAt, northHeight } from './northFloor.ts'
 import { oldRecord } from './oldRecord.ts'
@@ -25,6 +26,9 @@ export function local(x: number, z: number, a: number, u: number, v: number) {
 }
 const titleRadius: Record<string, number> = {
   aifei: 12,
+  youxiang: 24,
+  dazhong: 10,
+  donglu: 10,
   sedan: 10.6,
   huayan: 26,
   cheng: 20,
@@ -68,6 +72,10 @@ export class Network {
     return Math.abs(u) < 86 && Math.abs(v) < 80
   }
   sites: Record<string, Pose> = {}
+  eateries: ReturnType<typeof diningUnits>
+  dinerAt(x: number, z: number) {
+    return diningAt(this.eateries, x, z)
+  }
   spawn!: { person: Pose; bike: Pose; car: Pose }
   data: CityData
   fronts: ReturnType<typeof coreFronts>
@@ -77,8 +85,8 @@ export class Network {
   constructor(data: CityData) {
     const block = dajieBlock(data)
     this.dajie = block.profiles
-    this.data = baimaBlock(block.data)
-    // Replacing four lots must not reshuffle the procedural materials elsewhere.
+    this.data = diningBlock(baimaBlock(block.data))
+    // Replacing street lots must not reshuffle the procedural materials elsewhere.
     const ids = new Map(block.data.buildings.map((l, i) => [l, i]))
     this.facadeIds = this.data.buildings.map((l) => ids.get(l)!)
     this.fronts = coreFronts(this.data)
@@ -128,6 +136,7 @@ export class Network {
         }
       }
     for (const [id, x, z, a] of this.data.places) this.sites[id] = { x, z, a }
+    this.eateries = diningUnits(this.sites)
     const a = this.sites.bun.a
     const atCar = local(0, 0, a, -49.6, 0)
     const width = this.nearest(atCar.x, atCar.z)?.seg.r.w ?? 5.85
@@ -285,6 +294,7 @@ export class Network {
       return oldRecord(this, shop.lot)
     }
     return (
+      this.dinerAt(x, z)?.record ??
       baimaAt(this.sites.aifei, x, z)?.record ??
       this.workshopAt(x, z)?.record ??
       libraryAt(this.sites.library, x, z)?.record ??
@@ -298,6 +308,7 @@ export class Network {
   indoors(x: number, z: number) {
     return (
       inHall(this.sites, x, z) ||
+      !!this.dinerAt(x, z) ||
       !!baimaAt(this.sites.aifei, x, z) ||
       !!this.shopAt(x, z) ||
       !!this.workshopAt(x, z)?.covered ||
@@ -310,6 +321,7 @@ export class Network {
     )
   }
   y(x: number, z: number) {
+    if (this.dinerAt(x, z)) return 0.174
     const interior =
       baimaAt(this.sites.aifei, x, z) ?? this.workshopAt(x, z) ?? libraryAt(this.sites.library, x, z)
     if (interior) return interior.y

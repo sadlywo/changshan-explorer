@@ -228,6 +228,9 @@ export function buildWorld(net: Network) {
             'sedan',
             'library',
             'aifei',
+            'youxiang',
+            'dazhong',
+            'donglu',
             'citrus',
             'expo',
           ].some((key) => {
@@ -237,6 +240,9 @@ export function buildWorld(net: Network) {
               dz = p.z - place.z
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
+            if (key === 'youxiang') return Math.abs(side) < 22 && Math.abs(forward) < 22
+            if (key === 'dazhong' || key === 'donglu')
+              return Math.abs(side) < 6.2 && Math.abs(forward) < 8.2
             if (key === 'aifei') return Math.abs(side) < 27 && Math.abs(forward) < 10
             if (key === 'mall') return Math.abs(side) < 24 && Math.abs(forward) < 19
             if (key === 'tangxi') return Math.abs(side) < 17 && Math.abs(forward) < 42

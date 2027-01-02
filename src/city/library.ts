@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rightWing, rightBoxes } from './libraryStair'
 import { libraryRooms, angled, walls } from './libraryRooms'
 import { wingLength as wing, wingDepth as thickness, wingAxis as axis } from './libraryFloor'
 import { Batch } from '../world/batch'
@@ -68,7 +69,7 @@ const pillars: LocalBox[] = [
   [-3.9, 2.66, 0.582, 0.582, 4.6],
   [3.9, 2.66, 0.582, 0.582, 4.6],
 ]
-const rotated = angled
+const rotated = [...angled, ...rightBoxes]
 for (const s of [-1, 1]) {
   pillars.push(
     [s * 19.3, 12.6, 1.57, 1.57, 7.68],
@@ -85,7 +86,7 @@ export const library: Landmark = {
   rotated,
   build(b) {
     const base = b.parent.clone(),
-      wall = surface('#c9c4ba', 'tile', 17),
+      wall = surface('#c6c5c3', 'tile', 17),
       band = '#a9a39b',
       r = rng(256)
     b.ground(0, 0.128, 4, 53.8, 40, tile, 5.7)
@@ -101,10 +102,12 @@ export const library: Landmark = {
       b.parent
         .copy(base)
         .multiply(new T.Matrix4().makeRotationY((-s * Math.PI) / 4).setPosition(0, 0, axis))
-      b.box(center, (top + 4.41) / 2, -thickness / 2, wing, top - 4.41, thickness, wall)
+      const underside = s > 0 ? 8.143 : 4.41
+      b.box(center, (top + underside) / 2, -thickness / 2, wing, top - underside, thickness, wall)
       if (s > 0) {
-        b.box((wing + 6.136) / 2, 2.217, -thickness / 2, wing - 6.136, 4.434, thickness, wall)
-        b.box((wing + 6.136) / 2, 0.462, -thickness / 2, wing - 6.026, 0.693, thickness + 0.17, brick)
+        rightWing(b, wall)
+        frame(b, 4.13, 6.36, 0.01, 1.82, 2.134, 2, 3)
+        b.box((wing + 6.136) / 2, 0.454, 0.017, wing - 6.026, 0.64, 0.074, brick)
       }
       b.box(center, top - 0.677, -thickness / 2, wing + 0.228, 0.281, thickness + 0.228, band)
       b.box(center, top, -thickness / 2, wing + 0.163, 0.123, thickness + 0.205, silver)
@@ -120,6 +123,7 @@ export const library: Landmark = {
       // Narrow upper reading-room windows, paired with wide lower ribbon glazing.
       for (let j = 0; j < levels; j++) {
         const cy = j === 0 ? 2.274 : 4.5 + 3.72 * (j - 0.5)
+        if (s > 0 && j < 2) continue
         if (j > 0)
           b.box(center, cy - 1.72, -thickness / 2, wing + 0.091, 0.372, thickness + 0.087, band)
         if (j > 0) {
@@ -137,11 +141,6 @@ export const library: Landmark = {
             )
           }
           if (j <= 2) frame(b, s * 9.94, cy, 0.008, 6.761, 2.122, 6, j)
-        } else if (s > 0) {
-          for (let i = 0; i < 4; i++) {
-            const x = s * (7.33 + i * 4.19)
-            frame(b, x, cy, 0.046, 3.64, 3.29, 3, i)
-          }
         }
         for (let k = 0; k < 5; k++)
           if (j > 0 || k >= 1)
@@ -152,14 +151,30 @@ export const library: Landmark = {
       b.parent.multiply(new T.Matrix4().makeRotationY((s * Math.PI) / 2).setPosition(s * wing, 0, 0))
       for (let j = 0; j < levels; j++) {
         const cy = j === 0 ? 2.274 : 4.5 + 3.72 * (j - 0.5)
+        if (s > 0 && j < 2) continue
         const u = s * (s < 0 ? 2.52 : 1.378)
         if (s < 0 || j < 3)
           frame(b, u, cy, 0.064, s < 0 ? 2.806 : 1.644, s < 0 ? 3.18 : 1.574, 3, j % 4)
-        frame(b, s * 7.484, cy, 0.064, 1.577, j < 3 ? 2.075 : 1.217, 2, (j + 1) % 5)
+        if (s < 0) frame(b, s * 7.484, cy, 0.064, 1.577, j < 3 ? 2.075 : 1.217, 2, (j + 1) % 5)
+        else
+          for (const dx of [-1, 0, 1])
+            for (const dy of [-1, 1])
+              frame(b, 7.698 + dx * 0.931, cy + dy * 0.501, 0.058, 0.518, 0.479, 1, (j + dx + 1) % 5)
       }
       if (s > 0) {
-        b.box(4.677, top * 0.525, 0.456, 2.477, top + 1.424, 0.977, '#587076')
-        for (let k = 0; k < 13; k++) b.box(4.677, k * 1.77, 0.966, 2.5, 0.071, 0.064, dark)
+        // Glass projection flanked by the pair of raised mullions and
+        // horizontal ventilation grilles visible in the side view.
+        for (const cy of [2.297, 6.36, 10.08]) {
+          for (const x of [1.258, 1.683]) b.box(x, cy, 0.257, 0.131, 2.153, 0.203, shade)
+        }
+        for (const cy of [13.59, 17.413]) {
+          b.box(1.479, cy, 0.048, 0.847, 0.31, 0.083, rim)
+          for (let k = -2; k <= 2; k++) b.box(1.479, cy + 0.049 * k, 0.104, 0.732, 0.028, 0.041, shade)
+        }
+        b.pole(0.227, 10.388, 0.114, 0.099, 20.321, silver)
+        for (let i = 0; i < 8; i++) b.pole(0.227, 1.413 + i * 2.59, 0.114, 0.14, 0.094, shade)
+        b.box(4.677, (top + 1.395 + 8.143) * 0.5, 0.456, 2.477, top + 1.395 - 8.143, 0.977, '#48606b')
+        for (let k = 5; k < 13; k++) b.box(4.677, k * 1.77, 0.966, 2.5, 0.071, 0.064, dark)
         for (let k = 0; k < 3; k++)
           b.box(3.51 + 1.178 * k, top * 0.535, 0.96, 0.069, top + 1.364, 0.057, dark)
       }
@@ -191,9 +206,43 @@ export const library: Landmark = {
         b.box(-22.711, top - 2.184, 0.155, 0.772, 5.62, 0.46, wall)
         b.box(-22.711, top + 0.583, 0.155, 0.94, 0.17, 0.611, band)
       } else {
-        b.box(21.57, top - 5.46, 0.087, 3.631, 10.247, 0.294, '#7c9698')
+        b.box(21.57, top - 5.46, 0.087, 3.631, 10.247, 0.294, '#536d78')
+        const reflection = canvas(256, 768, (g) => {
+          const grad = g.createLinearGradient(0, 0, 0, 768)
+          grad.addColorStop(0, '#5d7790')
+          grad.addColorStop(0.55, '#708d99')
+          grad.addColorStop(1, '#506773')
+          g.fillStyle = grad
+          g.fillRect(0, 0, 256, 768)
+          g.fillStyle = '#a7bcc121'
+          for (let i = 0; i < 4; i++) g.fillRect(i * 67, 0, 2, 768)
+          g.fillStyle = '#6171707a'
+          g.fillRect(0, 592, 86, 180)
+          g.fillRect(72, 559, 144, 225)
+          for (let i = 0; i < 4; i++)
+            for (let j = 0; j < 5; j++) {
+              g.fillStyle = '#44586b51'
+              g.fillRect(82 + i * 31, 581 + j * 41, 21, 22)
+            }
+        })
+        b.panel(
+          21.57,
+          top - 5.46,
+          0.239,
+          3.625,
+          10.24,
+          new T.MeshStandardMaterial({ map: reflection, roughness: 0.29 }),
+        )
+        b.box(11.324, top + 0.13, -0.254, 16.719, 0.127, 0.117, silver)
+        for (let i = 0; i < 11; i++) {
+          const x = 4.092 + i * 1.448
+          b.box(x, top + 0.118, -0.433, 1.102, 0.248, 0.378, rim)
+          b.box(x, top + 0.168, -0.227, 0.914, 0.092, 0.033, shade)
+        }
+        b.pole(5.691, 12.583, 0.211, 0.102, 15.516, rim)
+        for (let i = 0; i < 6; i++) b.pole(5.691, 5.74 + i * 2.574, 0.211, 0.134, 0.081, shade)
         for (let i = 0; i < 7; i++)
-          b.box(21.57, top - 0.38 - i * 1.68, 0.241, 3.62, 0.053, 0.056, shade)
+          b.box(21.57, top - 0.38 - i * 1.68, 0.256, 3.62, 0.053, 0.056, shade)
         for (const u of [19.78, 21.58, 23.37]) b.box(u, top - 5.447, 0.242, 0.043, 10.253, 0.061, shade)
       }
       b.parent.copy(base)

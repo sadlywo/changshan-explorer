@@ -18,6 +18,12 @@ export function complexion(_u: number, _v: number, p: V): [number, number] {
   const wrap = x + side * (0.34 * clamp(p[2] + 0.056, 0, 0.067) - 0.15 * x)
   return [clamp(228 + 2460 * Math.sign(p[0]) * wrap, 8, 450) / W, clamp(108 + 2380 * p[1], 10, 497) / H]
 }
+// Keep physical thread spacing similar along sleeves, trouser legs and
+// the torso. Four mirrored repeats around a ring avoid an abrupt UV seam.
+export function cloth(u: number, _v: number, p: V): [number, number] {
+  const across = Math.abs(2 * ((u * 2) % 1) - 1)
+  return [clamp(537 + 809 * p[1], 470, 1009) / W, (8 + 83 * across) / H]
+}
 export function strand(u: number, v: number): [number, number] {
   return [(478 + 531 * u) / W, (251 + 243 * v) / H]
 }
@@ -158,11 +164,11 @@ export function characterMaterial() {
       } else if (y < 104) {
         const weave = (x + 2 * y) % 4
         light =
-          221 +
-          weave * 4 +
-          (rand() - 0.5) * 13 +
-          noise(x * 0.17, y * 0.61) * 13 +
-          noise(x * 0.034, y * 0.036) * 10
+          218 +
+          weave * 6 +
+          (rand() - 0.5) * 21 +
+          noise(x * 0.17, y * 0.61) * 21 +
+          noise(x * 0.034, y * 0.036) * 13
       } else {
         // Comb from the hairline toward the crown. Thin, irregular groups
         // cross one another, with a long highlight on the curved locks.
@@ -244,9 +250,15 @@ const textile = characterMaterial()
 export function finishCharacter(mesh: T.Mesh, skinOnly = false) {
   const { position, skinIndex, uv } = mesh.geometry.attributes
   const coords = uv ?? new T.BufferAttribute(new Float32Array(position.count * 2), 2)
+  const skinBones =
+    mesh instanceof T.SkinnedMesh
+      ? mesh.skeleton.bones.map(
+          (b) => b.name === 'head' || b.name === 'eyelids' || b.name.startsWith('hand'),
+        )
+      : []
   for (let i = 0; i < position.count; i++) {
     if (coords.getX(i)) continue
-    const face = skinOnly || skinIndex?.getX(i) === 1 || skinIndex?.getX(i) === 2
+    const face = skinOnly || (skinIndex && skinBones[skinIndex.getX(i)])
     const x = position.getX(i),
       y = position.getY(i),
       z = position.getZ(i)

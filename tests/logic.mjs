@@ -13,6 +13,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buyFruit,
+  buyMeal,
+  kitchen,
+  mealNames,
   choices,
   decode,
   deliver,
@@ -398,7 +401,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 36)
+  assert.equal(net.stops.length, 39)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
@@ -422,7 +425,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
 
 test('精修地标可从街面抵达，明信片点位显示建筑名', () => {
   const net = new Network(district)
-  assert.equal(net.extraStops.size, 17)
+  assert.equal(net.extraStops.size, 20)
   assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
   for (const {
     key,
@@ -569,7 +572,7 @@ test('胡柚过秤与早餐共用余额，拒绝重复付款，旧档和新档�
 test('白马路街面替换不改变其他建筑的贴图种子，旅店楼梯逐级连通', () => {
   const before = dajieBlock(district).data,
     net = new Network(district)
-  assert.equal(before.buildings.length - net.data.buildings.length, 4)
+  assert.equal(before.buildings.length - net.data.buildings.length, 12)
   net.data.buildings.forEach((lot, i) => assert.deepEqual(lot, before.buildings[net.facadeIds[i]]))
   assert.equal(new Network(net.data).data.places.filter(([id]) => id === 'aifei').length, 1)
   const { x, z, a } = net.sites.aifei
@@ -589,5 +592,57 @@ test('白马路街面替换不改变其他建筑的贴图种子，旅店楼梯�
       street = local(x, z, a, u, 6.1)
     assert.ok(net.recordAt(p.x, p.z).name.endsWith(part))
     assert.ok(!net.indoors(street.x, street.z))
+  }
+})
+
+test('小馆订单只收一次款，菜品可读档，非法菜号不扣钱', () => {
+  assert.equal(new Set(mealNames).size, 9)
+  const s = fresh()
+  s.money = 180
+  for (const key of Object.keys(kitchen))
+    for (const [j, [name, cost]] of kitchen[key].entries()) {
+      const { money, served } = s
+      assert.equal(buyMeal(s, key, j, served), '')
+      assert.equal(s.money, money - cost)
+      assert.equal(s.bag.at(-1).name, name)
+      const ok = structuredClone(s)
+      for (const args of [
+        [key, j, served],
+        ['duoyuan', 0, s.served],
+        ['__proto__', 0, s.served],
+        [key, 2.4, s.served],
+        [key, -1, s.served],
+        [key, 77, s.served],
+      ]) {
+        assert.ok(buyMeal(s, ...args))
+        assert.deepEqual(s, ok)
+      }
+    }
+  assert.deepEqual(decode(JSON.stringify(s)).bag, s.bag)
+  s.money = 1
+  const old = structuredClone(s)
+  assert.equal(buyMeal(s, 'yaoji', 0, s.served), '余额不足')
+  assert.deepEqual(s, old)
+})
+test('六间店铺独立识别，朝向门内外可区分，重复初始化不增设出行点', () => {
+  const net = new Network(district),
+    again = new Network(net.data)
+  assert.equal(again.eateries.length, 6)
+  assert.equal(again.stops.length, net.stops.length)
+  for (const { x, z, a, key } of net.eateries) {
+    for (const [v, expected] of [
+      [5.52, undefined],
+      [5.166, key],
+      [0, key],
+      [-4.906, key],
+      [-5.57, undefined],
+    ]) {
+      const q = local(x, z, a, 0, v)
+      assert.equal(net.dinerAt(q.x, q.z)?.key, expected)
+      if (expected) {
+        assert.equal(net.indoors(q.x, q.z), true)
+        assert.equal(net.y(q.x, q.z), 0.174)
+      }
+    }
   }
 })

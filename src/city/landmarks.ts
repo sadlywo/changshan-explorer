@@ -15,6 +15,7 @@ import { lize } from './lize'
 import { academy } from './academy'
 import { expo } from './expo'
 import { library } from './library'
+import { dazhong, donglu, youxiang } from './dining'
 import { aifei } from './baimaInn'
 import { citrus } from './citrus'
 import { huoran, tashanGate } from './tashan'
@@ -34,6 +35,9 @@ export const landmarks: Record<string, Landmark> = {
   library,
   citrus,
   aifei,
+  dazhong,
+  donglu,
+  youxiang,
   huoran,
   tashanGate,
   dechuan,

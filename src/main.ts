@@ -10,7 +10,8 @@ import { counterStaff } from './city/counterStaff'
 import { scaleFace } from './city/fruitHall'
 import { northReading } from './city/northFloor'
 import { baimaGuest } from './city/baimaFloor'
-import { reading } from './city/libraryFloor'
+import { reading, upperReading } from './city/libraryFloor'
+import { dine } from './city/diningMenu'
 import { desk, booklet, weigh } from './city/workshop'
 import { expose, develop, visitorSeed } from './city/studioPrint'
 import { nearbyCard, postcard } from './city/postcard'
@@ -168,7 +169,8 @@ async function run() {
           },
         })
       : undefined
-  const drawTransit = net && bus ? transitScene(net, town, bus.sim, crowd.obstacles) : undefined
+  const drawTransit =
+    net && bus ? transitScene(net, town, bus.sim, crowd.obstacles, bus.traveller) : undefined
   if (bus && 'attachTransit' in crowd) crowd.attachTransit(bus.sim, () => bus.ride)
   function labelView() {
     if (!net) return
@@ -375,34 +377,37 @@ async function run() {
     const n = nearest()
     const record = n === 'record' ? net?.recordAt(p.x, p.z) : undefined
     const activity = record ? net?.workshopAt(p.x, p.z)?.activity : undefined
+    const kitchen = record ? net?.dinerAt(p.x, p.z)?.key : undefined
     const str =
-      n === 'record'
-        ? activity === 'brush'
-          ? '画室试笔 · 实景依据'
-          : activity === 'fruit'
-            ? '称重买胡柚 · 实景依据'
-            : record === baimaGuest || record === guestRoom
-              ? '休息 · 实景依据'
-              : record === reading || record === northReading
-                ? '翻阅街角手记 · 实景依据'
-                : '看这栋楼的实景依据'
-        : n === 'postcard'
-          ? '制作纪念明信片'
-          : n === 'chat'
-            ? '和等位的街坊聊聊'
-            : n === 'ride'
-              ? s.mode === 'walk'
-                ? dist(p, s.bike) < 2.7
-                  ? '骑自行车'
-                  : '驾驶汽车'
-                : '停车下车'
-              : n === 'seat'
-                ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
-                : n === 'bun'
-                  ? '阿满包子铺'
-                  : n === 'pie'
-                    ? '巷口夹饼'
-                    : ''
+      kitchen && kitchen !== 'duoyuan'
+        ? '看菜点单 · 实景依据'
+        : n === 'record'
+          ? activity === 'brush'
+            ? '画室试笔 · 实景依据'
+            : activity === 'fruit'
+              ? '称重买胡柚 · 实景依据'
+              : record === baimaGuest || record === guestRoom
+                ? '休息 · 实景依据'
+                : record === reading || record === upperReading || record === northReading
+                  ? '翻阅街角手记 · 实景依据'
+                  : '看这栋楼的实景依据'
+          : n === 'postcard'
+            ? '制作纪念明信片'
+            : n === 'chat'
+              ? '和等位的街坊聊聊'
+              : n === 'ride'
+                ? s.mode === 'walk'
+                  ? dist(p, s.bike) < 2.7
+                    ? '骑自行车'
+                    : '驾驶汽车'
+                  : '停车下车'
+                : n === 'seat'
+                  ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
+                  : n === 'bun'
+                    ? '阿满包子铺'
+                    : n === 'pie'
+                      ? '巷口夹饼'
+                      : ''
     show('prompt', !!str && !order)
     el('prompt').textContent = (n === 'ride' ? 'F' : 'E') + '　' + str
     const routes = [
@@ -847,6 +852,7 @@ async function run() {
         const q = net.recordAt(s.person.x, s.person.z)
         if (!q) return
         const activity = net.workshopAt(s.person.x, s.person.z)?.activity
+        const dining = net.dinerAt(s.person.x, s.person.z)?.key
         const studio = net.shopAt(s.person.x, s.person.z)?.id === 0
         panel(
           'record',
@@ -863,9 +869,10 @@ async function run() {
               ? '<button id="draw">铺纸试笔</button>'
               : activity === 'fruit'
                 ? '<button id="pick">过秤买胡柚</button>'
-                : q === reading || q === northReading
+                : q === reading || q === upperReading || q === northReading
                   ? '<button id="read">翻阅《常山街角手记》</button>'
                   : '') +
+            (dining && dining !== 'duoyuan' ? '<button id="seeMenu">看菜点单</button>' : '') +
             (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
             (q === guestRoom || q === baimaGuest
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
@@ -874,7 +881,10 @@ async function run() {
         )
         if (activity === 'brush') click('draw', () => desk(panel, close, toast))
         if (activity === 'fruit') click('pick', () => weigh(panel, close, toast, s, persist))
-        if (q === reading || q === northReading) click('read', () => booklet(panel))
+        if (q === reading || q === upperReading || q === northReading)
+          click('read', () => booklet(panel))
+        if (dining && dining !== 'duoyuan')
+          click('seeMenu', () => dine(dining, renderer, s, panel, close, toast, persist))
         if (studio) click('studioPrint', portraitSession)
         if (q === guestRoom || q === baimaGuest)
           click('innRest', () => {
@@ -1045,7 +1055,8 @@ async function run() {
             parked.push({ ...offset(s[k], 0, n), r: k === 'car' ? 0.9 : 0.35 })
         }
       }
-      person.root.visible = !intro && !bus?.ride && (s.mode === 'walk' || v.push) && !v.first && !order
+      person.root.visible =
+        !intro && !bus?.ride && !bus?.exiting && (s.mode === 'walk' || v.push) && !v.first && !order
       const walker = v.push ? offset(p, -0.57, -0.035) : p
       person.root.position.set(walker.x, groundHeight(walker.x, walker.z), walker.z)
       person.root.rotation.y = p.a
@@ -1071,7 +1082,7 @@ async function run() {
       else if (intro && net) {
         const [eye, dest, fov] = vistas[vista].view
         cam.set(eye, dest, fov)
-      } else if (bus?.ride) bus.camera()
+      } else if (bus?.ride || bus?.exiting) bus.camera()
       else if (bird && !order && board !== 'order') {
         const tilt = p.a + v.look
         const boom = offset({ ...p, a: tilt }, 0, -105)

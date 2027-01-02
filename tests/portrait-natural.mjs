@@ -1,43 +1,10 @@
-import { build } from 'vite'
-import { chromium } from 'playwright'
+import { checkPortraits } from './portrait-fixture.mjs'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
 const dir = 'output/playwright/' + (process.env.RUN || 'portrait-natural') + '/'
 fs.mkdirSync(dir, { recursive: true })
-// Bundle the actual game and exporter imports in memory. No dependencies on
-// a running city instance, previously exported models or its Vite cache.
-const result = await build({
-  configFile: false,
-  logLevel: 'error',
-  plugins: [
-    {
-      name: 'portrait-test',
-      resolveId(id) {
-        if (id.endsWith('portrait-test')) return '\0portrait-test'
-      },
-      load(id) {
-        if (id === '\0portrait-test')
-          return `
-        export * as T from 'three'
-        export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-        export { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-        export { rig, makePerson } from '/src/vehicles/person.ts'
-        export { standingPerson } from '/tools/person-export.ts'
-      `
-      },
-    },
-  ],
-  build: { write: false, lib: { entry: 'portrait-test', name: 'cast', formats: ['iife'] } },
-})
-const code = [result].flat()[0].output.find((o) => o.type === 'chunk').code
-const browser = await chromium.launch({ channel: process.env.PW_BROWSER || 'msedge' })
-try {
-  const page = await browser.newPage()
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.setContent('<body></body>')
-  await page.addScriptTag({ content: code })
+await checkPortraits(async (page) => {
   const { frames, material, motion } = await page.evaluate(async () => {
     const { T, rig, makePerson, standingPerson, GLTFLoader, GLTFExporter } = cast
     const renderer = new T.WebGLRenderer({ antialias: true })
@@ -144,10 +111,7 @@ try {
   })
   assert.ok(ranges.every((r) => r.step < 0.019 && r.max - r.min > 0.034))
   assert.ok([ranges[0], ranges[2]].every((r) => r.max < 0.076 && r.min > -0.076))
-  assert.deepEqual(errors, [])
   fs.writeFileSync(dir + 'eyes.json', JSON.stringify({ info, material, ranges }, null, 2))
   console.table(info)
   console.log(material, ranges)
-} finally {
-  await browser.close()
-}
+})
