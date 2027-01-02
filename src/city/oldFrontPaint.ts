@@ -317,7 +317,16 @@ function makePrint() {
   }
   return mat
 }
-export function print(b: Batch, id: number, x: number, y: number, z: number, w: number, h: number) {
+export function print(
+  b: Batch,
+  id: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  angle = 0,
+) {
   atlas ??= makePrint()
-  b.add(quad, x, y, z, w, h, 1, atlas, 0, 0, 0, new T.Color(id, 0, 0), false)
+  b.add(quad, x, y, z, w, h, 1, atlas, 0, angle, 0, new T.Color(id, 0, 0), false)
 }

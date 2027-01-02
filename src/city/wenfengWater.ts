@@ -13,6 +13,51 @@ export function updateFountain(t: number, dusk: boolean) {
   evening.value = Number(dusk)
 }
 
+// Local UVs keep reflections stable when a landmark is rotated or moved.
+// Add a grazing-angle sky sheen and expanding rings without sampling the
+// framebuffer. The stone / water base materials still export as standard PBR.
+export function wetFinish(surface: T.MeshStandardMaterial, pool: boolean) {
+  surface.customProgramCacheKey = () => (pool ? 'wenfeng-pool' : 'wenfeng-spray')
+  surface.onBeforeCompile = (shader) => {
+    shader.uniforms.wenfengTime = time
+    shader.uniforms.wenfengDusk = evening
+    shader.fragmentShader =
+      'uniform float wenfengTime, wenfengDusk;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      vec2 wp = (vMapUv - 0.5) * ${pool ? '3.52' : '34.4'};
+      float grazing = 1. - clamp(dot(normalize(vViewPosition),normal),0.,1.);
+      vec3 skyGleam = mix(vec3(0.67,0.84,0.92),vec3(0.47,0.24,0.17),wenfengDusk);
+      float drift = sin(wp.x * 9.2 + wenfengTime * 1.7) + sin(wp.y * 8.6 - wenfengTime * 0.8);
+      ${
+        pool
+          ? `
+        float glint = sin(wp.y*71.+drift*2.+wenfengTime*1.4) + sin(22.*wp.x + wp.y*44. - drift);
+        outgoingLight = mix(outgoingLight,skyGleam,0.07 + 0.65*pow(grazing,3.) + 0.19*smoothstep(1.23,2.,glint));
+      `
+          : `
+        float wr=length(wp);
+        float sprayEdge=1.-smoothstep(2.57,3.69,wr+0.071*drift);
+        if(sprayEdge>0.){
+          float jet=wr<0.56 ? 0. : (wr < 1.64 ? 1.005 : 2.306);
+          float count=wr<1.64?8.:12.;
+          float angle=atan(wp.x,wp.y+0.00001)*count/6.2831853;
+          float q=6.2831853*floor(angle+0.5)/count;
+          float r=length(wp-jet*vec2(sin(q),cos(q)));
+          float power=smoothstep(-0.75,0.66,sin(wenfengTime*0.62-jet*1.03));
+          float waves=sin(52.*r-10.*wenfengTime+drift);
+          float ripple=power*(1.-smoothstep(0.16,0.68,r))*smoothstep(0.48,1.,waves);
+          outgoingLight=mix(outgoingLight,skyGleam,sprayEdge*(0.05+0.28*ripple+0.39*grazing*grazing));
+          outgoingLight+=vec3(0.055,0.285,0.38)*wenfengDusk*power*(1.-smoothstep(0.,0.57,r));
+        }
+      `
+      }
+      #include <opaque_fragment>`,
+      )
+  }
+}
+
 export function fountain(b: Batch, z: number, scale: number) {
   const xyz: number[] = [],
     spray: number[] = [],

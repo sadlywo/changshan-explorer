@@ -2,6 +2,7 @@ import type { Batch } from '../world/batch'
 import { glass, leaves, light, sign, tile } from '../world/materials'
 import { rail, surface, type Landmark } from './landmarkShapes'
 import { stationMaterials } from './stationMaterials'
+import { dropoff, forecourtBoxes } from './stationApron'
 
 const limestone = '#d9d1bd',
   charcoal = '#27383d',
@@ -373,6 +374,7 @@ export const station: Landmark = {
   d: 44,
   h: 22,
   boxes: [
+    ...forecourtBoxes,
     [0, -6.245, 89.995, 25.628, 15.18],
     // Glass vestibule, flower beds and raised platform edges. The two
     // approach lanes either side of the middle bed are fully walkable.
@@ -389,6 +391,7 @@ export const station: Landmark = {
   ],
   build(b) {
     approach(b)
+    dropoff(b)
     waitingHall(b)
     for (const s of [-1, 1]) wing(b, s)
     entrance(b)

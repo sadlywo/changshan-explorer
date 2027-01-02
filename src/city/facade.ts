@@ -1,8 +1,26 @@
 import * as T from 'three'
 import type { Batch } from '../world/batch'
-import { rng, light } from '../world/materials'
+import { rng, light, canvas } from '../world/materials'
 import { panel, plaster, runoff } from './facadeAtlas'
+import { bay, blade, cage, flowerBox, laundry, serviceWall } from './facadeLife'
 
+const shopGlow = new T.MeshBasicMaterial({
+  map: canvas(128, 128, (g) => {
+    const sun = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    sun.addColorStop(0, '#ffd68e9e')
+    sun.addColorStop(0.45, '#ffbe7250')
+    sun.addColorStop(1, '#feb77700')
+    g.fillStyle = sun
+    g.fillRect(0, 0, 128, 128)
+  }),
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+})
+export function shopLights(hour: number) {
+  shopGlow.visible = hour >= 16
+  shopGlow.opacity = hour >= 19.5 ? 0.57 : 0.23
+}
 const iron = '#3d4645',
   oldWood = '#5c3d30',
   steel = '#929894',
@@ -10,8 +28,25 @@ const iron = '#3d4645',
 const stone = '#8e8a7f',
   slate = '#444748'
 const pi = Math.PI
-const walls = ['#d2c9b8', '#ded4ba', '#cfb8a0', '#d7d7cf', '#cbbcb2', '#c59a7d', '#e1d6c3', '#ccbba1']
+const walls = ['#dad5ce', '#dfd5bb', '#c2c7bf', '#d7d7cf', '#c8bbae', '#c59a7d', '#e1d6c3', '#b8c5c2']
 const signColors = ['#984939', '#226383', '#6c4c39', '#8b473e', '#c2af87', '#435948', '#5c3d30']
+const displays = new Map([
+  [9, 64],
+  [12, 65],
+  [16, 65],
+  [23, 65],
+  [19, 66],
+  [21, 67],
+  [13, 68],
+  [8, 68],
+  [17, 69],
+  [18, 69],
+  [14, 70],
+  [15, 70],
+  [10, 70],
+  [1, 71],
+  [30, 71],
+])
 const gableGeometry = new T.CircleGeometry(0.5, 3, pi / 2)
 gableGeometry.scale(1.15, 1.334, 1).translate(0, -0.1667, 0)
 
@@ -21,6 +56,9 @@ function reliefVent(b: Batch, x: number, y: number, z: number) {
   b.box(x, y, z + 0.203, 0.79, 0.49, 0.416, '#bdbbac')
   b.box(x, y - 0.269, z + 0.19, 0.917, 0.058, 0.488, '#706f65')
   panel(b, 51, x, y, z + 0.415, 0.782, 0.469)
+  b.box(x + 0.413, y + 0.139, z + 0.172, 0.045, 0.22, 0.047, '#ddd8c7')
+  b.box(x + 0.414, y + 0.246, z + 0.092, 0.048, 0.048, 0.198, '#d0c5ac')
+  for (const s of [-1, 1]) b.box(x + s * 0.275, y - 0.401, z + 0.139, 0.033, 0.026, 0.369, steel, 0.627)
 }
 
 function diningRoom(b: Batch, x: number, z: number, w: number, antique: boolean, r: Rand) {
@@ -55,7 +93,9 @@ function terrace(b: Batch, x: number, y: number, z: number, w: number, timber: b
     b.box(x + i * (w * 0.5 + 0.036), y + 0.716, z + 0.361, 0.048, 0.059, 0.738, metal)
   }
   for (let j = 0; j < 3; j++) b.box(x, y + 0.136 + j * 0.18, z + 0.721, w, 0.043, 0.048, metal)
-  if (r() > 0.44) {
+  if (!timber) {
+    flowerBox(b, x, y + 0.008, z + 0.424, w, Math.floor(r() * 12))
+  } else if (r() > 0.44) {
     const col = choose(r, ['#b39f8b', '#a6bac0', '#796762', '#c7c0a6'])
     b.box(x + w * 0.21, y + 0.492, z + 0.769, w * 0.359, 0.511, 0.043, col, 0.019)
     b.box(x + w * 0.21, y + 0.279, z + 0.789, w * 0.359, 0.044, 0.012, ivory)
@@ -116,6 +156,7 @@ function shopfront(
   const awning = !antique && r() < 0.51
   const groceries = label < 8 || label > 23
   const soffit = h - 0.922
+  const decor = rng((Math.round(x * 101) ^ ((label + 1) * 0x913c5)) >>> 0)
   const accent = antique ? '#563725' : choose(r, signColors)
   const background = antique ? '#6e5742' : choose(r, ['#998770', '#72776e', '#b7a27f', '#67574a'])
   b.box(x, soffit * 0.5, z - 1.583, w, soffit, 0.078, background)
@@ -126,10 +167,23 @@ function shopfront(
     b.box(x + side * (w / 2 - 0.082), soffit * 0.5, z - 0.728, 0.153, soffit, 1.684, timber)
     b.box(x + side * (w / 2 - 0.082), 0.496, z + 0.117, 0.184, 0.61, 0.14, '#67625a')
   }
+  if (!closed) {
+    b.ground(x, 0.152, z + 0.26, w * 1.45, 5.81, shopGlow)
+    b.panel(x, soffit * 0.58, z - 1.536, w, soffit * 0.96, shopGlow)
+  }
   if (closed) {
     panel(b, 50, x, soffit * 0.5 + 0.083, z - 0.014, w - 0.251, soffit - 0.21)
   } else if ([0, 2, 3, 4, 5, 7, 26, 28, 29].includes(label)) {
     diningRoom(b, x, z, w, antique, r)
+    if (!antique && w > 3.4) {
+      const u = x - w * 0.37
+      for (const s of [-1, 1]) {
+        b.pole(u + s * 0.06, soffit - 0.47, z + 0.049, 0.011, 0.92, iron)
+        b.sphere(u + s * 0.032, soffit - 0.951, z + 0.049, 0.36, 0.452, 0.36, '#9a2618')
+      }
+      b.pole(u, soffit - 1.196, z + 0.049, 0.139, 0.065, '#d0a647')
+      b.pole(u, soffit - 1.304, z + 0.049, 0.048, 0.18, '#8b2a1a')
+    }
   } else {
     const openSide = r() < 0.48 ? -1 : 1
     const rackW = Math.min(w * 0.534, 2.96)
@@ -138,9 +192,10 @@ function shopfront(
     b.box(x, soffit - 0.29, z - 0.093, w, 0.083, 0.123, timber)
     b.box(rackX - openSide * (rackW * 0.52), soffit / 2, z - 0.074, 0.062, soffit, 0.106, timber)
     const display = groceries && r() > 0.14
+    const decorId = displays.get(label)
     panel(
       b,
-      display ? 61 : 62,
+      decorId ?? (display ? 61 : 62),
       rackX,
       1.309,
       z - 1.433,
@@ -148,7 +203,7 @@ function shopfront(
       Math.min(1.89, soffit - 0.444),
       0,
       0,
-      Math.ceil(rackW / 2.3),
+      decorId ? 1 : Math.ceil(rackW / 2.3),
     )
     b.box(rackX, 0.694, z - 0.421, rackW, 0.747, 0.604, accent)
     b.box(rackX, 1.077, z - 0.414, rackW + 0.038, 0.063, 0.698, display ? '#9a9082' : timber)
@@ -169,7 +224,22 @@ function shopfront(
     } else {
       b.box(doorX, 1.242, z - 1.371, 0.028, 0.236, 0.094, steel)
     }
-    if (display) {
+    if (label === 21) {
+      flowerBox(b, rackX, 1.11, z - 0.292, rackW, 2)
+    } else if (label === 12 || label === 16 || label === 23) {
+      for (let i = 0; i < 4; i++) {
+        b.pole(
+          rackX + (i - 1.5) * 0.255,
+          1.233,
+          z - 0.38,
+          0.236,
+          0.57,
+          ['#e8a465', '#334857', '#84a794', '#ac5448'][i],
+          pi / 2,
+        )
+        b.pole(rackX + (i - 1.5) * 0.255, 1.233, z - 0.09, 0.078, 0.024, ivory, pi / 2)
+      }
+    } else if (display) {
       const pots = Math.max(2, Math.min(5, Math.floor(rackW / 0.441)))
       for (let i = 0; i < pots; i++) {
         const u = rackX + rackW * ((i + 0.5) / pots - 0.5)
@@ -180,6 +250,18 @@ function shopfront(
           const hh = 0.169 + r() * 0.188
           b.pole(u, 1.111 + hh / 2, z - 0.414, 0.291, hh, i % 2 ? '#ad8256' : '#6a6352')
           b.pole(u, 1.119 + hh, z - 0.414, 0.311, 0.027, ivory)
+        }
+      }
+    } else if (decorId === 64 || decorId === 66) {
+      for (const s of [-1, 1]) {
+        const mid = rackX + s * rackW * 0.245
+        b.box(mid, 1.129, z - 0.31, 0.47, 0.035, 0.276, ivory)
+        if (decorId === 64) {
+          b.box(mid, 1.185, z - 0.231, 0.205, 0.012, 0.013, iron)
+          for (const a of [-1, 1]) b.pole(mid + a * 0.067, 1.18, z - 0.228, 0.112, 0.024, iron, pi / 2)
+        } else {
+          b.sphere(mid, 1.197, z - 0.351, 0.373, 0.111, 0.163, s < 0 ? iron : '#895933')
+          b.sphere(mid - 0.067, 1.233, z - 0.354, 0.206, 0.134, 0.161, s < 0 ? iron : '#895933')
         }
       }
     } else {
@@ -199,6 +281,7 @@ function shopfront(
   b.box(x, h - 0.436, z + 0.211, boardWidth, 0.818, 0.083, timber)
   panel(b, label, x, h - 0.447, z + 0.257, boardWidth - 0.052, 0.771)
   b.box(x, h - 0.009, z + 0.206, w + 0.037, 0.085, 0.464, antique ? slate : stone)
+  if (!antique && !closed && !awning && decor() < 0.5) blade(b, x - w * 0.447, z, h - 1.098, label)
   if (awning) {
     const angle = 0.207,
       cloth = r() < 0.51 ? 55 : 56
@@ -393,6 +476,7 @@ export function facade(
     Math.round(b.parent.elements[12] * 2) +
     Math.round(b.parent.elements[14] * 3)
   const r = rng((Math.imul((seed | 0) ^ key, 0x35a9ffe1) ^ 0x71f10dad) >>> 0)
+  const trim = rng(Math.imul(seed ^ key, 0x17e2c7))
   const old = style === 'old',
     home = style === 'house',
     modern = style === 'modern',
@@ -426,6 +510,8 @@ export function facade(
     mall ? 4.31 : old ? 3.19 : factory ? Math.min(eave - 0.24, 4.61) : 3.62,
   )
   const reveal = commercial ? 1.647 : 0
+  const core = /白马路|人民路|大桥路|文峰|红旗街|大街|解放|内河路/.test(street)
+  const occupied = (home || style === 'shop') && core
   b.box(0, (eave + base) / 2, 0, w, eave - base, d, wall, 0, 0, 0, render)
   b.box(0, base / 2, -reveal / 2, w, base, d - reveal, wall, 0, 0, 0, commercial ? '#948674' : render)
   b.box(0, 0.362, -reveal / 2, w + 0.033, 0.499, d - reveal + 0.068, old ? '#605b51' : stone)
@@ -538,6 +624,9 @@ export function facade(
           levels * (factory ? 1.789 : centerLine ? 2.719 : old ? 1.477 : 1.716),
         )
         const depth = z + extension
+        const tenant = Math.floor(trim() * 10000)
+        const life = occupied && row < 4 && ww > 1.32 && wh > 1.21
+        const veranda = row === 0 && j === 0 && !balcony && life
         const tile = old
           ? r() > 0.86
             ? 49
@@ -550,8 +639,25 @@ export function facade(
         panel(b, tile, u, y, depth + 0.089, ww, wh, 0, 0, 1, levels)
         if (row < 5 || balcony)
           b.box(u, y - wh * 0.5 - 0.063, depth + 0.125, ww + 0.176, 0.102, 0.267, old ? oldWood : stone)
-        if (!old && !factory && !centerLine && r() < 0.247 && row < 5)
+        if (
+          !old &&
+          !factory &&
+          !centerLine &&
+          r() < 0.247 &&
+          row < 5 &&
+          !veranda &&
+          (!balcony || !life)
+        )
           reliefVent(b, u + 0.1, y - wh * 0.5 - 0.416, depth)
+        if (life) {
+          if (balcony) {
+            bay(b, u, y - wh / 2, depth, ww, tenant)
+            if (tenant % 5 === 1 && ww > 1.6) laundry(b, u, y + wh * 0.36, depth, ww, tenant)
+            if (tenant % 5 === 0) flowerBox(b, u, y - wh * 0.5 - 0.01, depth + 0.248, ww, tenant)
+          } else if (veranda && tenant % 3 !== 1) laundry(b, u, y + wh * 0.44, depth, ww + 0.21, tenant)
+          else if (!veranda && tile % 4 !== 3 && tenant % 3 === 0)
+            cage(b, u, y, depth, ww, wh, tenant % 4 === 0)
+        }
         if (row < 3 && !factory && !centerLine)
           runoff(b, u, y - wh * 0.5 - 0.049, depth + 0.007, ww + 0.185, 0.604)
         if (
@@ -593,36 +699,65 @@ export function facade(
         const u = d * ((j + 0.5) / count - 0.5),
           width = Math.min((d / count) * 0.526, modern ? 3.5 : 2.39)
         const id = old ? 48 : modern ? 45 : 32 + Math.floor(r() * 10)
-        panel(
-          b,
-          id,
-          side * (w * 0.5 + 0.013),
-          base + gap * 0.51,
-          u,
-          width,
-          gap * 0.91,
-          (side * pi) / 2,
-          0,
-          1,
-          levelCount,
-        )
+        if ((home || shop) && !mall) {
+          for (let floor = 0; floor < levelCount; floor++) {
+            const y = base + fh * (floor + 0.53)
+            const wh = Math.min(fh * 0.614, 1.79)
+            panel(
+              b,
+              32 + Math.floor(trim() * 12),
+              side * (w * 0.5 + 0.017),
+              y,
+              u,
+              width,
+              wh,
+              (side * pi) / 2,
+            )
+            b.box(side * (w * 0.5 + 0.067), y - wh / 2 - 0.065, u, 0.19, 0.115, width + 0.174, stone)
+          }
+        } else
+          panel(
+            b,
+            id,
+            side * (w * 0.5 + 0.013),
+            base + gap * 0.51,
+            u,
+            width,
+            gap * 0.91,
+            (side * pi) / 2,
+            0,
+            1,
+            levelCount,
+          )
       }
+      if (occupied && shop && d > 9)
+        serviceWall(b, side * w * 0.5, d, base, side, seed + (side > 0 ? 1 : 0))
       b.box(side * (w / 2 - 0.29), eave * 0.5, -z - 0.045, 0.168, eave, 0.112, accent)
     }
     const count = Math.max(2, Math.round(w / 3.215))
-    panel(
-      b,
-      old ? 48 : modern ? 45 : 34,
-      0,
-      base + gap * 0.51,
-      -z - 0.013,
-      w * 0.831,
-      gap * 0.867,
-      pi,
-      0,
-      count,
-      levelCount,
-    )
+    if ((home || shop) && !mall) {
+      for (let floor = 0; floor < levelCount; floor++) {
+        const y = base + fh * (floor + 0.52)
+        const wh = Math.min(fh * 0.59, 1.758)
+        for (let j = 0; j < count; j++) {
+          const x = w * ((j + 0.5) / count - 0.5)
+          panel(b, 32 + Math.floor(trim() * 12), x, y, -z - 0.017, (w * 0.568) / count, wh, pi)
+        }
+      }
+    } else
+      panel(
+        b,
+        old ? 48 : modern ? 45 : 34,
+        0,
+        base + gap * 0.51,
+        -z - 0.013,
+        w * 0.831,
+        gap * 0.867,
+        pi,
+        0,
+        count,
+        levelCount,
+      )
   }
   if (old || home || shop) frontDetails(b, z, w, eave, r)
   if (home || shop) {

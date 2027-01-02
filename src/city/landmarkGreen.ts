@@ -1,8 +1,8 @@
 import { arcade, arcadeBoxes } from './wenfengArcade'
 import { post, square } from './wenfengPlaza'
 import type { Batch } from '../world/batch'
-import { grass, leaves, light, parkTile, rng, tile } from '../world/materials'
-import { rail, skin, stone, surface, tau } from './landmarkShapes'
+import { leaves, light, rng, tile } from '../world/materials'
+import { rail, stone, tau } from './landmarkShapes'
 import type { Landmark, LocalBox } from './landmarkShapes'
 
 export function tree(b: Batch, x: number, z: number, h: number, seed: number) {
@@ -209,45 +209,4 @@ export const wenfeng: Landmark = {
   },
 }
 
-const parkBoxes: LocalBox[] = []
-for (const s of [-1, 1]) {
-  for (const j of [-1, 1]) parkBoxes.push([s * 6.624, j * 10.92, 6.071, 1.551, 0.71])
-  for (let j = -2; j <= 2; j++)
-    parkBoxes.push([s * (13.51 + Math.cos(j * 1.76) * 1.689), j * 5.93, 0.462, 0.462, 6.4])
-  for (const j of [-1, 1]) parkBoxes.push([7.79 * s, j * 7.011, 0.19, 0.19, 5.56])
-  parkBoxes.push([s * 5.144, -6.476, 2.184, 0.762, 0.98], [s * 11.512, 14.901, 13.433, 0.098, 0.832])
-}
-export const park: Landmark = {
-  w: 40,
-  d: 32,
-  h: 9,
-  boxes: parkBoxes,
-  build(b) {
-    for (let i = -2; i <= 2; i++)
-      for (let j = 0; j < 4; j++) b.ground(i * 7.98, 0.133, (j - 1.5) * 7.98, 7.98, 7.98, grass)
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) b.ground(sx * 4.396, 0.139, sz * 4.481, 8.802, 8.966, parkTile)
-    b.ground(0, 0.141, 0.124, 5.391, 31.241, '#d4c6af')
-    b.ground(0, 0.145, 0, 1.298, 31.748, '#b78f79')
-    const path = surface('park-walk', 80, 1, (u, t) => [
-      (16.34 - t * 1.921) * Math.sin(u * tau),
-      0,
-      (11.739 - t * 1.865) * Math.cos(u * tau),
-    ])
-    skin(b, path, [0, 0.14, 0], [1, 1, 1], '#b3b5ac')
-    for (const s of [-1, 1]) {
-      for (const j of [-1, 1]) {
-        bed(b, s * 6.624, j * 10.92, 6.071, 1.551)
-        lamp(b, s * 7.79, j * 7.011)
-      }
-      for (let j = -2; j <= 2; j++)
-        tree(b, s * (13.51 + Math.cos(j * 1.76) * 1.689), j * 5.93, 6.5 + j * 0.452, j * 9397 + s)
-      bench(b, s * 5.144, -6.476)
-      for (const y of [0.291, 0.707]) b.box(s * 11.512, y, 14.901, 13.433, 0.046, 0.056, '#294939')
-      for (let j = 0; j < 48; j++) {
-        const h = 0.718 + 0.083 * Math.cos(j * 1.335)
-        b.pole(s * (4.798 + j * 0.283), 0.148 + h * 0.5, 14.901, 0.045, h, '#315240')
-      }
-    }
-  },
-}
+export { park } from './baimaPark'

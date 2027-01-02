@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { makePerson, makeVehicle } from '../vehicles'
+import { approachLimit, signalColor, signalFor, type Signal } from './intersection'
 import { rng } from '../world/materials'
 import { groundHeight } from '../world/layout'
 
 type Road = { n: string; k: string; b: boolean; p: [number, number][]; s: number; w: number }
 type Disc = { x: number; z: number; r: number }
-type Player = { x: number; z: number; r?: number; parked?: Disc[]; hour?: number }
+type Player = { x: number; z: number; r?: number; parked?: Disc[]; hour?: number; rain?: boolean }
 type Kind = 'walk' | 'bike' | 'car'
 type Edge = {
   x: number
@@ -15,6 +16,7 @@ type Edge = {
   len: number
   road: Road
   next: Edge[]
+  signal?: Signal
   back: Edge
   reverse?: boolean
   divided?: boolean
@@ -60,8 +62,20 @@ function makeGraph(roads: Road[]) {
       const dx = (X - x) / len,
         dz = (Z - z) / len
       const f = { x, z, dx, dz, len, road, next: at(X, Z) } as Edge
-      const r = { x: X, z: Z, dx: -dx, dz: -dz, len, road, next: at(x, z), back: f, reverse: true }
+      const r: Edge = {
+        x: X,
+        z: Z,
+        dx: -dx,
+        dz: -dz,
+        len,
+        road,
+        next: at(x, z),
+        back: f,
+        reverse: true,
+      }
       f.back = r
+      f.signal = signalFor(road, X, Z, dx, dz)
+      r.signal = signalFor(road, x, z, -dx, -dz)
       edges.push(f)
       f.next.push(r)
       r.next.push(f)
@@ -315,6 +329,16 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       let desired = cruise * (walk && dusk ? 0.94 : 1)
       if (e.next.length > 2 && rest < 13) desired = Math.min(desired, car ? 3.56 : 2.34)
       if (!next) desired = Math.min(desired, Math.sqrt(Math.max(0, rest - axle - 0.41) * 4))
+      const limit = e.signal
+        ? approachLimit(
+            rest - e.signal.line - axle - radius - 0.31,
+            v,
+            signalColor(t, e.signal.axis),
+            walk,
+          )
+        : Infinity
+      const obeying = limit < desired
+      desired = Math.min(desired, limit)
       if (walk && sale && range < 7.2) wait = 1.38 + random()
       if (wait > 0) {
         wait = Math.max(0, wait - dt)
@@ -414,7 +438,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       }
       steer = T.MathUtils.damp(steer, clamp((delta / Math.max(0.01, dt)) * 0.4, -0.39, 0.39), 8, dt)
       transform(nx, nz)
-      if (wait <= 0 && v < 0.046) blocked += dt
+      if (!obeying && wait <= 0 && v < 0.046) blocked += dt
       else blocked = 0
       if (next && at >= e.len) {
         at -= e.len
@@ -429,7 +453,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         return
       }
       if (lastAnimation < 0 || range < 32 || t - lastAnimation > 0.077) {
-        human?.update(t + id * 0.65, v)
+        human?.update(t + id * 0.65, v, false, player.rain)
         vehicle?.update(dist, v, steer, braking, true, false, dusk)
         lastAnimation = t
       }

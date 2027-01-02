@@ -4,9 +4,12 @@ import { rng, canvas } from '../world/materials'
 import { landscape } from './landscape'
 import { counter } from './breakfast'
 import { terrain } from './terrain'
-import { detail, layStreets, type Ornament } from './streets'
+import { updateLanding } from './bankLife'
+import { updateBaima } from './baimaLife'
+import { advanceSignals, detail, layStreets, type Ornament } from './streets'
 import { landmarks } from './landmarks'
 import { stationScene } from './rail'
+import { stationApron } from './stationApron'
 import { scenicBanks } from './banks'
 
 import { squareEdge } from './squareEdge'
@@ -14,7 +17,7 @@ import { dressCore } from './coreStreet'
 import { oldFront } from './oldFronts'
 import { updateFountain } from './wenfengWater'
 import { buildPost, postBoxes } from './postOffice'
-import { facade } from './facade'
+import { facade, shopLights } from './facade'
 import { local, type Network } from './network'
 import type { Lot } from './types'
 import { pagoda } from './pagoda'
@@ -45,6 +48,7 @@ function features(net: Network, town: T.Group) {
     b.place(x, net.elevation(id), z, a)
     const lm = landmarks[id]
     if (id === 'station') stationScene(town, x, z, a)
+    if (id === 'station' && net.data.edition === 'illustration') stationApron(b)
     if (id === 'post') clock = buildPost(b)
     else if (lm) lm.build(b)
     else if (id === 'pagoda') pagoda(b)
@@ -125,7 +129,19 @@ export function buildWorld(net: Network) {
       })
     return chunks.get(k)!
   }
-  const markings = layStreets(net, (o) => chunk(o.x, o.z).props.push(o))
+  const lamps: T.Vector3[] = []
+  const bulbs = [0, 1].map(() => {
+    const glow = new T.PointLight(0xffda9a, 0, 14, 2)
+    town.add(glow)
+    return glow
+  })
+  const markings = layStreets(net, (o) => {
+    chunk(o.x, o.z).props.push(o)
+    if (o.kind === 'light') {
+      const p = local(o.x, o.z, o.a, 0, 2)
+      lamps.push(new T.Vector3(p.x, 7.69, p.z))
+    }
+  })
   town.add(markings)
   const clock = features(net, town)
   if (net.data.edition === 'illustration') dressCore(town, net)
@@ -199,6 +215,7 @@ export function buildWorld(net: Network) {
           [
             'park',
             'station',
+            'mall',
             'museum',
             'beimen',
             'pagoda',
@@ -224,7 +241,9 @@ export function buildWorld(net: Network) {
               dz = p.z - place.z
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
+            if (key === 'mall') return Math.abs(side) < 24 && Math.abs(forward) < 19
             if (key === 'tangxi') return Math.abs(side) < 17 && Math.abs(forward) < 42
+            if (key === 'station') return Math.abs(side) < 45 && forward > -18 && forward < 52
             if (key === 'huayan') return Math.abs(side) < 34 && Math.abs(forward) < 48
             if (key === 'expo') return Math.abs(side) < 94 && Math.abs(forward) < 98
             if (key === 'library') return Math.abs(side) < 31 && Math.abs(forward) < 42
@@ -351,8 +370,27 @@ export function buildWorld(net: Network) {
     town,
     allowed,
     sync,
-    animate(t: number, dusk: boolean, hour: number) {
+    animate(t: number, dusk: boolean, hour: number, rain: boolean) {
+      for (let i = 0; i < bulbs.length; i++) {
+        const glow = bulbs[i]
+        glow.intensity = 0
+        if (!dusk) continue
+        let distance = 32 ** 2
+        for (const lamp of lamps) {
+          const d = (px - lamp.x) ** 2 + (pz - lamp.z) ** 2
+          if (d < distance && (!i || !bulbs[0].position.equals(lamp))) {
+            distance = d
+            glow.position.copy(lamp)
+          }
+        }
+        glow.intensity =
+          (hour > 19 ? 115 : 66) * (1 - T.MathUtils.smoothstep(distance, 18 ** 2, 32 ** 2))
+      }
       clock?.(hour)
+      updateBaima(t, !rain && hour < 19.5)
+      updateLanding(t)
+      advanceSignals(t, hour)
+      shopLights(hour)
       updateWater(t, dusk)
       updateFountain(t, dusk)
     },

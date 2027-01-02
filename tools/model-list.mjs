@@ -3,6 +3,8 @@ export const monuments = [
   'heritage',
   'beimen',
   'pagoda',
+  'post',
+  'park',
   'wenfeng',
   'studio',
   'department',

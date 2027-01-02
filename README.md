@@ -8,6 +8,14 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 白马路的晴天与雨夜
+
+从[白马路](https://sadlywo.github.io/changshan-explorer/?spot=baima)出发，看店铺开门后的橱窗和楼上晾晒的衣物。走到[白马公园](https://sadlywo.github.io/changshan-explorer/?spot=park)，沿红色砖带往前走，按 **E** 留张明信片。靠近左侧空长椅可切换时段。白天晴朗时，另一侧有居民摇着蒲扇闲聊。
+
+按 **Esc** 或点暂停，选「下雨」「转晴」「正午」或「入夜」。**T** 仍可切换早晚。高画质下能看见路面和江面的实时倒影。雨中刹车距离变长，在斑马线前请提早减速。查看[实景来源与改动说明](docs/白马街景与天气.md)或[同一机位前后对照](docs/screens/baima-comparison.jpg)。
+
+[![老城、江岸和接驳区实机画面](docs/screens/baima-tour.jpg)](docs/screens/baima-tour.jpg)
+
 ## 六处建筑与街上的人
 
 | [常山站](https://sadlywo.github.io/changshan-explorer/?spot=station) | [紫港体育馆](https://sadlywo.github.io/changshan-explorer/?spot=gym) | [东方广场](https://sadlywo.github.io/changshan-explorer/?spot=mall) |
@@ -152,7 +160,7 @@ npm run test:perf
 - 城区版的路径检查验证两套路网、三种碰撞范围和 102 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 30 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 22 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 32 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 24 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

@@ -39,7 +39,15 @@ export function arrive(
     for (const move of [0, 3, -3, 6, -6, 9, -9, 12, -12])
       for (const lateral of seg.r.b
         ? [-0.51, w * 0.47, -w * 0.47]
-        : [w * 0.47, -w * 0.47, 0, w * 0.696, -w * 0.696]) {
+        : mode === 'walk' && w > 3.15
+          ? [
+              w - (k === 'bike' ? 0.56 : 1.12),
+              -w + (k === 'bike' ? 0.56 : 1.12),
+              w * 0.47,
+              -w * 0.47,
+              0,
+            ]
+          : [w * 0.47, -w * 0.47, 0, w * 0.696, -w * 0.696]) {
         const p = offset({ x, z, a }, lateral, move + bias)
         if (dist(p, s.person) < 2.65) continue
         if (drive.clear(p, k, false)) return p

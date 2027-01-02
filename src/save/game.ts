@@ -26,6 +26,7 @@ export const fresh = () => ({
   mute: false,
   volume: 0.6,
   smooth: false,
+  rain: false,
   keys: {} as Record<string, string>,
 })
 export type State = ReturnType<typeof fresh>
@@ -111,6 +112,7 @@ export function decode(raw: string | null) {
     if (
       typeof out.mute !== 'boolean' ||
       typeof out.smooth !== 'boolean' ||
+      typeof out.rain !== 'boolean' ||
       !out.keys ||
       typeof out.keys !== 'object' ||
       Array.isArray(out.keys) ||

@@ -9,6 +9,7 @@ const browser = await chromium.launch({ channel: process.env.PW_BROWSER || 'msed
 const issues = []
 try {
   for (const [key, title] of [
+    ['park', '白马公园'],
     ['post', '邮政钟楼'],
     ['oldtown', '红旗街'],
     ['wenfeng', '文峰广场'],

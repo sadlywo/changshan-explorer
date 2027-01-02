@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Batch, block } from '../world/batch'
-import { leaves, light, rng, surface, sign } from '../world/materials'
+import { leaves, light, rng, sign } from '../world/materials'
+import { quay, wall, wharf } from './bankDetails'
+import { caretaker } from './bankLife'
+import { branch, leaf } from './baimaTrees'
 import { local, project, type Network } from './network'
 
 const water = -3.8,
@@ -42,17 +45,41 @@ function planter(b: Batch, r: () => number) {
   for (let i = 0; i < 6; i++) {
     const x = (i - 2.5) * 0.351,
       y = 0.493 + 0.073 * r()
-    b.sphere(x, y, 0, 0.643, 0.477, 0.686, r() < 0.43 ? '#6d8238' : '#496738')
-    b.sphere(x + 0.064, y + 0.138, 0.173, 0.143, 0.11, 0.164, flowers)
-    b.sphere(x - 0.117, y + 0.19, 0.105, 0.152, 0.099, 0.121, flowers)
+    const hue = r() < 0.43 ? '#748d3b' : '#4d713d'
+    for (let j = 0; j < 7; j++) {
+      const a = j * 2.395 + i * 3.8
+      b.panel(x + 0.1 * Math.sin(a), y, 0.14 * Math.cos(a), 0.58, 0.491, leaves, a, j * 0.617, hue)
+      b.panel(
+        x + 0.164 * Math.sin(a),
+        y + 0.159,
+        0.193 * Math.cos(a),
+        0.141,
+        0.149,
+        leaves,
+        a + 1.73,
+        j * 0.418,
+        flowers,
+      )
+    }
   }
 }
 function tree(b: Batch, r: () => number, detailed: boolean) {
   const h = 3.26 + r() * 1.5
-  b.pole(0, h * 0.5, 0, 0.333, h, '#625341')
-  b.pole(0, 0.638, 0, 0.351, 1.18, '#d3cdbc')
+  branch(b, [0, 0.035, 0], [0, 1.18, 0], 0.398, true)
+  branch(b, [0, 1.14, 0], [0, h * 0.752, 0], 0.218)
   const dark = r() < 0.39 ? '#45603b' : '#4a6637'
-  b.sphere(0, h + 0.77, 0, 4.93, 4.29, 4.87, dark)
+  for (let j = 0; j < (detailed ? 8 : 5); j++)
+    b.panel(
+      Math.sin(j * 2.411),
+      h + 1.08 + j * 0.136,
+      Math.cos(j * 2.411),
+      4.671,
+      4.26,
+      leaf,
+      j * 2.411,
+      j * 0.697,
+      dark,
+    )
   const k = detailed ? 5 : 3
   for (let i = 0; i < k; i++) {
     const t = (i * Math.PI * 2) / k + r() * 0.68,
@@ -60,9 +87,11 @@ function tree(b: Batch, r: () => number, detailed: boolean) {
       c = Math.cos(t),
       y = h + r() * 1.3
     const tint = r() < 0.35 ? '#799046' : r() < 0.55 ? '#596f3a' : '#637f44'
-    b.sphere(s * 1.919, y, c * 1.836, 3.06, 3.28, 3.15, tint)
+    branch(b, [0, h * 0.724, 0], [s * 1.83, y, c * 1.79], 0.135)
+    b.panel(s * 1.862, y, c * 1.88, 3.92, 3.61, leaf, t, 0.287, tint)
+    b.panel(s * 1.688, y, c * 1.75, 3.52, 3.121, leaf, t + 1.241, 1.241, dark)
     if (!detailed) continue
-    b.pole(s * 0.861, h - 0.655, c * 0.861, 0.172, 2.24, '#675443', c * 0.78, -s * 0.78)
+
     for (let j = 0; j < 4; j++) {
       const a = t + j * 1.549
       b.panel(
@@ -71,7 +100,7 @@ function tree(b: Batch, r: () => number, detailed: boolean) {
         c * 1.858 + Math.cos(a) * 1.33,
         3.016,
         2.925,
-        leaves,
+        leaf,
         a,
         r() * 2 - 1,
         tint,
@@ -168,7 +197,6 @@ function pier(b: Batch, hull: T.BufferGeometry, r: () => number) {
     b.box(0.164, water + 2.126, z + s * 0.566, 4.651, 0.079, 1.179, canopy, s * 0.23)
     b.box(0.164, water + 1.876, z + s * 1.138, 4.679, 0.218, 0.042, canopy)
     b.box(0.164, water + 1.844, z + s * 1.165, 4.679, 0.029, 0.025, '#d4cea6')
-    b.box(s * 3.282, water + 0.868, 6.35, 0.044, 0.044, 2.018, '#b7a487', 0.299, -s * 0.625)
   }
   b.box(3.132, water + 0.793, z, 0.512, 0.78, 0.576, steel)
   b.box(3.315, water + 0.295, z, 0.212, 0.858, 0.187, '#2d3533')
@@ -185,7 +213,7 @@ export function scenicBanks(town: T.Group, net: Network, allowed: Path): void {
   g.name = '常山港 · 江岸步道'
   const center = net.stops.find((p) => p.name === '常山大桥') ?? net.sites.pavilion
   if (!center) return
-  const path = surface('#c3bbac', 'tile', 6)
+  let staffed = false
   const hull = launchHull()
   const isClear = (x: number, z: number, d: number, foot: boolean) => {
     for (const s of net.at(x, z)) {
@@ -242,13 +270,25 @@ export function scenicBanks(town: T.Group, net: Network, allowed: Path): void {
             if (near) {
               b.box(su, 0.307, -0.014, 0.196, 0.21, 0.204, '#6c7774')
               b.box(su + step * 0.5, 0.722, -0.021, 0.047, 0.864, 0.074, steel)
+              b.panel(su + step * 0.5, -1.992, 0.017, step, 3.911, wall)
+              for (const s of [-1, 1]) {
+                b.box(su + step * (0.5 + s * 0.246), 0.709, 0.011, 0.031, 0.891, 0.028, '#40564f')
+                b.box(su, 1.137, 0.079 * s, 0.117, 0.052, 0.026, '#967244')
+              }
+              b.box(su, 0.395, -0.119, 0.081, 0.082, 0.018, '#cba174')
+              b.box(su, 1.023, -0.099, 0.083, 0.045, 0.024, '#c9ae79')
             }
             const pave =
               allowed(land.x, land.z, 0.65) &&
               isClear(far.x, far.z, 1.38, false) &&
               !net.wet(far.x, far.z)
             if (!pave) continue
-            b.ground(su + step * 0.5, 0.122, -1.662, step, 3.149, path)
+            if (near && index % 4 === 1) {
+              b.box(su + step * 0.5, 0.127, -2.891, 0.67, 0.024, 0.221, '#4b5553')
+              for (let k = -6; k <= 6; k++)
+                b.box(su + step * 0.5 + k * 0.049, 0.143, -2.891, 0.022, 0.011, 0.217, '#78807a')
+            }
+            b.ground(su + step * 0.5, 0.122, -1.662, step, 3.149, quay)
             b.box(su + step * 0.5, 0.11, -3.264, step, 0.029, 0.142, '#887e72')
             if (index % 11 === 5 && index % 4 !== 0) {
               for (const offset of [-2.828, -3.691, -4.67, -5.253]) {
@@ -300,6 +340,11 @@ export function scenicBanks(town: T.Group, net: Network, allowed: Path): void {
           ) {
             b.place(m.x, 0, m.z, a)
             pier(b, hull, r)
+            wharf(b, water + 0.704)
+            if (!staffed && d < 200) {
+              caretaker(town, b, water + 0.704)
+              staffed = true
+            }
             const f = local(m.x, m.z, a, -3.948, -0.012)
             b.place(f.x, 0, f.z, a)
             lifesaver(b)

@@ -1,81 +1,71 @@
 import * as T from 'three'
+import { streetTree as tree } from './canopy'
+import { paintStrip, roadside } from './roadFinish'
 import { Batch, block } from '../world/batch'
-import { light, leaves, sign, rng, bulb } from '../world/materials'
+import { light, sign, rng, bulb, canvas } from '../world/materials'
 import { local, project, type Network } from './network'
 import type { Road } from './types'
+import { flag, signalColor } from './intersection'
+const lenses = [0, 1].map(() => [0, 1, 2].map(() => new T.MeshBasicMaterial()))
+const pool = new T.MeshBasicMaterial({
+  map: canvas(128, 128, (g) => {
+    const gradient = g.createRadialGradient(64, 64, 1, 64, 64, 64)
+    gradient.addColorStop(0, '#ffc8819a')
+    gradient.addColorStop(0.44, '#ffbc674b')
+    gradient.addColorStop(1, '#ffa94300')
+    g.fillStyle = gradient
+    g.fillRect(0, 0, 128, 128)
+  }),
+  transparent: true,
+  blending: T.AdditiveBlending,
+  depthWrite: false,
+  side: T.DoubleSide,
+})
+export function advanceSignals(t: number, hour: number) {
+  pool.visible = hour >= 16
+  pool.opacity = hour >= 19.5 ? 0.37 : 0.2
+  for (let i = 0; i < 2; i++) {
+    const lit = signalColor(t, i)
+    lenses[i].forEach((m, j) =>
+      m.color.set(j === lit ? ['#ff3424', '#ffbf28', '#2aff92'][j] : '#343737'),
+    )
+  }
+}
 
 const grey = '#505859',
   white = '#e5e1d5',
   solid = '#d7ae4f'
-const twig = '#514036'
-export type Ornament = { x: number; z: number; a: number; seed: number; kind: string; name: string }
-const tones = ['#728941', '#618441', '#647938', '#476c36', '#89a455', '#546e3b']
-export function tree(b: Batch, id: number, near: boolean, forest = false) {
-  const r = rng(id * 73 + 917),
-    h = 3.8 + r() * 2,
-    w = 2.25 + r() * 1.45
-  b.pole(0, h / 2, 0, 0.23 + r() * 0.13, h, twig)
-  if (!forest) b.pole(0, 0.78, 0, 0.334, 1.3, '#dedac8')
-  const tint = tones[Math.floor(r() * tones.length)]
-  if (!near) {
-    b.sphere(0, h + 0.48, 0, w * 1.48, w * 1.36, w * 1.42, tint)
-    for (let j = 0; j < 3; j++)
-      b.sphere(
-        w * 0.43 * Math.sin(j * 2.08),
-        h + r() * 1.53,
-        w * 0.43 * Math.cos(j * 2.08),
-        w * 1.02,
-        w * 1.025,
-        w * 1.19,
-        tones[(id + j) % tones.length],
-      )
-    return
-  }
-  if (!forest) {
-    b.box(0, 0.135, 0, 1.26, 0.042, 1.27, '#524f3a')
-    for (const s of [-1, 1]) {
-      b.box(0, 0.158, s * 0.64, 1.34, 0.075, 0.096, '#aaa695')
-      b.box(s * 0.64, 0.158, 0, 0.096, 0.075, 1.31, '#aaa695')
-    }
-  }
-  b.ao(0, 0, w * 2.1, w * 1.8, forest ? 0.021 : 0.15)
-  for (let j = 0; j < 6; j++) {
-    const a = j * 2.4,
-      x = Math.sin(a) * w * 0.427,
-      z = Math.cos(a) * w * 0.427,
-      y = h + 0.42 + r() * 0.64 + (j === 5 ? 1.26 : 0)
-    b.pole(x * 0.45, h - 0.51, z * 0.45, 0.119, 2.86, twig, z * 0.44, -x * 0.44)
-    b.sphere(x, y, z, w * 0.68, w * 0.7, w * 0.72, tint)
-    for (let i = 0; i < 7; i++) {
-      const t = i * 2.4 + r() * 0.2
-      b.panel(
-        x + Math.sin(t) * w * 0.31,
-        y + (r() - 0.46) * w * 0.81,
-        z + Math.cos(t) * w * 0.31,
-        w * 0.92,
-        w * 0.848,
-        leaves,
-        t,
-        r() * 2.07 - 0.88,
-        tones[(i + j + id) % tones.length],
-      )
-    }
-  }
+export { tree }
+export type Ornament = {
+  x: number
+  z: number
+  a: number
+  seed: number
+  kind: string
+  name: string
+  run?: number
+  half?: number
+  guide?: boolean
 }
 export function detail(b: Batch, o: Ornament, near: boolean) {
   const { x, z, a, kind: k, seed, name } = o
   b.place(x, 0, z, a)
   if (k === 'tree' || k === 'grove') {
-    tree(b, seed, near, k === 'grove')
+    tree(b, seed, near, k === 'grove', name === '人民路')
     return
   }
   if (!near) return
-  if (k === 'light') {
+  if (k === 'surface') {
+    roadside(b, o.run!, o.half!, seed, !!o.guide)
+  } else if (k === 'light') {
     b.pole(0, 3.93, 0, 0.14, 7.8, grey)
     b.pole(0, 0.75, 0, 0.27, 1.36, grey)
     b.pole(0, 7.92, 0.93, 0.081, 2.15, grey, 1.27)
     b.box(0, 8.26, 2, 0.44, 0.138, 1.06, grey)
     b.box(0, 8.18, 2, 0.396, 0.054, 0.92, light)
+    b.panel(0, 8.074, 2, 2.45, 2.45, pool, Math.PI / 2)
+    b.panel(0, 8.074, 2, 2.45, 2.45, pool)
+    b.ground(0, 0.061, 2, 14, 13, pool)
     if (seed % 3) {
       for (const y of [5.4, 4]) b.box(0.42, y, 0, 0.94, 0.062, 0.065, grey)
       b.box(0.474, 4.7, 0, 0.636, 1.4, 0.055, seed % 2 ? '#a53e2b' : '#055853')
@@ -93,9 +83,12 @@ export function detail(b: Batch, o: Ornament, near: boolean) {
     b.box(0, 5.28, 1.975, 0.138, 0.14, 4.16, grey)
     b.box(0, 5.1, 3.25, 0.32, 0.57, 1.48, '#292f2d')
     for (let i = 0; i < 3; i++) {
-      b.sphere(0.155, 5.1, 2.79 + i * 0.46, 0.088, 0.355, 0.355, i === 2 ? '#358c61' : '#3b4144')
-      b.sphere(-0.155, 5.1, 2.79 + i * 0.46, 0.088, 0.355, 0.355, i === 2 ? '#358c61' : '#3b4144')
+      const z = 3.71 - i * 0.46
+      b.box(0.157, 5.321, z, 0.23, 0.045, 0.405, '#282c2b')
+      b.sphere(0.162, 5.089, z, 0.081, 0.362, 0.362, lenses[Number(name)][i])
     }
+    b.box(0, 5.27, 1.91, 0.212, 0.07, 3.8, '#676c69')
+    b.pole(0, 0.53, 0, 0.25, 0.83, '#454841')
   } else if (k === 'bin') {
     for (const s of [-1, 1]) {
       b.box(s * 0.23, 0.56, 0, 0.41, 0.84, 0.44, s < 0 ? '#375f55' : '#486978')
@@ -139,6 +132,8 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
     return true
   }
   const setbacks: Record<string, number> = {
+    station: 44,
+    mall: 23,
     huayan: 18,
     cheng: 11,
     wugu: 10,
@@ -187,7 +182,7 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
         dz = z - q.z
       if (
         Math.abs(dx * Math.cos(q.a) - dz * Math.sin(q.a)) < clear &&
-        Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) < 43
+        Math.abs(dx * Math.sin(q.a) + dz * Math.cos(q.a)) < (k === 'station' ? 55 : 43)
       )
         return
     }
@@ -206,6 +201,7 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
       kind === 'scooter' ? 1.12 : kind === 'bin' ? 1.06 : 4,
       a,
     )
+    return true
   }
   for (const seg of net.all) {
     const { x, z, a, l, r } = seg
@@ -221,16 +217,44 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
     b.place(x, 0, z, a)
     const lo = ends[0] ? ends[0] + 4.8 : 0,
       hi = l - (ends[1] ? ends[1] + 4.8 : 0)
+    if (!r.b && w >= 3.2 && hi - lo > 2) {
+      const n = Math.ceil((hi - lo) / 22)
+      const length = (hi - lo) / n
+      for (let j = 0; j < n; j++) {
+        const p = local(x, z, a, lo + (j + 0.5) * length, 0)
+        put({
+          ...p,
+          kind: 'surface',
+          name: r.n,
+          seed: Math.abs(Math.round(p.x * 3 + p.z * 5)),
+          run: length,
+          half: w,
+          guide: major && r.s > 2.5,
+        })
+      }
+    }
     if (major && hi > lo + 0.35) {
       const length = hi - lo,
         u = lo + length / 2
-      if (!r.b) b.box(u, 0.046, 0, length, 0.006, 0.155, solid)
+      if (!r.b) b.box(u, 0.046, 0, length, 0.006, 0.155, paintStrip, 0, 0, 0, solid)
       for (const side of [-1, 1]) {
-        b.box(u, 0.047, side * (w - 0.35), length, 0.006, 0.114, white)
+        b.box(u, 0.047, side * (w - 0.35), length, 0.006, 0.114, paintStrip, 0, 0, 0, white)
         if (r.s > 2.5 && !r.b) b.box(u, 0.124, side * (w + 2.08), length, 0.008, 0.36, '#cba56d')
         if (w >= 5.5 || r.b)
           for (let t = lo; t < hi - 1.25; t += 6)
-            b.box(t + 0.92, 0.048, side * w * 0.48, Math.min(1.84, hi - t), 0.007, 0.126, white)
+            b.box(
+              t + 0.92,
+              0.048,
+              side * w * 0.48,
+              Math.min(1.84, hi - t),
+              0.007,
+              0.126,
+              paintStrip,
+              0,
+              0,
+              0,
+              white,
+            )
       }
     }
     if (major && !r.b && l > 13)
@@ -239,11 +263,18 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
           const u = end ? l - ends[end] - 2 : ends[end] + 2,
             side = end ? -1 : 1
           for (let j = 0.65 - w; j < w - 0.3; j += 0.82)
-            b.box(u, 0.048, j, 2.93, 0.009, 0.452, '#e7e2d5')
-          b.box(u + side * 2.12, 0.048, side * w * 0.5, 0.21, 0.009, w - 0.35, white)
-          const lamp = local(x, z, a, u + side * 2.92, side * (w + 0.79))
-          asset(lamp.x, lamp.z, a + (side > 0 ? Math.PI : 0), 'signal')
-          const tag = local(x, z, a, u + side * 5.46, -side * (w + 0.85))
+            b.box(u, 0.048, j, 2.93, 0.009, 0.452, paintStrip, 0, 0, 0, '#e2dcd1')
+          b.box(u + side * 2.12, 0.048, -side * w * 0.5, 0.21, 0.009, w - 0.35, white)
+          const axis = Number(Math.abs(seg.dz) > Math.abs(seg.dx))
+          const lamp = local(x, z, a, u - side * 2, -side * (w + 0.79))
+          if (asset(lamp.x, lamp.z, a + (side < 0 ? Math.PI : 0), 'signal', String(axis))) {
+            const junction = local(x, z, a, end ? l : 0, 0)
+            flag(r, junction.x, junction.z, -side * seg.dx, -side * seg.dz, {
+              axis,
+              line: ends[end] + 4.12,
+            })
+          }
+          const tag = local(x, z, a, u + side * 5.46, side * (w + 0.85))
           if (r.n) asset(tag.x, tag.z, a, 'sign', r.n)
         }
     if (!r.b && r.s >= 2.2) {
@@ -251,7 +282,7 @@ export function layStreets(net: Network, put: (o: Ornament) => void) {
         for (let u = lo + 5.5 + random() * 2; u < hi - 1.55; u += 10 + random() * 3) {
           const q = local(x, z, a, u, side * (w + 0.957))
           if (net.at(q.x, q.z).some((s) => s.r !== r && project(s, q.x, q.z).d < s.r.w + 1.48)) continue
-          asset(q.x, q.z, a + (side > 0 ? Math.PI : 0), seed % 4 ? 'tree' : 'light')
+          asset(q.x, q.z, a + (side > 0 ? Math.PI : 0), seed % 4 ? 'tree' : 'light', r.n)
           if (r.s > 3 && !r.b && random() < 0.63) {
             const f = local(x, z, a, u + 4.2, side * (w + 0.965))
             asset(f.x, f.z, a + random() * 0.61 - 0.29, seed % 4 ? 'scooter' : 'bin')

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import spec from '../../data/overrides/clock-tower.json'
-import { dialPrint, postBlade, postFascia, pillarBox } from './postDetails'
+import { dialPrint, postBlade, postFascia, pillarBox, sortingHall } from './postDetails'
 import { Batch } from './batch'
 import { canvas, paint, rng, sign, surface } from './materials'
 
@@ -70,7 +70,7 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     color: '#7a9b9f',
     map: reflection,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.23,
     depthWrite: false,
     roughness: 0.12,
     metalness: 0.14,
@@ -102,7 +102,23 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   }
   collider(0, roof / 2, 0, w, roof, d)
   collider(tx, top / 2, tz - p.drumDepth / 2, tw, top, p.drumDepth)
-  b.box(0, h / 2, 0, w - 0.6, h, d - 0.6, teal)
+  // The front 3.9 m are a real recess. A single solid ground floor used to
+  // hide the parcel racks, counters and the lower half of the rear wall.
+  const hallDepth = 3.9
+  b.box(0, h / 2, -hallDepth / 2, w - 0.6, h, d - 0.6 - hallDepth, teal)
+  for (const side of [-1, 1]) {
+    const edge = side * (w / 2 - 0.3)
+    const inside = tx + side * (tw / 2 - 0.8)
+    b.box(
+      (inside + edge) / 2,
+      h / 2,
+      d / 2 - 0.3 - hallDepth / 2,
+      Math.abs(edge - inside),
+      h,
+      hallDepth,
+      teal,
+    )
+  }
   b.box(0, (h + roof) / 2, 0, w - 0.6, roof - h, d - 0.6, granite)
   b.box(0, 0.13, 0, w + 0.08, 0.26, d + 0.08, slate)
   b.box(0, h - 0.2, 0, w + 0.35, 0.37, d + 0.35, limestone)
@@ -172,6 +188,27 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
             shutters,
           )
         }
+        // A handful of opening lights break up the reflection, with a
+        // projecting lower rail and side stays on each tilted sash.
+        if (face === 0 && (i * 7 + j * 3) % 5 === 0) {
+          const u = x + aperture * 0.25
+          const height = sh * 0.55 - 0.435
+          f.box(u, cy - 0.174, 0.117, aperture * 0.5 - 0.08, height, 0.031, glazed[3], -0.321)
+          for (const edge of [-1, 1]) {
+            f.box(
+              u + edge * (aperture * 0.25 - 0.05),
+              cy - 0.174,
+              0.139,
+              0.042,
+              height,
+              0.042,
+              alu,
+              -0.321,
+            )
+            f.box(u + edge * (aperture * 0.25 - 0.075), cy - 0.617, 0.131, 0.024, 0.024, 0.303, slate)
+          }
+          f.box(u, cy - 0.785, 0.34, aperture * 0.5 - 0.059, 0.061, 0.049, alu)
+        }
         // A/C units cluster around service and rear elevations.
         if ((face === 2 || side) && !blank && random() < 0.32) {
           f.box(x, base + 0.38, 0.33, 0.9, 0.55, 0.4, '#deded3')
@@ -208,29 +245,30 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   const dt = p.drumDepth,
     panelW = tw - 2.05
   b.box(0, (top + h - 0.85) / 2, -dt / 2 - 0.29, tw - 0.22, top - h - 0.85, dt - 0.58, limestone)
-  // An alcove, with an actual wall behind the translucent entry.
-  b.box(0, 1.86, -1.24, tw - 0.28, 3.7, 0.12, '#c3b9a7')
+  // Counter level and side walls extend behind the translucent entry.
+  b.box(0, 1.86, -5.07, tw - 0.28, 3.7, 0.12, '#c3b9a7')
+  b.box(0, 0.37, -2.5, tw - 0.28, 0.14, 5, tile)
+  b.box(0, 3.16, -2.5, tw - 0.28, 0.24, 5, cream)
+  sortingHall(f, panelW)
   b.box(0, 3.58, -0.56, tw - 0.3, 1.45, 1.32, granite)
   b.box(0, 0.22, -0.53, tw - 0.35, 0.44, 1.22, granite)
   for (const e of [-1, 1]) {
     b.box(e * ((tw + panelW) / 4 - 0.04), 1.79, -0.57, (tw - panelW) / 2 - 0.08, 3.52, 1.18, granite)
-    f.box(e * 1.86, 0.88, -0.79, 1.65, 0.88, 0.43, green)
-    f.box(e * 1.86, 1.34, -0.79, 1.73, 0.065, 0.49, cream)
-    f.box(e * 1.95, 1.54, -0.85, 0.43, 0.29, 0.076, slate)
-    f.box(e * 1.95, 1.384, -0.85, 0.074, 0.13, 0.052, shadow)
+    b.box(e * (panelW / 2 + 0.1), 1.79, -2.97, 0.2, 3.52, 4.02, cream)
+    f.box(e * 1.72, 0.88, -2.57, 2.21, 0.88, 0.59, green)
+    f.box(e * 1.72, 1.34, -2.57, 2.28, 0.065, 0.68, cream)
+    f.box(e * 1.95, 1.61, -2.55, 0.43, 0.29, 0.076, slate)
+    f.box(e * 1.95, 1.42, -2.55, 0.074, 0.13, 0.052, shadow)
+    f.box(e * 1.61, 2.46, -2.62, 1.88, 0.39, 0.164, slate)
     f.panel(
-      e * 1.84,
-      2.23,
-      -1.154,
-      1.54,
-      0.45,
-      sign(e === 1 ? '包裹寄递' : '邮票零售', green, cream, 3.4),
+      e * 1.61,
+      2.46,
+      -2.53,
+      1.85,
+      0.36,
+      sign(e === 1 ? '02  包裹寄递' : '01  邮票零售', green, cream, 5.1),
     )
-    f.box(e * 1.61, 2.78, -0.61, 1.64, 0.067, 0.15, fluorescent)
-  }
-  for (let i = 0; i < 3; i++) {
-    f.box(0.06, 1.03 + i * 0.32, -1.02, 1.35, 0.24, 0.24, '#b59065')
-    f.box(0.14, 1.03 + i * 0.32, -0.894, 0.044, 0.24, 0.014, '#95714c')
+    for (const z of [-1.03, -3.81]) f.box(e * 1.61, 2.995, z, 1.64, 0.067, 0.16, fluorescent)
   }
   for (const e of [-1, 1]) {
     b.box(e * (tw / 2 - 0.39), (top - 0.77) / 2, -0.55, 0.78, top - 0.77, 1.61, tile)
@@ -284,6 +322,22 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   disc(r + 0.34, 0.02, 0.32, paint(slate))
   disc(r + 0.24, 0.19, 0.12, paint(bronze))
   disc(r + 0.18, 0.255, 0.095, paint(rubber))
+  // Rounded, turned brass lips catch the light at oblique viewing angles.
+  for (const [radius, tube, z] of [
+    [r + 0.25, 0.05, 0.255],
+    [r + 0.018, 0.024, 0.323],
+  ]) {
+    const rim = new T.Mesh(
+      new T.TorusGeometry(radius, tube, 8, 96),
+      new T.MeshStandardMaterial({
+        color: '#c6a368',
+        roughness: 0.42,
+        metalness: 0.16,
+      }),
+    )
+    rim.position.z = z
+    dial.add(rim)
+  }
   disc(
     r,
     0.303,
@@ -296,6 +350,12 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
       major = i % 5 === 0
     const depth = major ? 0.177 : 0.081
     const radial = r - depth * 0.5 - 0.086
+    if (major) {
+      const x = (r + 0.122) * Math.sin(a)
+      const dy = (r + 0.122) * Math.cos(a)
+      f.pole(x, clockY + dy, 0.396, 0.071, 0.039, bronze, pi / 2)
+      f.box(x, clockY + dy, 0.418, 0.047, 0.008, 0.006, rubber, 0, 0, -a)
+    }
     b.box(
       Math.sin(a) * radial,
       clockY + Math.cos(a) * radial,
@@ -336,8 +396,6 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     f.pole(e * 0.119, 1.47, 0.24, 0.046, 0.65, bronze)
     for (const y of [1.18, 1.75]) f.pole(e * 0.119, y, 0.21, 0.042, 0.094, bronze, pi / 2)
     f.box(e * (tw / 2 - 0.4), 1.83, 0.357, 0.28, 1.2, 0.055, bronze)
-    for (let i = 0; i < 4; i++)
-      f.box(e * (tw / 2 - 0.4), 1.54 + 0.18 * i, 0.39, 0.134, 0.056, 0.022, rubber)
   }
   b.box(0, 3.17, 1.29, tw + 0.45, 0.24, 2.77, slate)
   b.box(0, 3.72, 2.53, tw + 0.5, 1.09, 0.35, green)

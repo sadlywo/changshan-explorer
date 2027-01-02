@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { buildPost } from '../src/city/postOffice'
 import { landmarks } from '../src/city/landmarks'
 import { oldFront } from '../src/city/oldFronts'
 import { pagoda } from '../src/city/pagoda'
@@ -38,13 +39,15 @@ function bake(source: T.InstancedMesh) {
 export function standalone(key: string) {
   const group = new T.Group(),
     b = new Batch(group)
-  if (key === 'pagoda') pagoda(b)
+  if (key === 'post') buildPost(b)(7.25)
+  else if (key === 'pagoda') pagoda(b)
   else if (key === 'studio') oldFront(b, 11, 10, 8.4, 9156, '红旗街', 0)
   else if (key === 'department') oldFront(b, 15.4, 12, 15, 8762, '大街', 8)
   else landmarks[key].build(b)
   b.finish()
   for (const m of night) m.emissiveIntensity = 0.048
   group.traverse((o) => {
+    if (o.userData.liveActor) o.visible = false
     if (o instanceof T.LOD) o.levels.forEach(({ object }, index) => (object.visible = index === 0))
   })
   group.updateMatrixWorld(true)

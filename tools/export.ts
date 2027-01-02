@@ -14,6 +14,8 @@ export async function exportModel(name: string) {
       'heritage',
       'pagoda',
       'beimen',
+      'post',
+      'park',
       'wenfeng',
       'studio',
       'department',

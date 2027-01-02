@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { riverUniforms, reflectionHeader } from './showers'
 import { streetGround } from './landscape'
-import { road, tile, surface, rng } from '../world/materials'
+import { surface, rng } from '../world/materials'
+import { asphalt, pavers } from './roadFinish'
 import type { CityData, Point } from './types'
 
 function geom(positions: number[], tris: number[], uvs: number[], colors?: number[]) {
@@ -51,6 +53,7 @@ export function terrain(town: T.Group, data: CityData) {
   const water = new T.ShaderMaterial({
     defines: bridge ? { STONE_BRIDGE: 1 } : {},
     uniforms: {
+      ...riverUniforms,
       origin: { value: bridge ? new T.Vector2(bridge[1], bridge[2]) : new T.Vector2() },
       clock: { value: 0 },
       evening: { value: 0 },
@@ -58,7 +61,9 @@ export function terrain(town: T.Group, data: CityData) {
     side: T.DoubleSide,
     vertexShader: `varying vec3 pos;
   void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 pos;
+    fragmentShader:
+      reflectionHeader +
+      `varying vec3 pos;
   uniform float clock,evening;
   uniform vec2 origin;
   void main(){
@@ -75,6 +80,11 @@ export function terrain(town: T.Group, data: CityData) {
     float light=pow(max(0.,dot(reflected,normalize(vec3(-.76+evening*1.61,.24,.48)))),140.);
     tint+=vec3(1.,.86,.6)*light*.85+vec3(.35,.55,.60)*max(0.,a*b*c)*.12;
     tint=mix(tint,mix(vec3(.61,.71,.75),vec3(.55,.31,.18),evening),smoothstep(145.,720.,length(cameraPosition-pos)));
+    if (reflectRiver>.0&&pos.y>-4.05) {
+      vec4 image=reflectedScene(pos,vec2(a*.003,b*.009+.003*c));
+      tint=mix(tint,image.rgb*vec3(.81,.95,.96),image.a*.67*(1.-smoothstep(.41,.98,eye.y)));
+    }
+    tint*=1.-.49*nightfall;
     #ifdef STONE_BRIDGE
       // Intersect a reflected ray with the near parapet and arch soffits.
       // The water can show the three spans without a second scene pass.
@@ -105,8 +115,8 @@ export function terrain(town: T.Group, data: CityData) {
     grass: [0.008, 11, streetGround(data)],
     green: [0.019, 7, darkGrass],
     water: [-3.8, 1, water],
-    road: [0.035, 5.4, road],
-    walk: [0.119, 5.6, tile],
+    road: [0.035, 6.2, asphalt],
+    walk: [0.119, 4.8, pavers],
   }
   for (const key of Object.keys(defs)) {
     const [y, scale, m] = defs[key]

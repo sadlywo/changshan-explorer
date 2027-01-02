@@ -20,13 +20,13 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer, urban = f
   const sky = new T.Mesh(
     new T.SphereGeometry(urban ? 1670 : 590, 40, 16),
     new T.ShaderMaterial({
-      uniforms: { dusk: { value: 0 }, dir: { value: sunDir } },
+      uniforms: { wet: { value: 0 }, late: { value: 0 }, dusk: { value: 0 }, dir: { value: sunDir } },
       side: T.BackSide,
       depthWrite: false,
       vertexShader:
         'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `
-   varying vec3 v; uniform float dusk; uniform vec3 dir;
+   varying vec3 v; uniform float wet,late,dusk; uniform vec3 dir;
    float hash(vec2 p){return fract(sin(dot(p,vec2(45.25,71.13)))*3314.586);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -38,6 +38,9 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer, urban = f
     vec2 uv=r.xz/(max(r.y,0.)+.05)*1.5;
     float f=.58*noise(uv)+.25*noise(uv*2.5)+.13*noise(uv*6.1)+.07*noise(uv*12.);
     c=mix(c,mix(vec3(1.,.94,.81),vec3(.94,.49,.28),dusk),smoothstep(.53,.75,f)*.74*smoothstep(.04,.22,r.y));
+    c=mix(c, mix(vec3(.088,.135,.24),vec3(.008,.015,.058),height)+vec3(.021)*f,late);
+    vec3 overcast=mix(vec3(.57,.62,.65),vec3(.22,.295,.36),height)*(.7+.56*f);
+    c=mix(c,overcast*(1.-.90*late),wet);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`,
@@ -106,7 +109,13 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer, urban = f
       ),
     )
   }
-  function set(evening: boolean) {
+  let rainy = false
+  function set(evening: boolean, hour = 7.25, rain = false) {
+    const late = hour >= 19.5,
+      midday = hour >= 10.5 && hour < 16
+    rainy = rain
+    sky.material.uniforms.wet.value = +rain
+    sky.material.uniforms.late.value = +late
     sky.material.uniforms.dusk.value = evening ? 1 : 0
     sunDir.set(evening ? 0.85 : -0.76, evening ? 0.31 : 0.86, 0.48).normalize()
     sun.color.set(evening ? 0xff9a52 : 0xffe2b4)
@@ -114,10 +123,35 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer, urban = f
     hemi.color.set(evening ? 0xa9b5e5 : 0xd6e9ff)
     hemi.intensity = evening ? 0.87 : 1.62
     haze.color.set(evening ? '#b48c86' : '#d0dccc')
+    if (midday) {
+      sunDir.set(0.19, 1, 0.14).normalize()
+      sun.color.set('#ffeed9')
+      sun.intensity = 3.44
+      hemi.intensity = 1.76
+    } else if (!evening) {
+      sunDir.set(-0.84, 0.73, 0.45).normalize()
+      hemi.color.set('#cedffc')
+      hemi.intensity = 1.43
+    }
+    if (rain) {
+      haze.color.set('#9eafbe')
+      sun.intensity = 0.81
+      sun.color.set('#dbeaff')
+      hemi.intensity = 1.8
+    }
+    if (late) {
+      sunDir.set(0.4, 0.82, 0.51).normalize()
+      sun.intensity = 0.57
+      sun.color.set('#819ec7')
+      hemi.color.set('#94aedc')
+      hemi.intensity = 0.67
+      haze.color.set('#273348')
+    }
+    hemi.groundColor.set(late ? '#9087a1' : '#d7c7b1')
     night.forEach((m) => (m.emissiveIntensity = evening ? 1.65 : 0.048))
   }
   function move(p: T.Vector3) {
-    if (urban) haze.density = p.y > 65 ? 0.00185 : p.y > 16 ? 0.00208 : 0.00295
+    if (urban) haze.density = p.y > 65 ? 0.00185 : rainy ? 0.0062 : p.y > 16 ? 0.00208 : 0.0032
     if (urban) ridge.position.set(p.x, 0, p.z)
     sky.position.copy(p)
     sun.target.position.set(Math.round(p.x / 3) * 3, 0, Math.round(p.z / 3) * 3)

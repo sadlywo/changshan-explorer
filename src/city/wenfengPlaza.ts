@@ -3,7 +3,7 @@ import type { Batch } from '../world/batch'
 import { canvas, leaves, light, rng, surface } from '../world/materials'
 import { tau, type as lettering } from './landmarkShapes'
 import { horse } from './wenfengHorse'
-import { fountain } from './wenfengWater'
+import { fountain, wetFinish } from './wenfengWater'
 
 const disc = new T.CircleGeometry(0.5, 128)
 const shaft = new T.CylinderGeometry(0.41, 0.5, 1, 24)
@@ -26,12 +26,13 @@ const bowl = new T.LatheGeometry(
 const limestone = surface('#b6aea4', 'wall')
 const pool = surface('#568384', 'grass')
 pool.roughness = 0.18
-pool.bumpScale = 0.048
+pool.bumpScale = 0.009
+wetFinish(pool, true)
 const florets = new T.IcosahedronGeometry(0.5, 0)
 const ash = '#535252',
   granite = '#827970',
   edge = '#d6ccbd'
-let medallion: T.Material
+let medallion: T.MeshStandardMaterial
 
 // Two concentric drainage grilles, a flower of overlapping pointed petals and
 // short radial inlays. Draw in metres so the nozzles align with the grilles.
@@ -121,18 +122,34 @@ function pavement() {
     }
     g.putImageData(image, 0, 0)
   })
-  return (medallion = new T.MeshStandardMaterial({
+  medallion = new T.MeshStandardMaterial({
     map,
     bumpMap: map,
     bumpScale: 0.013,
     roughness: 0.61,
-  }))
+  })
+  wetFinish(medallion, false)
+  return medallion
 }
 
 export function square(b: Batch) {
   const z = 4.824
   b.add(disc, 0, 0.157, z, 34.4, 34.4, 1, pavement(), -Math.PI / 2, 0, 0, undefined, false)
   fountain(b, z, 34.4 / 64)
+  // Narrow drain slats follow the diagram in the stone texture, with a
+  // shallow metal border and a free gap at each of the 20 nozzles.
+  for (const [r, n] of [
+    [(1.87 * 34.4) / 64, 8],
+    [(4.29 * 34.4) / 64, 12],
+  ]) {
+    const gaps = n === 8 ? 15 : 23
+    const count = n * gaps
+    for (let i = 0; i < count; i++) {
+      const a = (tau * i) / count
+      if (i % gaps < 2 || i % gaps === gaps - 1) continue
+      b.box(Math.sin(a) * r, 0.16, z + Math.cos(a) * r, 0.022, 0.007, 0.113, '#848783', 0, a)
+    }
+  }
   for (let i = 0; i < 24; i++) {
     const a = (i * tau) / 24,
       x = 13.56 * Math.sin(a),
@@ -163,7 +180,13 @@ export function square(b: Batch) {
       b.pole(x, 0.692, dz, 0.259, 0.065, '#35312c')
       b.pole(x, 0.729, dz, 0.188, 0.021, light)
     }
-  b.box(0, 0.478, -10.49, 2.659, 0.603, 0.559, '#504b46')
+  b.box(0, 0.478, -10.49, 2.659, 0.603, 0.559, surface('#443f3b', 'wall'))
+  for (const s of [-1, 1]) {
+    b.box(0, 0.48 + s * 0.258, -10.202, 2.573, 0.013, 0.02, '#ba9765')
+    b.box(1.282 * s, 0.48, -10.202, 0.014, 0.513, 0.02, '#ba9765')
+    for (const j of [-1, 1])
+      b.pole(s * 1.211, 0.48 + 0.19 * j, -10.194, 0.042, 0.027, '#b89666', Math.PI / 2)
+  }
   b.panel(0, 0.474, -10.199, 2.292, 0.442, lettering('文 峰 广 场', '#f2d99e'))
 
   // Low retaining walls and a two-stage pool along the back approach.
@@ -180,20 +203,6 @@ export function square(b: Batch) {
         b.box(s * 3.687, y * 0.5, z - 1.75 + j * 0.876, 1.96, y, 0.875, limestone)
         b.box(s * 3.687, y, z - 1.35 + j * 0.876, 1.96, 0.027, 0.103, edge)
       }
-    }
-    for (let j = 0; j < 37; j++) {
-      const x = 2.07 * Math.sin(j * 31.3 + i),
-        dz = z + 1.945 * Math.sin(j * 3.66)
-      b.ground(
-        x,
-        h + 0.03,
-        dz,
-        0.07 + 0.43 * Math.cos(j) ** 2,
-        0.015,
-        j % 3 ? '#759c94' : '#94b3ad',
-        0,
-        Math.cos(j) * 0.071,
-      )
     }
   }
   for (const z of [-14.6, -18.94, -23.31]) {

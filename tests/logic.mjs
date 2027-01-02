@@ -1,3 +1,4 @@
+import { approachLimit, signalColor, signalFor, flag } from '../src/city/intersection.ts'
 import { destinations } from '../src/city/destinations.ts'
 import { terraceRise, stride, landing, stairFoot, stairHead, riser } from '../src/city/hillProfile.ts'
 import { Network, local } from '../src/city/network.ts'
@@ -141,6 +142,66 @@ test('余量不足、售罄、余额不足及恰好付清', () => {
   assert.deepEqual(roundTrip(s), s)
 })
 
+test('十字路口按进口方向控制，黄灯后全红，两向不会同时放行', () => {
+  const road = { n: '白马路' }
+  flag(road, 10, 8, 1, 0, { axis: 0, line: 9.2 })
+  assert.equal(signalFor(road, 10.00001, 8, 1, 0)?.line, 9.2)
+  assert.equal(signalFor(road, 10, 8, -1, 0), undefined)
+  for (let i = 0; i < 1800; i++) {
+    const time = i / 60
+    assert.ok(signalColor(time, 0) === 0 || signalColor(time, 1) === 0)
+  }
+  assert.deepEqual(
+    [10, 11, 13, 14, 15, 27, 29, 30].map((t) => [signalColor(t, 0), signalColor(t, 1)]),
+    [
+      [2, 0],
+      [1, 0],
+      [0, 0],
+      [0, 0],
+      [0, 2],
+      [0, 1],
+      [0, 0],
+      [2, 0],
+    ],
+  )
+})
+test('车流减速等灯，越过停车线的行人继续走', () => {
+  for (const speed of [3.6, 7.6]) {
+    let gap = 15,
+      v = speed
+    for (let i = 0; i < 600; i++) {
+      const target = Math.min(speed, approachLimit(gap, v, 0, false))
+      v += Math.max(-6.47 / 60, Math.min(2.12 / 60, target - v))
+      gap -= v / 60
+    }
+    assert.ok(gap > -0.05 && gap < 0.02 && v < 0.01)
+    assert.equal(approachLimit(gap, v, 2, false), Infinity)
+  }
+  assert.equal(approachLimit(-1, 1.23, 0, true), Infinity)
+})
+test('白马公园从园门到长椅均显示公园名，离开后回到街道', () => {
+  const n = new Network(district)
+  const { x, z, a } = n.sites.park
+  for (const [u, v] of [
+    [0, 15.2],
+    [0, 5.2],
+    [5, -6],
+    [-5, -6],
+    [0, -13],
+    [18, 2],
+  ]) {
+    const p = local(x, z, a, u, v)
+    assert.equal(n.title(p.x, p.z), '白马公园')
+  }
+  assert.equal(n.title(-65, 0), '白马路')
+})
+test('早期存档默认为晴天，天气跟随进度保存', () => {
+  const original = fresh()
+  delete original.rain
+  assert.equal(decode(JSON.stringify(original)).rain, false)
+  original.rain = true
+  assert.deepEqual(roundTrip(original), original)
+})
 test('出餐时重查营业状态、余额和库存', () => {
   const s = fresh()
   const request = order(s, 'pie')

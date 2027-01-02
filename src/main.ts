@@ -2,6 +2,7 @@ import * as T from 'three'
 import './ui/style.css'
 import { prepareNetwork, local } from './city/network'
 import { citySave, type Mode } from './save/game'
+import { showers } from './city/showers'
 import { buildWorld } from './city/world'
 import { cityCrowd } from './city/life'
 import { atlas } from './city/atlas'
@@ -63,7 +64,7 @@ async function run() {
     decorate(demo)
     citySave(net.spawn, (x, z) => net.inside(x, z), demo)
     const bench = net.sites.park
-    Object.assign(timeSeat, local(bench.x, bench.z, bench.a, 5.144, -6.476))
+    Object.assign(timeSeat, local(bench.x, bench.z, bench.a, -5.144, -6.476))
     for (const k of ['bun', 'pie'] as const) Object.assign(shops[k], net.sites[k])
   }
   const s = load(),
@@ -77,6 +78,7 @@ async function run() {
   })
   const lighting = environment(scene, renderer, !!net)
   const city = net ? buildWorld(net) : null
+  const weather = net ? showers(net, scene) : null
   const town = city?.town || district(),
     skyline = makeTower()
   scene.add(town, skyline.root)
@@ -226,7 +228,7 @@ async function run() {
   resize()
   function refresh() {
     frameView()
-    lighting.set(dusk())
+    lighting.set(dusk(), s.hour, s.rain)
     el('sun').innerHTML = icons[+dusk()]
     el('audio').innerHTML = icons[2 + Number(s.mute)]
     skyline.root.visible = preview
@@ -507,10 +509,36 @@ async function run() {
         (s.quality === 'high' ? '高' : '低') +
         '</button><button id="smooth">' +
         (s.smooth ? '恢复' : '减少') +
-        '晃动</button><button id="remap">改键</button></div><div>音量 <input id="vol" type="range" value="' +
+        '晃动</button><button id="remap">改键</button></div>' +
+        (net && !order
+          ? '<div><button id="midday">正午</button><button id="afterdark">入夜</button><button id="rain">' +
+            (s.rain ? '转晴' : '下雨') +
+            '</button></div>'
+          : '') +
+        '<div>音量 <input id="vol" type="range" value="' +
         s.volume +
         '" min="0" max="1" step=".05"><button id="recover">找回两辆车</button></div><div><button id="clear">清除进度</button><button id="clock">钟楼预览</button><button id="close" class="primary">继续</button></div>',
     )
+    if (net && !order) {
+      function chooseHour(h: number) {
+        if (s.hour > h + 0.1) {
+          s.day++
+          s.stock = { ...fresh().stock }
+        }
+        s.hour = h
+        persist()
+        close()
+        toast(now() + '　' + (h === 12.5 ? '正午 · 包子铺已收摊' : '夜游 · 夹饼摊营业至 21:00'))
+      }
+      click('midday', () => chooseHour(12.5))
+      click('afterdark', () => chooseHour(20))
+      click('rain', () => {
+        s.rain = !s.rain
+        persist()
+        close()
+        toast(s.rain ? '下雨了 · 路面湿滑' : '天放晴了')
+      })
+    }
     click('recover', () => {
       abort()
       drive.reset(true)
@@ -786,9 +814,9 @@ async function run() {
       if (s.mode !== 'walk' && Math.abs(v.speed) > 0.5) v.look *= Math.exp(-dt * 2.1)
       drive.tick(dt, forward, right, !!input.down('ShiftLeft', 'ShiftRight'), !!input.down('Space'))
       if (!order) {
-        const was = dusk()
+        const was = s.hour
         s.hour = Math.min(21.99, s.hour + dt / 900)
-        if (was !== dusk()) lighting.set(dusk())
+        if ([10.5, 16, 19.5].some((h) => was < h && s.hour >= h)) lighting.set(dusk(), s.hour, s.rain)
       }
       progressOrder(dt)
       snd.update(t, v.distance, v.speed)
@@ -849,12 +877,13 @@ async function run() {
       const walker = v.push ? offset(p, -0.57, -0.035) : p
       person.root.position.set(walker.x, groundHeight(walker.x, walker.z), walker.z)
       person.root.rotation.y = p.a
-      if (person.root.visible) person.update(t, v.speed, v.push)
+      if (person.root.visible) person.update(t, v.speed, v.push, s.rain)
       const actor = {
         ...p,
         r: s.mode === 'walk' ? 0.36 : s.mode === 'bike' ? 0.88 : 1.86,
         parked,
         hour: s.hour,
+        rain: s.rain,
       }
       if (intro && net) {
         const [eye, focus] = vistas[vista].view
@@ -862,7 +891,7 @@ async function run() {
         actor.z = vistas[vista].key === 'bridge' ? focus[2] : eye[2]
       }
       crowd.update(t, dt, dusk(), actor, s.served)
-      if (city) city.animate(t, dusk(), s.hour)
+      if (city) city.animate(t, dusk(), s.hour, s.rain)
       if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
       else if (intro && net) {
         const [eye, dest, fov] = vistas[vista].view
@@ -881,6 +910,7 @@ async function run() {
         )
       if (city) city.sync(camera.position.x, camera.position.z, camera.position.y > 68)
       lighting.move(camera.position)
+      weather?.(renderer, camera, t, s.rain, s.quality === 'high', s.hour >= 19.5)
     }
     if (!intro && !preview && !board && !hidden && (hudTimer -= dt) <= 0) {
       hudTimer = 0.1

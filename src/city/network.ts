@@ -107,10 +107,12 @@ export class Network {
       }
     for (const [id, x, z, a] of data.places) this.sites[id] = { x, z, a }
     const a = this.sites.bun.a
+    const atCar = local(0, 0, a, -49.6, 0)
+    const width = this.nearest(atCar.x, atCar.z)?.seg.r.w ?? 5.85
     this.spawn = {
       person: local(0, 0, a, -75.4, -7.75),
-      bike: { ...local(0, 0, a, -65.9, -4.1), a: a - Math.PI / 2 },
-      car: { ...local(0, 0, a, -49.6, 3.36), a: a - Math.PI / 2 },
+      bike: { ...local(0, 0, a, -65.9, 0.61 - width), a: a - Math.PI / 2 },
+      car: { ...local(0, 0, a, -49.6, width - 1.03), a: a - Math.PI / 2 },
     }
     this.spawn.person.a = a - 0.98
     const add = (name: string, note: string, p: Pose) => this.stops.push({ name, note, ...p })
@@ -123,7 +125,7 @@ export class Network {
       add(name, note, local(x, z, a, 0, v))
     }
     add('白马路', '清早吃一笼热包子', this.spawn.person)
-    mark('park', '白马公园', '树荫、长椅与小广场', 15.2)
+    mark('park', '白马公园', '走进小广场留一张明信片，左侧长椅可以歇脚', 15.2)
     mark('pie', '巷口夹饼', '点一份现炸的夹饼', 2.65)
     mark('pavilion', '滨江路', '步道、江风与亭阁', 7.5)
     mark('beimen', '北门老街', '穿过观澜门，沿巷子慢走', 28)
@@ -267,6 +269,14 @@ export class Network {
       const p = this.sites[key]
       const radius = titleRadius[key] ?? 9
       if (Math.hypot(x - p.x, z - p.z) < radius) return this.stops[i].name
+    }
+    const park = this.sites.park
+    if (park) {
+      const dx = x - park.x,
+        dz = z - park.z,
+        c = Math.cos(park.a),
+        s = Math.sin(park.a)
+      if (Math.abs(dx * c - dz * s) < 20 && Math.abs(dx * s + dz * c) < 16) return '白马公园'
     }
     const square = this.sites.wenfeng
     if (square) {

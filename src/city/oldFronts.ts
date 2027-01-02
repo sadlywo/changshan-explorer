@@ -4,6 +4,7 @@ import { rng, light } from '../world/materials'
 import { panel, plaster, runoff } from './facadeAtlas'
 import { lantern, rail, skin, surface } from './landmarkShapes'
 import { print, fascia } from './oldFrontPaint'
+import { cage, flowerBox, laundry } from './facadeLife'
 
 const cream = '#e7dac1',
   dark = '#363333',
@@ -243,28 +244,16 @@ function upper(
       if (balcony) {
         const metal = timber ? wood : '#496059',
           slab = timber ? wood : '#c9bfae'
-        b.box(x, floor + 0.219, z + 0.19, span, 0.128, 0.495, slab)
-        for (const dh of [0.37, 0.91]) b.box(x, floor + dh, z + 0.416, span, 0.063, 0.083, metal)
+        b.box(x, floor + 0.219, z + 0.29, span, 0.128, 0.685, slab)
+        for (const dh of [0.37, 0.99]) b.box(x, floor + dh, z + 0.614, span, 0.063, 0.083, metal)
         for (let m = 0; m < 10; m++)
-          b.box(x + (m / 10 - 0.45) * span, floor + 0.625, z + 0.418, 0.033, 0.53, 0.031, metal)
-        if (!timber && j === 0 && k % 3 === 1) {
-          const cord = y + 0.65
-          b.box(x, cord, z + 0.38, span, 0.028, 0.028, iron)
-          for (let m = 0; m < 3; m++)
-            b.box(
-              x + (m - 1) * 0.48,
-              cord - 0.344,
-              z + 0.377,
-              0.415,
-              0.682,
-              0.054,
-              ['#b6c7c4', '#e6dfd5', '#ba7865'][m],
-              0,
-              0,
-              (random() - 0.5) * 0.13,
-            )
-        }
+          b.box(x + (m / 10 - 0.45) * span, floor + 0.68, z + 0.615, 0.033, 0.624, 0.031, metal)
+        for (const side of [-1, 1])
+          b.box(x + side * span * 0.48, floor + 0.99, z + 0.316, 0.042, 0.045, 0.625, metal)
+        if (!timber && j === 0 && k <= 1) laundry(b, x, y + wh * 0.373, z, span, slot + k + 2)
+        if (k % 2 === 0 && j === 0) flowerBox(b, x, floor + 0.291, z + 0.365, span, k + slot)
       } else if (!old && slot !== 0 && (k + j) % 3 === 0) aircon(b, x + 0.38, y - wh * 0.5 - 0.325, z)
+      else if (!old && slot !== 0 && j === 0) cage(b, x, y, z, size, wh, k % 2 === 0)
       if (j === 0 && k % 2 === 0) runoff(b, x, y - wh * 0.5 - 0.09, z + 0.009, size + 0.26, 0.52)
     }
     for (const s of [-1, 1])
@@ -502,6 +491,20 @@ function storefront(b: Batch, w: number, d: number, id: number, color: string, s
   print(b, shop, x, 3.354, z + 0.159, width, 0.793)
   if (id === 0) {
     const l = w * 0.269
+    // The raking light beneath the coping and a double-faced blade pick
+    // out the studio in the row even when approached from the junction.
+    const u = w * 0.416
+    b.box(u, 3.47, z + 0.37, 0.059, 0.081, 0.84, iron)
+    b.box(u, 3.184, z + 0.889, 0.172, 0.945, 0.753, '#483325')
+    for (const s of [-1, 1]) {
+      print(b, 10, u + s * 0.09, 3.064, z + 0.891, 0.682, 0.522, s * half)
+      print(b, 0, u + s * 0.09, 3.46, z + 0.891, 0.682, 0.248, s * half)
+      const xx = s * w * 0.218
+      b.box(xx, 3.827, z + 0.314, 0.044, 0.052, 0.617, iron)
+      b.box(xx, 3.797, z + 0.594, 0.427, 0.083, 0.191, '#523928')
+      b.box(xx, 3.749, z + 0.586, 0.348, 0.035, 0.136, light)
+      flowerBox(b, s * l, 0.93, z - 0.216, w * 0.239, s + 3)
+    }
     print(b, 16, -l, 1.656, z - 1.755, w * 0.35, 2.148)
     studio(b, -l, z - 0.742)
     print(b, 10, l, 1.688, z - 0.148, w * 0.33, 1.357)

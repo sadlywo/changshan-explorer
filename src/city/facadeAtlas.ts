@@ -12,7 +12,7 @@ const labels = [
   ['一爿茶馆', '龙顶茶    菊花茶', '#385a50'],
   ['南门菜粿', '手工现做', '#783e2e'],
   ['麦香饼屋', '老面发酵    当日出炉', '#875536'],
-  ['老街夹饼', '油炸粿    臭豆腐', '#8c3f21'],
+  ['老街小吃', '油炸粿    臭豆腐', '#8c3f21'],
   ['红椿五金', '水暖   电器   工具', '#32618d'],
   ['佳明眼镜', '验光配镜', '#2b3941'],
   ['邻里百货', '烟酒副食   日用百货', '#c7d9e1'],
@@ -204,7 +204,127 @@ function supplies(g: Ctx, id: number, r: () => number) {
     }
   }
 }
+// One extra row in the shared atlas. Merchandise silhouettes are also legible
+// when the product is too small to justify individual meshes.
+function display(g: Ctx, kind: number, r: () => number) {
+  const rect = (u: number, v: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.fillRect(u, v, w, h)
+  }
+  const ellipse = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.beginPath()
+    g.ellipse(x, y, w, h, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  const shades = ['#496960', '#cd9a4f', '#a54037', '#516a84', '#e2cdb1', '#7f3f39', '#404b5e']
+  const pale = '#efe1c3'
+  const metal = '#3e342b'
+  const rows = kind === 64 ? 6 : kind === 65 || kind === 69 ? 2 : 4
+  rect(
+    0,
+    0,
+    256,
+    256,
+    [pale, '#373131', '#8f7663', '#305047', '#9e825a', '#d3bea6', '#ddb785', '#675241'][kind - 64],
+  )
+  for (let j = 0; j < rows; j++) {
+    const y = (j + 1) * (243 / rows) + 9
+    const n = [5, 9, 4, 5, 6, 3, 8, 8][kind - 64]
+    for (let i = 0; i < n; i++) {
+      const x = 10 + (236 / n) * (i + 0.5)
+      const c = shades[Math.floor(r() * shades.length)]
+      switch (kind) {
+        case 64:
+          for (const s of [-1, 1]) {
+            ellipse(x + 9 * s, y - 15, 8.6, 7.3, metal)
+            ellipse(x + 9 * s, y - 15, 7, 5.7, j === 1 ? '#44505b' : '#c8dbd5')
+            rect(x + 9 * s - 5, y - 18, 6, 1, pale)
+          }
+          rect(x - 3, y - 17, 6, 2, metal)
+          break
+        case 65: {
+          const h = 78 + r() * 22
+          rect(x - 11, y - h, 23, h, c)
+          rect(x - 10, y - h, 4, h, '#ffffff3f')
+          rect(x + 7, y - h, 4, h, '#00000046')
+          for (let k = 0; k < 6; k++)
+            rect(x - 11, y - 7 - 11 * k, 23, 2, i % 2 ? '#fffbe551' : '#26080837')
+          ellipse(x, y - h, 11, 4, pale)
+          ellipse(x, y - h, 6, 3, metal)
+          break
+        }
+        case 66:
+          ellipse(x - 2, y - 10, 22, 9, c)
+          ellipse(x - 10, y - 18, 13, 13, c)
+          ellipse(x - 10, y - 28, 11, 3, metal)
+          rect(x - 23, y - 6, 42, 5, '#e3cdb1')
+          for (let k = 0; k < 4; k++) rect(x - 5 + 3 * k, y - 24 + k * 2, 2, 6, pale)
+          break
+        case 67:
+          rect(x - 12, y - 18, 24, 18, '#904734')
+          rect(x - 15, y - 22, 30, 5, '#bc8551')
+          for (let k = 0; k < 12; k++) {
+            const u = x + 33 * (r() - 0.5),
+              v = y - 24 - 19 * r()
+            ellipse(u, v, 6, 7, k % 2 ? '#72a753' : '#406432')
+            if (k % 3 === 0) ellipse(u, v - 5, 6, 5, c)
+          }
+          break
+        case 68:
+          if (i % 2 === 0) {
+            ellipse(x, y - 28, 18, 23, metal)
+            ellipse(x, y - 28, 12, 16, '#bd956b')
+            ellipse(x, y - 28, 10, 14, metal)
+            ellipse(x, y - 28, 9, 13, '#956d47')
+          } else {
+            rect(x - 4, y - 37, 9, 32, c)
+            rect(x - 2, y - 49, 4, 22, '#aea288')
+            rect(x - 12, y - 48, 24, 8, metal)
+          }
+          break
+        case 69:
+          rect(x - 28, y - 102, 56, 92, metal)
+          rect(x - 24, y - 98, 48, 84, '#d9d5b7')
+          rect(x - 20, y - 94, 40, 76, '#a6b9c4')
+          ellipse(x, y - 23, 18, 15, c)
+          rect(x - 21, y - 25, 42, 8, c)
+          ellipse(x, y - 59, 16, 23, metal)
+          ellipse(x, y - 50, 13, 19, '#d5ab8a')
+          rect(x - 7, y - 54, 4, 2, metal)
+          rect(x + 4, y - 54, 4, 2, metal)
+          break
+        case 70:
+          rect(x - 12, y - 39, 23, 39, c)
+          rect(x - 12, y - 36, 23, 16, pale)
+          rect(x - 7, y - 32, 12, 3, metal)
+          rect(x - 12, y - 7, 23, 3, '#00000046')
+          break
+        default:
+          for (let k = 0; k < 6; k++) {
+            const u = x + 24 * (r() - 0.5),
+              v = y - 12 - 22 * r()
+            ellipse(u, v, 11, 11, j % 2 ? '#9ca940' : '#eea22f')
+            ellipse(u - 3, v - 5, 3, 2, '#fff6b97f')
+            ellipse(u + 3, v - 10, 4, 2, '#4a692d')
+          }
+          rect(x - 15, y - 12, 30, 12, '#b48542')
+      }
+    }
+    rect(0, y, 256, 9, '#443930')
+    rect(0, y, 256, 3, '#c8b68d')
+    const under = g.createLinearGradient(0, y + 9, 0, y + 30)
+    under.addColorStop(0, '#180b03a6')
+    under.addColorStop(1, '#28190c00')
+    g.fillStyle = under
+    g.fillRect(0, y + 9, 256, 21)
+  }
+  rect(0, 0, 256, 7, '#d5c39b')
+  rect(0, 3, 256, 2, '#fff8df')
+  for (const x of [0, 251]) rect(x, 0, 5, 256, metal)
+}
 function finishTile(g: Ctx, id: number, r: () => number) {
+  if (id >= 64) return display(g, id, r)
   if (id <= 49) {
     windowTile(g, id, r)
     return
@@ -378,8 +498,8 @@ export function panel(
 ) {
   if (!atlas) {
     const r = rng(63002)
-    const map = canvas(2048, 2048, (g) => {
-      for (let j = 0; j < 64; j++) {
+    const map = canvas(2048, 2304, (g) => {
+      for (let j = 0; j < 72; j++) {
         const label = j < 32,
           w = label ? 512 : 256,
           h = label ? 128 : 256
@@ -419,24 +539,40 @@ export function panel(
       vec2 size=kind<32.?vec2(.25,.0625):vec2(.125,.125);
       vec2 origin=kind<32.?vec2(mod(kind,4.)*.25,1.-(1.+floor(kind/4.))*.0625)
                          :vec2(mod(kind,8.)*.125,.375-floor((kind-32.)/8.)*.125);
+      size.y*=8./9.;
+      origin.y=(1.+8.*origin.y)/9.;
       vec2 coord=origin+size*mix(vec2(.013),vec2(.987),fract(raw));
       vec3 texel=textureGrad(map,coord,dFdx(raw)*size,dFdy(raw)*size).rgb;
       diffuseColor.rgb*=texel;
-      if(kind<32.)totalEmissiveRadiance+=texel*(.135+.57*facadeDusk);
-      if(kind>60.)totalEmissiveRadiance+=texel*(.18+.45*facadeDusk);
+      if(kind<32.)totalEmissiveRadiance+=texel*(.135+.94*facadeDusk);
+      if(kind>60.)totalEmissiveRadiance+=texel*(.18+.84*facadeDusk);
       if(kind==37.||kind==42.||kind==47.||kind==49.){
         diffuseColor.rgb=mix(texel*vec3(.59,.72,.83),texel,facadeDusk);
         totalEmissiveRadiance+=texel*(.027+1.09*facadeDusk);
       }
       if(kind>=32.&&kind<50.){
         vec2 p=fract(raw);
+        if(kind==33.||kind==39.||kind==45.){
+           float panes=smoothstep(.026,.16,texel.g)*(1.-smoothstep(.38,.58,texel.g));
+           totalEmissiveRadiance+=panes*vec3(.42,.231,.092)*facadeDusk;
+        }
         float shade=1.-.38*pow(p.y,8.)-.21*pow(1.-p.x,12.);
         diffuseColor.rgb*=shade;
+        // Restrict the reflected light to the cool glass, off mullions
+        // and warm curtains. Slide a distant roofline with the view ray.
+        vec3 V=normalize(vViewPosition);
+        vec3 ray=reflect(-V,normalize(vNormal))*mat3(viewMatrix);
+        float sky=smoothstep(.03,.66,ray.y);
+        float horizon=.08+.022*floor(fract(ray.x*7.)*4.);
+        float weight=smoothstep(.005,.062,texel.b-texel.r)*(.044+.16*pow(1.-abs(dot(V,normalize(vNormal))),2.));
+        vec3 shine=mix(vec3(.52,.63,.66),vec3(.32,.56,.86),sky);
+        shine=mix(shine,vec3(.52,.28,.193),facadeDusk);
+        totalEmissiveRadiance+=shine*weight*smoothstep(horizon-.07,horizon+.016,ray.y);
       }
     `,
       )
     }
-    atlas.customProgramCacheKey = () => 'facade-atlas-v1'
+    atlas.customProgramCacheKey = () => 'facade-atlas-v2'
   }
   b.add(pane, x, y, z, w, h, 1, atlas, rx, angle, 0, new T.Color(id, repeatX, repeatY), false)
 }
@@ -495,8 +631,24 @@ export function plaster() {
     vBumpMapUv=vMapUv;
   `,
     )
+    // Cooler apartment blocks use narrow glazed tiles. Resolve a fine grout
+    // line only where the screen footprint can show it without shimmer.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+    #include <color_fragment>
+    vec2 grid = vMapUv * vec2(20., 52.);
+    vec2 foot = max(fwidth(grid),vec2(.001));
+    if (vColor.g > vColor.r + .014) {
+      vec2 joint = abs(fract(grid+.5)-.5);
+      vec2 seam = 1.-smoothstep(vec2(.0),foot+vec2(.025,.066),joint);
+      seam *= 1.-smoothstep(vec2(.26),vec2(.89),foot);
+      diffuseColor.rgb *= 1.-.21*max(seam.x,seam.y);
+    }
+    `,
+    )
   }
-  masonry.customProgramCacheKey = () => 'plaster-facade-v1'
+  masonry.customProgramCacheKey = () => 'plaster-facade-v2'
   return masonry
 }
 

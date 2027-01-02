@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch } from '../world/batch'
-import { canvas, light, sign, rng, tile } from '../world/materials'
+import { canvas, leaves, light, sign, rng, tile } from '../world/materials'
 import { makeTower } from '../world/tower'
 import { makeBike } from '../vehicles/bike'
 import type { LocalBox } from './landmarkShapes'
@@ -171,7 +171,20 @@ function forecourt(b: Batch) {
         0.46 + r() * 0.24,
         ['#798135', '#46602c', '#42613c', '#556c32'][i % 4],
       )
-      b.sphere(u, 0.996 + r() * 0.192, v, 0.135, 0.134, 0.115, i % 3 ? '#df7450' : '#ffcf90')
+      for (const s of [-1, 1]) {
+        b.panel(
+          u,
+          1.019 + r() * 0.115,
+          v + s * 0.155,
+          0.569,
+          0.477,
+          leaves,
+          r() * 5,
+          s * 0.507,
+          i % 2 ? '#467339' : '#829042',
+        )
+      }
+      b.sphere(u, 1.104 + r() * 0.108, v, 0.135, 0.116, 0.115, i % 3 ? '#df7450' : '#ffcf90')
     }
   }
   b.box(10.21, 1.65, 8.04, 3.02, 2.16, 0.155, deep)
@@ -200,7 +213,51 @@ function stamp(i: number) {
       g.fillStyle = ['#adac87', '#73917d', '#485d58', '#2e474e'][j]
       g.fill()
     }
+    g.fillStyle = '#172f32'
+    if (i === 1) {
+      // Woven awning, hull, pole and reflection of a river craft.
+      g.fillStyle = '#94b4ad'
+      g.fillRect(0, 258, 256, 102)
+      g.fillStyle = '#f6edcf'
+      for (let n = 0; n < 7; n++) g.fillRect(36 + Math.cos(n) * 31, 266 + 12 * n, 172, 3)
+      g.fillStyle = '#162d34'
+      g.beginPath()
+      g.moveTo(28, 272)
+      g.quadraticCurveTo(114, 300, 229, 272)
+      g.lineTo(201, 303)
+      g.lineTo(59, 303)
+      g.fill()
+      g.beginPath()
+      g.ellipse(114, 285, 55, 42, 0, Math.PI, 2 * Math.PI)
+      g.fill()
+      g.fillRect(183, 208, 4, 82)
+      g.fillStyle = '#be4639'
+      g.fillRect(187, 208, 31, 18)
+    } else {
+      // Two separate silhouettes: the pagoda and a hilltop pavilion.
+      const floors = i === 0 ? 7 : 1
+      for (let j = 0; j < floors; j++) {
+        const y = 281 - j * 28
+        const d = (i === 0 ? 47 : 89) - 3 * j
+        for (const s of [-1, 1]) g.fillRect(128 + s * d * 0.53 - 4, y, 8, i === 0 ? 35 : 56)
+        if (!i) g.fillRect(128 - d * 0.44, y, d * 0.88, 31)
+        g.beginPath()
+        g.moveTo(128 - d, y)
+        g.quadraticCurveTo(125, y + 12, 128, y - 36)
+        g.quadraticCurveTo(130, y + 12, 128 + d, y)
+        g.lineTo(128 + d * 0.77, y + 11)
+        g.lineTo(128 - d * 0.77, y + 11)
+        g.fill()
+      }
+    }
     g.fillStyle = '#fff3df'
+    for (let n = 7; n < 405; n += 14) {
+      for (const x of [0, 256]) {
+        g.beginPath()
+        g.arc(x, n, 5, 0, Math.PI * 2)
+        g.fill()
+      }
+    }
     g.font = 'bold 44px KaiTi,serif'
     g.fillText(['文峰塔', '常山港', '塔山春'][i], 13, 61)
     g.font = 'bold 27px Georgia,serif'

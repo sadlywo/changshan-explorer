@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { umbrella } from './umbrella'
 import { loft, portrait, eyes, blink } from './portrait'
 import { jacket, footwear } from './wardrobe'
 import { Batch, axis, contact, matte, type V } from './geometry'
@@ -167,7 +168,11 @@ export function makePerson(seed: number, role = 'resident') {
   contact(root, 0, 0, 0.37, 0.34)
   let last = -1,
     phase = seed * 1.27
-  function update(t: number, speed: number, push = false) {
+  let cover: T.Mesh | undefined
+  function update(t: number, speed: number, push = false, rain = false) {
+    const carryingRain = rain && !push
+    if (carryingRain && !cover) cover = umbrella(root, seed)
+    if (cover) cover.visible = carryingRain
     const walk = Math.min(1, Math.abs(speed) / 0.93)
     const run = T.MathUtils.smoothstep(Math.abs(speed), 1.95, 3.8)
     const length = (elder ? 0.238 : 0.302) + 0.119 * run
@@ -191,15 +196,18 @@ export function makePerson(seed: number, role = 'resident') {
           0.038 * i * idle
         const carrying = i > 0 && (role === 'customer' || (role === 'resident' && seed % 3 === 0))
         const wrist: V =
-          push && i > 0
-            ? [0.315, 1.067, -0.313]
-            : cleaning && i > 0
-              ? [0.278 + Math.sin(t * 3) * 0.119, 0.814, -0.26]
-              : [
-                  i * (carrying ? 0.284 : 0.239),
-                  y - 0.071 + 0.079 * Math.abs(step) + run * 0.165,
-                  -0.092 - step * (carrying ? 0.094 : 0.231) - 0.144 * run,
-                ]
+          carryingRain && i < 0
+            ? [-0.177, y + 0.266, -0.314]
+            : push && i > 0
+              ? [0.315, 1.067, -0.313]
+              : cleaning && i > 0
+                ? [0.278 + Math.sin(t * 3) * 0.119, 0.814, -0.26]
+                : [
+                    i * (carrying ? 0.284 : 0.239),
+                    y - 0.071 + 0.079 * Math.abs(step) + run * 0.165,
+                    -0.092 - step * (carrying ? 0.094 : 0.231) - 0.144 * run,
+                  ]
+        if (i < 0 && cover) cover.position.set(...wrist)
         return [
           [i * 0.092, 0.08 + lift * (0.105 + 0.056 * run), z],
           wrist,

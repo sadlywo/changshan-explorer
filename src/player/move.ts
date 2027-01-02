@@ -149,9 +149,10 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
       dz = q.z - p.z
     } else {
       let v = state.speed
-      const force = forward * (car ? 4.6 : gas ? 3.4 : 2.34)
+      const grip = s.rain ? 0.83 : 1
+      const force = forward * (car ? 4.6 : gas ? 3.4 : 2.34) * grip
       if (brake || v * forward < 0) {
-        v = Math.sign(v) * Math.max(0, Math.abs(v) - dt * (car ? 9 : 5))
+        v = Math.sign(v) * Math.max(0, Math.abs(v) - dt * grip * (car ? 9 : 5))
         state.brake = true
       } else {
         v += dt * force
@@ -161,7 +162,9 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
       state.steer +=
         ((-right * (car ? 0.64 : 0.58)) / (1 + 0.085 * Math.abs(v)) - state.steer) *
         (1 - Math.exp(-8 * dt))
-      const a = p.a + (dt * v * Math.tan(state.steer)) / (car ? 2.44 : 1.14)
+      const rate = (v * Math.tan(state.steer)) / (car ? 2.44 : 1.14)
+      const limit = (grip * (car ? 7.6 : 5.6)) / Math.max(1, Math.abs(v))
+      const a = p.a + dt * clamp(rate, -limit, limit)
       if (clear({ ...p, a }, s.mode)) p.a = a
       const q = offset(p, 0, state.speed * dt)
       dx = q.x - p.x

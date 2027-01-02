@@ -42,6 +42,15 @@ const places: Souvenir[] = [
     subtitle: captions[site],
   })),
   {
+    site: 'park',
+    title: '白马公园',
+    subtitle: '树荫下的小憩',
+    area: [0, 5.2, 2.78],
+    eye: [7.2, 1.77, -0.87],
+    look: [4.32, 1.42, -7.57],
+    fov: 49,
+  },
+  {
     site: 'post',
     title: '邮政钟楼',
     subtitle: '街角的钟声',
