@@ -1,5 +1,16 @@
 import type { Pose } from '../save/game'
 import type { RecordCard } from './oldRecord'
+const stepStart = 9.754
+export const landing = 0.632
+export const northReading = {
+  name: '南孔书屋 · 后堂',
+  side: 1,
+  z: -1.4,
+  confidence: '门内局部可见，纵深推演',
+  source: '潮新闻 · 北门街区图 13、常山五一活动预告',
+  detail:
+    '照片能看到门内木椅和浅色横牌。阅读桌与折纸桌的位置为推演，蝴蝶取意于北门南孔书屋的立夏折纸活动。',
+} satisfies RecordCard & { side: number; z: number }
 export const northRooms = [
   {
     name: '济时医馆',
@@ -18,12 +29,12 @@ export const northRooms = [
     detail: '医馆右邻有一排竖板木门，白色题字，门洞靠右。展柜和抽屉位置为推演。',
   },
   {
-    name: '药食同源展铺',
+    name: '济时造物局',
     side: -1,
     z: -10.46,
-    confidence: '侧翼局部照片',
+    confidence: '侧翼照片，尾字辨读',
     source: '潮新闻 · 北门街区图 14',
-    detail: '据照片中转角木铺与长方形墙画复原轮廓。铺名、进深和展台为游戏设定。',
+    detail: '侧墙画幅和门扇四列白字据图复原，门额末字暂读作「局」。进深和展柜为推演。',
   },
   {
     name: '南孔书屋',
@@ -31,7 +42,7 @@ export const northRooms = [
     z: -1.4,
     confidence: '室内照片，外檐推演',
     source: '潮新闻 · 北门街区图 13',
-    detail: '从照片可见白墙石门、盆栽、露明木梁、靠墙书架和胡柚文创柜。后院仅重建到门内。',
+    detail: '白墙石门、盆栽、木梁和胡柚文创柜参考内景。沿对联之间的三级石阶可进后堂阅读。',
   },
   {
     name: '非遗活态馆',
@@ -41,14 +52,32 @@ export const northRooms = [
     source: '潮新闻 · 北门街区图 12',
     detail: '暖色竹椅、方桌、红色台栏和顶上龙饰参考内景。台上用原创戏曲脸谱代替演出影像。',
   },
+  northReading,
 ] satisfies (RecordCard & { side: number; z: number })[]
 export function northAt(p: Pose | undefined, x: number, z: number) {
-  if (!p || Math.abs(x - p.x) > 18 || Math.abs(z - p.z) > 18) return
+  if (!p || Math.abs(x - p.x) > 22 || Math.abs(z - p.z) > 22) return
   const dx = x - p.x,
     dz = z - p.z,
     u = dx * Math.cos(p.a) - dz * Math.sin(p.a),
     v = dx * Math.sin(p.a) + dz * Math.cos(p.a)
+  if (u >= 10.4 && u < 20.96 && v > -4.86 && v < 2.02) return northReading
   if (v < -11.88 || v > 2.06 || Math.abs(u) > 12.2) return
   if (u > 4.57) return northRooms[v < -4.85 ? 4 : 3]
   if (u < -4.67 || (u < -3.67 && v < -7.74)) return northRooms[v > -1.96 ? 0 : v > -7.74 ? 1 : 2]
+}
+
+// Called in a northAt interior. The three treads rise by 0.124 m each;
+// interpolate across the nosings so the camera glides when walking both ways.
+export function northHeight(p: Pose | undefined, x: number, z: number): number {
+  if (!p) return 0.12
+  const dx = x - p.x,
+    dz = z - p.z,
+    u = dx * Math.cos(p.a) - dz * Math.sin(p.a),
+    v = dx * Math.sin(p.a) + dz * Math.cos(p.a)
+  if (u < 0) return 0.236
+  if (v <= -4.86 || u <= stepStart) return 0.26
+  if (u >= 10.4) return landing
+  return Math.abs(v + 1.4) < 0.96
+    ? 0.26 + ((landing - 0.26) * (u - stepStart)) / (10.4 - stepStart)
+    : 0.26
 }

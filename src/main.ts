@@ -8,6 +8,8 @@ import { cityCrowd } from './city/life'
 import { atlas } from './city/atlas'
 import { counterStaff } from './city/counterStaff'
 import { scaleFace } from './city/fruitHall'
+import { northReading } from './city/northFloor'
+import { baimaGuest } from './city/baimaFloor'
 import { reading } from './city/libraryFloor'
 import { desk, booklet, weigh } from './city/workshop'
 import { expose, develop, visitorSeed } from './city/studioPrint'
@@ -371,16 +373,19 @@ async function run() {
         : (s.mode === 'bike' ? (v.push ? '推行 ' : '骑行 ') : '驾车 ') + km.toFixed(0) + ' km/h')
     el('bag').innerText = '背包 ' + s.bag.reduce((n, i) => i.count + n, 0) + '　·　¥ ' + s.money
     const n = nearest()
-    const activity = n === 'record' ? net?.workshopAt(p.x, p.z)?.activity : undefined
+    const record = n === 'record' ? net?.recordAt(p.x, p.z) : undefined
+    const activity = record ? net?.workshopAt(p.x, p.z)?.activity : undefined
     const str =
       n === 'record'
         ? activity === 'brush'
           ? '画室试笔 · 实景依据'
           : activity === 'fruit'
             ? '称重买胡柚 · 实景依据'
-            : net?.recordAt(p.x, p.z) === reading
-              ? '翻阅街角手记 · 实景依据'
-              : '看这栋楼的实景依据'
+            : record === baimaGuest || record === guestRoom
+              ? '休息 · 实景依据'
+              : record === reading || record === northReading
+                ? '翻阅街角手记 · 实景依据'
+                : '看这栋楼的实景依据'
         : n === 'postcard'
           ? '制作纪念明信片'
           : n === 'chat'
@@ -858,20 +863,20 @@ async function run() {
               ? '<button id="draw">铺纸试笔</button>'
               : activity === 'fruit'
                 ? '<button id="pick">过秤买胡柚</button>'
-                : q === reading
+                : q === reading || q === northReading
                   ? '<button id="read">翻阅《常山街角手记》</button>'
                   : '') +
             (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
-            (q === guestRoom
+            (q === guestRoom || q === baimaGuest
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
               : '') +
             '<button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
         )
         if (activity === 'brush') click('draw', () => desk(panel, close, toast))
         if (activity === 'fruit') click('pick', () => weigh(panel, close, toast, s, persist))
-        if (q === reading) click('read', () => booklet(panel))
+        if (q === reading || q === northReading) click('read', () => booklet(panel))
         if (studio) click('studioPrint', portraitSession)
-        if (q === guestRoom)
+        if (q === guestRoom || q === baimaGuest)
           click('innRest', () => {
             close()
             time()

@@ -11,6 +11,7 @@ export const monuments = [
   'academy',
   'library',
   'citrus',
+  'aifei',
   'dechuan',
   'tashanGate',
   'huoran',

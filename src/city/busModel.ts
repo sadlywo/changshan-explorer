@@ -4,7 +4,8 @@ import { light, sign, canvas } from '../world/materials'
 import { rig } from '../vehicles/person'
 import { local, type Network } from './network'
 import { distance, type Route } from './busRoute'
-import { dwell, nextStop, type Coach, type Service, type Disc } from './busService'
+import { dwell, type Coach, type Service, type Disc } from './busService'
+import { cabinDisplay, platformDisplay } from './busDisplays'
 import { passengerScene, throughSeats } from './busPassengers'
 import type { Pose } from '../save/game'
 const rubber = '#182427',
@@ -60,7 +61,7 @@ function timetable(route: Route, i: number) {
     emissiveIntensity: 0.23,
   })
 }
-function pole(net: Network, town: T.Group, r: Route, i: number) {
+function pole(net: Network, town: T.Group, r: Route, i: number, sim: Service) {
   const p = r.stops[i].pos,
     q = local(p.x, p.z, p.a, 1.75, -0.23)
   const b = new Batch(town)
@@ -73,8 +74,13 @@ function pole(net: Network, town: T.Group, r: Route, i: number) {
   b.box(0, 2.53, 0, 1.13, 0.074, 0.18, ivory)
   const m = timetable(r, i)
   for (const side of [-1, 1]) b.panel(0, 1.65, side * 0.061, 0.99, 1.58, m, side === 1 ? 0 : Math.PI)
+  const board = platformDisplay(sim, r, r.stops[i])
+  b.box(0, 2.746, 0, 1.13, 0.388, 0.174, rubber)
+  b.box(0, 2.956, 0, 1.168, 0.044, 0.235, r.color)
+  for (const side of [-1, 1])
+    b.panel(0, 2.746, side * 0.089, 1.068, 0.346, board.material, side === 1 ? 0 : Math.PI)
   b.finish()
-  return { ...q, r: 0.12 }
+  return { shape: { ...q, r: 0.12 }, update: board.update }
 }
 // Coordinate convention: the vehicle faces +X and opens its doors on +Z.
 export function busModel(route: Route, seed: number) {
@@ -254,9 +260,14 @@ export function busModel(route: Route, seed: number) {
   inside.pole(3.444, 1.038, 0.179, 0.068, 0.659, steel)
   inside.box(3.444, 1.423, 0.179, 0.276, 0.366, 0.172, saffron)
   inside.box(3.301, 1.44, 0.179, 0.021, 0.193, 0.142, rubber)
-  const screen = new T.Mesh(new T.PlaneGeometry(1.65, 0.229), sign(route.name, rubber))
+  const cabin = cabinDisplay(route)
+  const screen = new T.Mesh(new T.PlaneGeometry(1.37, 0.268), cabin.material)
+  screen.name = '车内报站屏'
   screen.rotation.y = -Math.PI / 2
-  screen.position.set(3.878, 2.672, 0)
+  // Hang the sign above the front aisle, clear of the two handrails.
+  screen.position.set(2.462, 2.675, -0.215)
+  inside.box(2.5, 2.675, -0.215, 0.058, 0.31, 1.411, rubber)
+  for (const z of [-0.69, 0.26]) inside.box(2.5, 2.85, z, 0.05, 0.06, 0.071, rubber)
   seats.add(screen)
   b.finish()
   inside.finish()
@@ -274,19 +285,14 @@ export function busModel(route: Route, seed: number) {
         p.position.z = 1.193 + Math.min(1, f * 5) * 0.138
       })
       for (const wheel of wheels) wheel.rotation.z = -bus.travel / 0.461
-      if (range < 12)
-        screen.material = sign(
-          bus.stop ? '到站  ' + bus.stop.name : '下一站  ' + nextStop(bus).name,
-          '#142620',
-          '#ffbc54',
-          7.2,
-        )
+      if (range < 20) cabin.update(bus)
     },
   }
 }
 export function transitScene(net: Network, town: T.Group, sim: Service, obstacles: Disc[]) {
   const pools = sim.routes.map(() => [] as ReturnType<typeof busModel>[])
-  sim.routes.forEach((r) => r.stops.forEach((_, i) => obstacles.push(pole(net, town, r, i))))
+  const signs = sim.routes.flatMap((r) => r.stops.map((_, i) => pole(net, town, r, i, sim)))
+  for (const sign of signs) obstacles.push(sign.shape)
   const shapes = sim.fleet.map(() =>
     [-2.86, -1.43, 0, 1.43, 2.86].map((u) => ({ x: 1e5, z: 1e5, r: 1.217, u })),
   )
@@ -294,6 +300,7 @@ export function transitScene(net: Network, town: T.Group, sim: Service, obstacle
   const apron = net.sites.station
   const passengers = passengerScene(net, town, sim)
   return (p: Pose) => {
+    for (const sign of signs) if (distance(p, sign.shape) < 39) sign.update()
     passengers(p)
     sim.routes.forEach((route, i) => {
       const pool = pools[i]

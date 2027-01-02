@@ -123,6 +123,7 @@ export async function inspect(name: string) {
     wugu: [-6, 4, 16, 4, 43],
     academy: [-4, 3.1, 21, 3.3, 46],
     library: [0, 5, 45, 11, 49],
+    aifei: [-11, 5, 53, 9.5, 37],
     citrus: [-4, 4, 43, 12, 49],
     huoran: [-4, 3.1, 13, 3.4, 48],
     tashanGate: [-4, 2.15, 17, 4.1, 47],

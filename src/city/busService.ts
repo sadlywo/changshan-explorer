@@ -86,15 +86,31 @@ function advance(b: Coach, t: number, dt: number, gap: number) {
     }
   }
 }
-// The arrival board projects the nearest vehicle with the same stop, signal
-// and braking rules used on the road. A queue can still delay the prediction.
-export function arrival(b: Coach, stop: Platform, t: number) {
-  const copy = { ...b }
-  for (let i = 0; i < 2400; i++) {
-    if (copy.stop === stop) return i / 10
-    advance(copy, t + i / 10, 0.1, Infinity)
+// A single forward pass over the route serves every row in the passenger
+// timetable. Use the same deceleration curves, stops and lights as driving.
+// Future changes in traffic cannot be known, so refresh against the real
+// coach frequently and keep forecasts separate from its physical state.
+function projection(b: Coach, t: number, until?: Platform) {
+  const copy = { ...b },
+    times = new Map<Platform, number>()
+  const dt = 1 / 20
+  const horizon = b.route.length / 2 + b.route.stops.length * (dwell + 30)
+  let elapsed = 0
+  while (elapsed < horizon) {
+    if (copy.stop) {
+      times.set(copy.stop, elapsed)
+      if (copy.stop === until || times.size === b.route.stops.length) break
+      elapsed += copy.remain
+      copy.stop = undefined
+      copy.remain = 0
+    }
+    advance(copy, t + elapsed, dt, Infinity)
+    elapsed += dt
   }
-  return Infinity
+  return times
+}
+export function arrival(b: Coach, stop: Platform, t: number) {
+  return projection(b, t, stop).get(stop) ?? Infinity
 }
 export function service(net: Network, clear: (x: number, z: number, r: number) => boolean) {
   const routes = lines(net).map((l) => trace(net, l, clear))
@@ -133,13 +149,15 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
     }
     return best
   }
-  const approaching = (route: Route, stop: Platform) => {
-    let best = fleet.find((b) => b.route === route)!,
+  const approaching = (route: Route, stop: Platform, after?: Coach) => {
+    let best = fleet.find((b) => b.route === route && b !== after)!,
       min = Infinity
     for (const b of fleet)
-      if (b.route === route) {
+      if (b.route === route && b !== after) {
         if (b.stop === stop) return b
-        const d = route.wrap(stop.at - b.m)
+        // At the first instant after departure the odometer can still be
+        // exactly on the stop marker. This coach is now one full lap away.
+        const d = route.wrap(stop.at - b.m) || route.length
         if (d < min) {
           best = b
           min = d
@@ -149,6 +167,35 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
   }
   const priority = junctionLimits(routes, fleet)
   let elapsed = 0
+  let signalTime = 0
+  const forecasts = new WeakMap<
+    Coach,
+    { at: number; signal: number; stop?: Platform; next: Platform; times: Map<Platform, number> }
+  >()
+  function estimate(bus: Coach, stop: Platform, full = false) {
+    if (bus.stop === stop) return 0
+    let record = forecasts.get(bus)
+    const next = nextStop(bus)
+    if (
+      !record ||
+      record.stop !== bus.stop ||
+      record.next !== next ||
+      elapsed - record.at >= 1.25 ||
+      Math.abs(signalTime - record.signal - (elapsed - record.at)) > 0.15 ||
+      !record.times.has(stop) ||
+      (full && record.times.size < bus.route.stops.length)
+    ) {
+      record = {
+        at: elapsed,
+        signal: signalTime,
+        stop: bus.stop,
+        next,
+        times: projection(bus, signalTime, full ? undefined : stop),
+      }
+      forecasts.set(bus, record)
+    }
+    return Math.max(0.1, (record.times.get(stop) ?? Infinity) - (elapsed - record.at))
+  }
   let traffic: TrafficStep | undefined
   let onDock: ((bus: Coach, stop: Platform, time: number) => void) | undefined
   function attachStopListener(listener: NonNullable<typeof onDock>) {
@@ -159,6 +206,7 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
   }
   function tick(t: number, dt: number, blockers: Disc[] = []) {
     elapsed += dt
+    signalTime = t + dt
     const trafficBodies = traffic?.(t, dt)
     const limits = priority()
     for (const b of fleet) {
@@ -184,6 +232,7 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
     fleet,
     platform,
     approaching,
+    estimate,
     tick,
     attachTraffic,
     attachStopListener,

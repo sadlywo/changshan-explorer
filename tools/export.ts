@@ -22,6 +22,7 @@ export async function exportModel(name: string) {
       'academy',
       'library',
       'citrus',
+      'aifei',
       'dechuan',
       'tashanGate',
       'huoran',

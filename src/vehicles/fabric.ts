@@ -11,7 +11,12 @@ export function skinTone(seed: number, role: string) {
   return role === 'steamer' ? 0xe4af88 : role === 'baker' ? 0xc99067 : tones[seed % tones.length]
 }
 export function complexion(_u: number, _v: number, p: V): [number, number] {
-  return [(228 + 2460 * p[0]) / W, clamp(108 + 2380 * p[1], 10, 497) / H]
+  // Gradually roll the cheek UVs around the ear. A planar projection
+  // stretches a single column of pores into stripes in a side view.
+  const x = Math.abs(p[0]),
+    side = T.MathUtils.smoothstep(x, 0.033, 0.066)
+  const wrap = x + side * (0.34 * clamp(p[2] + 0.056, 0, 0.067) - 0.15 * x)
+  return [clamp(228 + 2460 * Math.sign(p[0]) * wrap, 8, 450) / W, clamp(108 + 2380 * p[1], 10, 497) / H]
 }
 export function strand(u: number, v: number): [number, number] {
   return [(478 + 531 * u) / W, (251 + 243 * v) / H]
@@ -22,9 +27,50 @@ export function strand(u: number, v: number): [number, number] {
 const eyeX = 740,
   eyeY = 166,
   eyeScale = 6
+export const irisCenter = eyeY / H
 export const pupilScale = [eyeScale / W, eyeScale / H]
 export function eyeAtlas(x: number, y: number): [number, number] {
   return [(eyeX + eyeScale * x) / W, (eyeY + eyeScale * y) / H]
+}
+
+export function lipAtlas(u: number, v: number): [number, number] {
+  return [(890 + u * 118) / W, (116 + 103 * v) / H]
+}
+
+// A half-size tangent-space map lets the light move across pores, threads
+// and hair. Sample intra-tile differences only: a skin-to-fabric edge is
+// a UV seam, not a physical ridge. All characters share this map in glTF.
+function surfaceNormals(pixels: Uint8ClampedArray) {
+  const w = W / 2,
+    h = H / 2
+  const normals = new Uint8ClampedArray(w * h * 4)
+  const at = (x: number, y: number) => pixels[(y * W + x) * 4 + 1]
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const x = i * 2,
+        y = j * 2
+      let s = 0
+      if (x > 4 && x < 454 && y > 4 && y < 508) s = 0.0062
+      if (x > 466 && x < 1020) {
+        if (y > 244 && y < 508) s = 0.0034
+        if (y > 4 && y < 100) s = 0.006
+        if (y > 110 && y < 228) s = x < 593 ? 0.0074 : x > 881 ? 0.0045 : 0
+      }
+      const dx = s * (at(x + 1, y) - at(x, y)),
+        dy = s * (at(x, y + 1) - at(x, y))
+      const scale = 127.5 / Math.sqrt(1 + dx * dx + dy * dy)
+      const k = 4 * (j * w + i)
+      normals[k] = 127.5 - scale * dx
+      normals[k + 1] = 127.5 + scale * dy
+      normals[k + 2] = 127.5 + scale
+      normals[k + 3] = 255
+    }
+  const texture = new T.DataTexture(new Uint8Array(normals.buffer), w, h)
+  texture.magFilter = T.LinearFilter
+  texture.minFilter = T.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
 }
 
 export function characterMaterial() {
@@ -60,19 +106,19 @@ export function characterMaterial() {
         const u = Math.abs(x - 228) / 2.46,
           v = (y - 108) / 2.38
         const freckle = soft((v - 49) / 15) * soft((u - 35) / 25)
-        const flush = 7 * freckle + 5 * soft((v - 36) / 14) * soft(u / 18)
+        const flush = 5 * freckle + 4 * soft((v - 36) / 14) * soft(u / 18)
         const shade = soft((v - 67) / 10) * soft((u - 31) / 22)
         light =
-          239 +
-          noise(0.04 * x, 0.04 * y) * 8.8 +
-          noise(0.16 * x, 0.16 * y) * 9 +
-          noise(x * 0.63, y * 0.59) * 12 +
+          244 +
+          noise(0.04 * x, 0.04 * y) * 7.6 +
+          noise(0.16 * x, 0.16 * y) * 6.8 +
+          noise(x * 0.63, y * 0.59) * 9 +
           (rand() - 0.5) * 7 -
           31 * soft((v - 110) / 45) * soft((u - 75) / 14) -
-          15 * shade
+          11 * shade
         red = flush + shade * 4 + noise(0.096 * x, 0.096 * y) * 10
         blue = -flush * 0.76 + noise(0.037 * x, 0.037 * y) * 7
-        if (rand() < 0.02 * freckle) light -= 18 + rand() * 24
+        if (rand() < 0.015 * freckle) light -= 14 + rand() * 21
       } else if (y >= 104 && y < 238 && x < 598) {
         // Loop pairs in the exposed rib knit at the top of the zipper.
         const rib = (x + 0.31 * Math.cos(y * 0.58)) * 1.08
@@ -80,25 +126,34 @@ export function characterMaterial() {
         light = 215 + 19 * Math.cos(rib) + 9 * loop + 14 * noise(0.33 * x, 0.27 * y)
         red = 6
         blue = -6
+      } else if (y >= 104 && y < 238 && x > 878) {
+        const t = (x - 949) / 59,
+          f = (y - 116) / 103
+        const crease = noise(x * 0.69 + 6 * t * f, y * 0.044)
+        light = 244 + 35 * crease + 10 * noise(x * 0.51, y * 0.59)
+        red = 3
+        blue = -4
       } else if (y >= 104 && y < 238) {
         const a = (x + 0.5 - eyeX) / eyeScale
         const b = (y + 0.5 - eyeY) / eyeScale
         const r = Math.hypot(a, b)
-        if (r < 5.92) {
+        if (r < 6.04) {
           const angle = Math.atan2(a, b)
           const fibers = noise(71 * angle, r * 0.78) * 34 + noise(39 * angle, r * 0.44) * 25
           const brown =
-            T.MathUtils.smoothstep(r, 2.32, 2.75) * (1 - T.MathUtils.smoothstep(r, 4.95, 5.88))
-          light = 18 + brown * (46 + fibers - 4.8 * b)
+            T.MathUtils.smoothstep(r, 2.28, 2.68) * (1 - T.MathUtils.smoothstep(r, 4.98, 5.84))
+          light = 16 + brown * (51 + fibers - 7.2 * b)
           red = 5 + brown * 22
           blue = 2 - brown * 20
         } else {
-          light = 198 + noise(a * 0.55, b * 0.58) * 12
+          light = 197 + noise(a * 0.55, b * 0.58) * 13 - 38 * soft((r - 5.92) / 0.72)
           red = 11
           blue = -1
         }
-        const reflection = 311 * soft((a + 1.78) / 0.76) * soft((b - 1.22) / 0.64)
-        const bounce = 104 * soft((a - 1.54) / 0.87) * soft((b + 1.92) / 0.35)
+        const reflection =
+          308 * soft((a + 1.72) / 0.8) * soft((b - 1.2) / 0.76) +
+          131 * soft((a + 2.79) / 0.34) * soft((b - 0.89) / 0.3)
+        const bounce = 85 * soft((a - 1.54) / 0.81) * soft((b + 1.92) / 0.37)
         light += reflection + bounce
       } else if (y < 104) {
         const weave = (x + 2 * y) % 4
@@ -133,7 +188,7 @@ export function characterMaterial() {
   for (let k = 0; k < 102; k++) {
     const a = 228 + (k % 2 ? -1 : 1) * (43 + rand() * 103)
     const b = 221 + (rand() + rand() - 1) * 44
-    const r = 0.3 + rand() * 1.53
+    const r = 0.35 + rand() * 1.41
     for (let y = Math.floor(b) - 3; y <= b + 3; y++)
       for (let x = Math.floor(a) - 3; x <= a + 3; x++) {
         const falloff = soft(Math.hypot(x - a, y - b) / r)
@@ -156,12 +211,14 @@ export function characterMaterial() {
         v = (16 * y + 8 - 108) / 2.38
       const value =
         x < 29
-          ? 208 - 37 * soft(u / 19) * soft((v - 49) / 33)
+          ? 199 - 38 * soft(u / 19) * soft((v - 49) / 33)
           : y < 7 || (x < 38 && y < 15)
             ? 227
             : y < 15
-              ? 158
-              : 196
+              ? x >= 55
+                ? 176
+                : 147
+              : 173
       rough.set([255, value, 0, 255], (64 * y + x) * 4)
     }
   const roughnessMap = new T.DataTexture(rough, 64, 32)
@@ -172,6 +229,10 @@ export function characterMaterial() {
   return new T.MeshStandardMaterial({
     map,
     roughnessMap,
+    normalMap: surfaceNormals(pixels),
+    // Derivative tangents in Three.js use the opposite bitangent to glTF.
+    // Store glTF-oriented green directly so export can reuse the raw bytes.
+    normalScale: new T.Vector2(1, -1),
     metalnessMap: roughnessMap,
     roughness: 1,
     vertexColors: true,

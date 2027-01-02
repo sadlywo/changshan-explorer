@@ -273,7 +273,7 @@ function lanes(b: Batch) {
   const panes = lattice()
   westRooms(b)
   eastRooms(b)
-  teaStand(b, -3.17, -5.05)
+  teaStand(b, -3.17, 1.917)
   for (const s of [1]) {
     const x = 8.45 * s,
       face = s * 4.79,

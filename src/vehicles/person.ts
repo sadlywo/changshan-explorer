@@ -140,17 +140,25 @@ export function rig(seed: number, role: string, riding = false) {
     motion: (side: number) => [V, V, number, T.Quaternion?],
     clock = 0,
     twist = 0,
+    pitch = 0,
+    roll = 0,
   ) {
     torso.position.set(...hips)
     torso.rotation.set(-lean, twist, -twist * 0.18)
     head.position.set(0, 0.644, -0.014).applyQuaternion(torso.quaternion).add(torso.position)
-    head.rotation.set(-lean * 0.18, yaw + twist * 0.2, -twist * 0.066)
-    gaze.position.set(0, 0.072, 0).applyQuaternion(head.quaternion).add(head.position)
-    gaze.quaternion.copy(head.quaternion)
-    express(clock)
+    head.rotation.set(pitch - lean * 0.18, yaw + twist * 0.2, roll - twist * 0.066)
     gaze.scale.y =
       blink(clock, s) *
       (1 - 0.061 * Math.abs(yaw) - 0.1 * Math.max(0, lookAround(clock, s) * (s % 2 ? -1 : 1)))
+    // On closure the curved lash shadow on the skin replaces the last
+    // sliver of iris. Move the narrow aperture just behind the eyelid.
+    const occlusion = 1 - T.MathUtils.smoothstep(gaze.scale.y, 0.077, 0.193)
+    gaze.position
+      .set(0, 0.072 - 0.00196 * (1 - gaze.scale.y), 0.008 * occlusion)
+      .applyQuaternion(head.quaternion)
+      .add(head.position)
+    gaze.quaternion.copy(head.quaternion)
+    express(clock, gaze.scale.y)
     for (const { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom } of sides) {
       const [ankle, palm, angle, grip] = motion(i)
       thigh.position.set(0.087 * i, 0, 0).add(torso.position)
@@ -205,7 +213,17 @@ export function makePerson(seed: number, role = 'resident') {
     const idle = 1 - walk,
       sway = Math.sin(phase),
       y = 0.878 - walk * (0.043 + 0.052 * run) * sway * sway + idle * 0.004 * Math.sin(t * 2.1 + seed)
-    const nod = 0.019 * Math.sin(t * 1.26 + seed) + lookAround(t, seed) * (0.031 + 0.236 * idle)
+    const turn = lookAround(t, seed)
+    const nod = 0.019 * Math.sin(t * 1.26 + seed) + turn * (0.031 + 0.236 * idle)
+    // Settle the chin after a glance. During walking let the head counter
+    // the shoulders while the feet and hand targets stay in world space.
+    const attention = lookAround(t - 0.154, seed)
+    const pitch =
+      idle *
+        (0.016 * Math.sin(t * 1.93 + seed) - 0.052 * Math.abs(turn - attention) - 0.021 * attention) -
+      walk * 0.007 * Math.cos(2 * phase)
+    const roll =
+      idle * (0.031 * attention + 0.014 * Math.sin(t * 1.28 + seed)) + 0.009 * walk * Math.cos(phase)
     pose(
       [0.018 * Math.cos(phase) * walk, y, 0],
       (elder ? 0.156 : 0.022) + (0.055 + 0.124 * run) * walk + 0.006 * idle * Math.sin(t * 2.1 + seed),
@@ -240,6 +258,8 @@ export function makePerson(seed: number, role = 'resident') {
       },
       t,
       0.107 * walk * sway + 0.017 * idle * Math.sin(seed + t * 1.18),
+      pitch,
+      roll,
     )
   }
   update(0, 0)

@@ -1,6 +1,8 @@
 import { local, type Network } from './network'
 import { onboard } from './busPassengers'
-import { arrival, service, nextStop, type Coach, closest } from './busService'
+import { service, nextStop, type Coach, closest } from './busService'
+import { atStop, connection, duration, metres, stopsTo, type Transfer } from './busJourney'
+import { busGuide } from './busGuide'
 import { distance, type Platform, type Route } from './busRoute'
 import type { makeDrive } from '../player/move'
 import type { State, Pose } from '../save/game'
@@ -17,12 +19,6 @@ type UI = {
   arrive: () => void
   ding: () => void
 }
-const seconds = (n: number) =>
-  n > 239
-    ? '稍后'
-    : n >= 60
-      ? Math.floor(n / 60) + ' 分 ' + Math.floor(n % 60) + ' 秒'
-      : Math.ceil(n) + ' 秒'
 const touch = matchMedia('(pointer:coarse)').matches
 const el = (id: string) => document.getElementById(id)!
 export function publicTransport(
@@ -36,22 +32,22 @@ export function publicTransport(
   const sim = service(net, clear),
     v = drive.state
   let ride: Coach | undefined, requested: Platform | undefined, waiting: Platform | undefined
+  let transfer: Transfer | undefined
+  const guide = busGuide(sim, plan, cross, cancel)
   let rate = 1,
-    eta = 0,
-    check = -1,
-    seen: Platform | undefined,
     wasHere: Platform | undefined
   function reset() {
     document.body.classList.remove('on-bus')
     el('skyCity').textContent = '鸟瞰'
     rate = 1
     ride = undefined
+    transfer = undefined
     waiting = undefined
     requested = undefined
     wasHere = undefined
-    check = -1
+    guide.hide()
   }
-  function walk(stop: Platform) {
+  function walk(stop: Platform, keep?: Transfer) {
     const { x, z, a } = stop.pos
     for (const dynamic of [true, false])
       for (const offset of [0, -0.7, 0.6, -1.3, -1.9, -2.6]) {
@@ -64,6 +60,7 @@ export function publicTransport(
         v.first = true
         cam.reset()
         reset()
+        transfer = keep
         ui.arrive()
         ui.save()
         return true
@@ -75,11 +72,17 @@ export function publicTransport(
     if (!ride) return
     const stop = ride.stop
     if (stop) {
-      if (walk(stop)) {
+      const change = transfer?.via === stop ? transfer : undefined
+      if (walk(stop, change)) {
         ui.ding()
-        ui.toast(stop.name + ' · 已下车')
+        ui.toast(
+          change
+            ? '白马公园 · 到对侧换乘 ' + change.line.no + ' 前往' + change.end.name
+            : stop.name + ' · 已下车',
+        )
       }
     } else {
+      transfer = undefined
       requested = requested ? undefined : nextStop(ride)
       ui.toast(requested ? '已预约在' + requested.name + '下车' : '已取消下车预约')
     }
@@ -89,10 +92,13 @@ export function publicTransport(
       ui.toast('车门已关闭，请候下一班')
       return
     }
+    const onward =
+      transfer?.line === bus.route && transfer.platform === bus.stop ? transfer.end : undefined
     reset()
     drive.stop()
     cam.reset()
     ride = bus
+    requested = onward
     wasHere = bus.stop
     // Persist the safe boarding point even when the player boarded from
     // the far edge of the interaction radius, before the first autosave.
@@ -101,23 +107,44 @@ export function publicTransport(
     el('skyCity').textContent = '镜头'
     v.first = true
     v.pitch = -0.055
-    v.look = -0.06
+    v.look = 0.195
     ui.arrive()
     ui.save()
     ui.ding()
-    ui.toast(touch ? '已上车 · 点公交选择下车站' : '已上车 · C 切换视角 · J 选下车站')
+    ui.toast(
+      onward
+        ? '换乘成功 · 已预约在' + onward.name + '下车'
+        : touch
+          ? '已上车 · 点公交选择下车站'
+          : '已上车 · C 切换视角 · J 选下车站',
+    )
   }
-  function interact() {
+  function cancel() {
+    transfer = undefined
+    requested = undefined
+    waiting = undefined
+    rate = 1
+    guide.hide()
+    ui.toast('换乘预约已取消')
+  }
+  function cross(): void {
+    if (!transfer || ride) return
+    if (sim.platform(s.person)?.stop === transfer.platform) return interact()
+    if (walk(transfer.platform, transfer))
+      ui.toast(transfer.line.no + ' · ' + (touch ? '点下方按钮候车或上车' : '按 E 候车或上车'))
+  }
+  function interact(): void {
     if (ride) return leave()
     const here = sim.platform(s.person)
     if (!here) return
+    if (transfer && here.stop === transfer.via) return cross()
     const bus = sim.approaching(here.route, here.stop)
     if (bus.stop === here.stop && bus.remain > 0.55) return board(bus)
     if (waiting) {
       waiting = undefined
       rate = 1
     } else {
-      if (!walk(here.stop)) return
+      if (!walk(here.stop, transfer?.platform === here.stop ? transfer : undefined)) return
       waiting = here.stop
       rate = 16
       ui.toast(touch ? '加速候车 · 再点一次取消' : '加速候车 · 走开或再按 E 取消')
@@ -129,9 +156,76 @@ export function publicTransport(
     ui.toast(rate === 1 ? '正常速度' : '行车 ×' + rate + ' · 到站自动减速')
   }
   function etaLabel(route: Route, stop: Platform) {
-    const b = sim.approaching(route, stop)
-    if (b.stop === stop) return b.remain > 0.55 ? '停靠中' : '即将发车'
-    return '约 ' + seconds(arrival(b, stop, ui.time()))
+    return atStop(sim, route, stop).status
+  }
+  function plan() {
+    if (!ride) return
+    const change = connection(sim, ride)
+    if (!change) return
+    const { via, line, platform, targets } = change
+    const count = stopsTo(ride, via)
+    const timing = count
+      ? '还有 ' + count + ' 站 · 约 ' + duration(sim.estimate(ride, via))
+      : '本站下车'
+    const distanceText = metres(distance(via.pos, platform.pos))
+    ui.panel(
+      'transit',
+      '<section class="connection" style="--line:' +
+        line.color +
+        '">' +
+        '<header><h2>白马公园换乘</h2><button id="close">关闭</button></header>' +
+        '<section class="connectionLeg"><b style="background:' +
+        ride.route.color +
+        '">' +
+        ride.route.no +
+        '</b><strong>白马公园</strong><time>' +
+        timing +
+        '</time></section>' +
+        '<p class="connectionWalk">换到对侧站台 · 相距 ' +
+        distanceText +
+        '</p>' +
+        '<section class="connectionLeg"><b>' +
+        line.no +
+        '</b><strong>' +
+        line.name +
+        '</strong><time>选择目的地</time></section>' +
+        '<main>' +
+        targets
+          .map(
+            (stop, i) =>
+              '<button data-connect="' +
+              i +
+              '" class="trStop" aria-pressed="' +
+              (stop === transfer?.end) +
+              '"><span>' +
+              (i + 1) +
+              '</span><strong>' +
+              stop.name +
+              '</strong><time>乘 ' +
+              (i + 1) +
+              ' 站</time><b>' +
+              (stop === transfer?.end ? '取消预约' : '预约换乘') +
+              '</b></button>',
+          )
+          .join('') +
+        '</main>' +
+        '<footer>两段都自动下车，换乘时由你选择步行或直接到站台。</footer>' +
+        '<button id="backToLine">返回 ' +
+        ride.route.no +
+        ' 站表</button></section>',
+    )
+    el('backToLine').onclick = () => open()
+    document.querySelectorAll<HTMLButtonElement>('[data-connect]').forEach((button, i) => {
+      button.onclick = () => {
+        ui.close()
+        const end = targets[i]
+        if (end === transfer?.end) return cancel()
+        transfer = { via, line, platform, end }
+        requested = via
+        if (ride?.stop === via) return leave()
+        ui.toast('白马公园换 ' + line.no + ' · 前往' + end.name)
+      }
+    })
   }
   function open(tab?: Route) {
     if (s.mode !== 'walk') {
@@ -141,17 +235,22 @@ export function publicTransport(
     const here = sim.platform(s.person, Infinity)!
     const r = ride?.route || tab || here.route
     const near = closest(r, s.person)
+    if (ride) sim.estimate(ride, nextStop(ride), true)
     const station = (st: Platform, i: number) => {
       const here = ride ? ride.stop === st : st === near && distance(st.pos, s.person) < 4.7
-      const info = ride
-        ? here
-          ? '已到站'
-          : requested === st
-            ? '已预约'
+      const info = ride ? (here ? '已到站' : '约 ' + duration(sim.estimate(ride, st))) : etaLabel(r, st)
+      const note =
+        ride && !here
+          ? requested === st
+            ? transfer
+              ? '换乘'
+              : '已预约'
             : nextStop(ride) === st
               ? '下一站'
               : ''
-        : etaLabel(r, st)
+          : st.id === 'park'
+            ? '换乘'
+            : ''
       const label = ride
         ? here
           ? '下车'
@@ -170,7 +269,7 @@ export function publicTransport(
         String(i + 1).padStart(2, '0') +
         '</span><strong>' +
         st.name +
-        (st.id === 'park' ? '<small>换乘</small>' : '') +
+        (note ? '<small>' + note + '</small>' : '') +
         '</strong><time>' +
         info +
         '</time><b>' +
@@ -197,7 +296,21 @@ export function publicTransport(
               '</button>',
           )
           .join('') +
-        '</nav><p>' +
+        '</nav>' +
+        (ride
+          ? '<button id="planChange">' +
+            (transfer
+              ? '白马公园换 ' + transfer.line.no + ' 至' + transfer.end.name + ' · 修改'
+              : '预约换乘 · 白马公园') +
+            ' →</button>'
+          : transfer
+            ? '<button id="cancelChange">取消换乘 · ' +
+              transfer.line.no +
+              ' 至' +
+              transfer.end.name +
+              '</button>'
+            : '') +
+        '<p>' +
         (ride
           ? '选择下车站，抵达时自动下车。'
           : touch
@@ -209,6 +322,12 @@ export function publicTransport(
         (r.length / 1000).toFixed(1) +
         ' km / 圈</footer></section>',
     )
+    if (ride) el('planChange').onclick = plan
+    else if (transfer)
+      el('cancelChange').onclick = () => {
+        ui.close()
+        cancel()
+      }
     document
       .querySelectorAll<HTMLButtonElement>('[data-line]')
       .forEach((o, i) => (o.onclick = () => open(sim.routes[i])))
@@ -219,17 +338,19 @@ export function publicTransport(
           const st = r.stops[i]
           if (ride) {
             if (ride.stop === st) return leave()
+            transfer = undefined
             requested = requested === st ? undefined : st
             ui.toast(requested ? st.name + ' · 已预约下车' : '已取消预约')
             return
           }
           if (distance(s.person, st.pos) < 4.7) interact()
-          else if (walk(st))
+          else if (walk(st, transfer?.platform === st ? transfer : undefined))
             ui.toast(r.no + '  ' + st.name + (touch ? ' · 点下方按钮候车或上车' : ' · 按 E 候车或上车'))
         }),
     )
   }
   function tick(t: number, dt: number) {
+    if (!ride && transfer && distance(s.person, transfer.platform.pos) > 55) cancel()
     if (waiting && distance(s.person, waiting.pos) > 4.7) {
       rate = 1
       waiting = undefined
@@ -269,6 +390,7 @@ export function publicTransport(
   }
   function hud() {
     const b = ride
+    guide.show(b, requested, transfer, s.person, waiting)
     if (b) {
       const st = b.stop ?? nextStop(b)
       el('loc').innerText =
@@ -277,7 +399,7 @@ export function publicTransport(
         (b.stop ? '到站 ' : '下一站 ') +
         st.name +
         '　' +
-        (b.stop ? seconds(b.remain) : Math.round(b.speed * 3.6) + ' km/h') +
+        (b.stop ? duration(b.remain) : Math.round(b.speed * 3.6) + ' km/h') +
         '　乘客 ' +
         (onboard(b) + 1) +
         ' 人'
@@ -295,22 +417,22 @@ export function publicTransport(
     if (s.mode !== 'walk') return
     const here = sim.platform(s.person)
     if (!here) return
-    const { route, stop } = here,
-      bus = sim.approaching(route, stop)
-    if (stop !== seen || check < ui.time() || check > ui.time() + 2) {
-      eta = ui.time() + arrival(bus, stop, ui.time())
-      check = ui.time() + 1.3
-      seen = stop
+    const { route, stop } = here
+    if (transfer && stop === transfer.via) {
+      el('prompt').textContent = 'E　到对侧 ' + transfer.line.no + ' 站台'
+      el('prompt').hidden = false
+      return
     }
+    const { first: bus, status } = atStop(sim, route, stop)
     el('prompt').textContent =
       'E　' +
       route.no +
       '　' +
       (bus.stop === stop && bus.remain > 0.55
-        ? '上车 · ' + seconds(bus.remain)
+        ? '上车 · ' + duration(bus.remain)
         : waiting
           ? '取消加速候车'
-          : '加速候车 · ' + seconds(Math.max(0.1, eta - ui.time())))
+          : '加速候车 · ' + status)
     el('prompt').hidden = false
   }
   function camera() {
@@ -345,6 +467,9 @@ export function publicTransport(
     },
     get requested() {
       return requested
+    },
+    get transfer() {
+      return transfer
     },
   }
 }

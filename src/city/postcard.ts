@@ -27,6 +27,7 @@ const captions: Record<string, string> = {
   expo: '胡柚花开',
   lize: '马车弄的天井',
   library: '人民路书香',
+  aifei: '白马夜宿',
   citrus: '老城柚香',
   huoran: '亭下听风',
   academy: '竹篱墨香',

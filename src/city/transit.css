@@ -7,6 +7,8 @@
 .transit article {
   width: min(492px, 94vw);
   padding: 22px 25px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
 }
 .transit header,
 .transit nav {
@@ -145,7 +147,161 @@
 .on-bus #touch {
   display: none;
 }
+#rideGuide {
+  position: absolute;
+  left: 28px;
+  top: 78px;
+  width: min(343px, 94vw);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 17px;
+  border: 1px solid #fffbeb42;
+  border-radius: 17px;
+  background: #102822df;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 3px 14px #14251f1e;
+  font-size: 14px;
+}
+#rideGuide div {
+  flex: 1;
+  min-width: 0;
+}
+#rideGuide section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#rideGuide section b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+#rideGuide i {
+  flex: 1;
+  position: relative;
+  height: 4px;
+  background: #b7d9cd52;
+  border-radius: 3px;
+}
+#rideGuide u {
+  display: block;
+  position: relative;
+  height: 100%;
+  background: #9fdec0;
+  border-radius: 3px;
+}
+#rideGuide u::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  top: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffcf81;
+  box-shadow: 0 0 0 2px #46331964;
+}
+#rideGuide small {
+  display: block;
+  font-size: 12px;
+  color: #c7e0d4;
+  margin-top: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#rideGuide button {
+  align-self: stretch;
+  min-width: 54px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: #e7f1df;
+  color: #214236;
+  font-size: 13px;
+  font-weight: 600;
+}
+#rideGuide [data-cancel] {
+  font-size: 22px;
+  color: #f1efe0;
+  background: transparent;
+  padding: 2px;
+  min-width: 28px;
+}
+#rideGuide button:hover {
+  background: #ffe4a6;
+  color: #472f1b;
+}
+.transit #planChange,
+.transit #cancelChange,
+.transit #backToLine {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.transit #planChange,
+.transit #backToLine {
+  background: #dfeae1;
+  color: #234c3f;
+}
+.transit #planChange:hover,
+.transit #backToLine:hover {
+  background: #c5dfcf;
+}
+.transit .connectionLeg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.transit .connectionLeg b {
+  display: inline-block;
+  padding: 6px 11px;
+  background: var(--line);
+  color: #fff;
+  border-radius: 9px;
+}
+.transit .connectionLeg time {
+  margin-left: auto;
+}
+.transit .connectionWalk {
+  margin: 5px 0 5px 20px;
+  border-left: 2px dashed #628471;
+  padding: 8px 0 8px 32px;
+}
+.transit .connection main {
+  margin-top: 14px;
+}
+.transit .trStop[aria-pressed='true'] b {
+  background: #9f4b27;
+}
+.transit time,
+.transit .trStop strong {
+  white-space: nowrap;
+}
 @media (pointer: coarse), (max-width: 760px) {
+  #rideGuide {
+    top: 59px;
+    left: 12px;
+    padding: 9px 11px;
+    gap: 10px;
+    font-size: 13px;
+    width: min(309px, 95vw);
+    border-radius: 14px;
+  }
+  #rideGuide small {
+    font-size: 11px;
+  }
+  #rideGuide button {
+    min-width: 48px;
+    font-size: 12px;
+  }
+  .on-bus #bag,
+  .bus-change #bag {
+    left: auto;
+    right: 14px;
+    top: 60px;
+  }
   .on-bus #nav {
     display: block;
     position: absolute;
@@ -157,5 +313,73 @@
   }
   .on-bus #prompt {
     bottom: 21vh;
+  }
+}
+@media (max-width: 600px) {
+  #rideGuide {
+    top: 103px;
+  }
+  .on-bus #bag,
+  .bus-change #bag {
+    top: 14px;
+    right: 12px;
+  }
+  .on-bus #loc {
+    font-size: 11px;
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+}
+@media (max-width: 385px) {
+  .transit .trStop small {
+    display: none;
+  }
+  .on-bus #bag,
+  .bus-change #bag {
+    font-size: 10px;
+    padding: 9px 7px;
+  }
+  .on-bus #loc {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (min-width: 660px) {
+  .transit article {
+    width: min(748px, 96vw);
+  }
+  .transit article > section {
+    display: grid;
+    grid-template-columns: minmax(258px, 0.85fr) minmax(300px, 1.15fr);
+    column-gap: 24px;
+    align-items: center;
+  }
+  .transit article > section > :not(main) {
+    grid-column: 1;
+  }
+  .transit article > section > main {
+    grid-column: 2;
+    grid-row: 1/9;
+    margin: 0;
+  }
+  .transit header {
+    margin-bottom: 6px;
+  }
+  .transit p {
+    margin: 8px 0 0;
+  }
+  .transit .connectionLeg {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .transit .connectionLeg b {
+    padding: 5px 8px;
+  }
+  .transit .connectionWalk {
+    margin: 0 0 0 15px;
+    padding: 6px 0 6px 24px;
+  }
+  #dialog.transit footer {
+    font-size: 11px;
+    margin-top: 6px;
   }
 }

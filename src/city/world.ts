@@ -142,7 +142,7 @@ export function buildWorld(net: Network) {
     if (net.dajie.get(l)?.round) cornerBody(l)
     else if (slot === undefined) block(x, z, l[3], l[4], l[5], l[2])
     else oldShopBody(l, slot)
-    chunk(x, z).lots.push({ l, i })
+    chunk(x, z).lots.push({ l, i: net.facadeIds[i] })
   })
   const map = new Map<number, typeof barriers>()
   function register(from: number) {
@@ -227,6 +227,7 @@ export function buildWorld(net: Network) {
             'dechuan',
             'sedan',
             'library',
+            'aifei',
             'citrus',
             'expo',
           ].some((key) => {
@@ -236,6 +237,7 @@ export function buildWorld(net: Network) {
               dz = p.z - place.z
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
+            if (key === 'aifei') return Math.abs(side) < 27 && Math.abs(forward) < 10
             if (key === 'mall') return Math.abs(side) < 24 && Math.abs(forward) < 19
             if (key === 'tangxi') return Math.abs(side) < 17 && Math.abs(forward) < 42
             if (key === 'station') return Math.abs(side) < 45 && forward > -18 && forward < 52

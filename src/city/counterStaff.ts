@@ -6,7 +6,13 @@ import { local, type Network } from './network'
 // Standing characters have fixed foot contacts. Only their attention, hands and
 // upper bodies follow the player, so the solid footprint stays behind the desk.
 export function counterStaff(town: T.Group, net: Network) {
-  function station(id: 'citrus' | 'library', u: number, v: number, turn: number, seed: number) {
+  function station(
+    id: 'citrus' | 'library' | 'aifei',
+    u: number,
+    v: number,
+    turn: number,
+    seed: number,
+  ) {
     const site = net.sites[id]
     if (!site) return () => {}
     const p = local(site.x, site.z, site.a, u, v),
@@ -28,7 +34,7 @@ export function counterStaff(town: T.Group, net: Network) {
         return
       }
       if (!person) {
-        person = rig(seed, fruit ? 'clerk' : 'resident')
+        person = rig(seed, fruit || id === 'aifei' ? 'clerk' : 'resident')
         person.root.position.set(p.x, net.y(p.x, p.z), p.z)
         person.root.rotation.y = yaw
         contact(person.root, 0, 0, 0.38, 0.34)
@@ -64,10 +70,12 @@ export function counterStaff(town: T.Group, net: Network) {
       )
     }
   }
+  const desk = station('aifei', 9.833, 1.996, Math.PI / 2, 87)
   const fruit = station('citrus', -1.034, -5.582, Math.PI, 43)
   const books = station('library', 3.296, -7.041, Math.PI / 2, 55)
   return (t: number, dt: number, p: { x: number; z: number }) => {
     fruit(t, dt, p)
     books(t, dt, p)
+    desk(t, dt, p)
   }
 }

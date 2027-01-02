@@ -8,6 +8,16 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 夜宿白马路，穿过书屋到后堂
+
+- [从白马路 76 幢出发](https://sadlywo.github.io/changshan-explorer/?spot=aifei)。进酒店大堂，沿书架左边的楼梯上二楼，走进客房按 **E** 休息。从窗前能看回白马路。出门还可以进绿篷杂货铺和红框茶礼店。
+- [从观澜门出发](https://sadlywo.github.io/changshan-explorer/?spot=beimen)。在南孔书屋穿过书架，走上三级石阶。后堂里有读书席、折纸蝴蝶和可翻阅的《常山街角手记》。
+- 在 B1 车上按 **J** 选择 B2 沿线的目的地。到白马公园下车，去对面站台上车，第二程会自动接上。车内站表显示各站预计到达时间，实际用时随路况变化。
+
+[![白马路酒店和邻铺实机](docs/screens/baima-inn.jpg)](docs/screens/baima-inn.jpg)
+
+[白马路实景依据](docs/白马路76幢.md)　·　[北门书屋实机](docs/screens/north-rooms.jpg)　·　[换乘演示](docs/screens/bus-change.jpg)　·　[人物近景前后对照](docs/screens/portrait-natural.jpg)
+
 ## 进屋试笔、看书、买胡柚
 
 | 出发点 | 进门后按 **E** 或点底部提示 |
@@ -133,7 +143,7 @@
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-公开版设有 35 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 36 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -213,7 +223,7 @@ npm run test:perf
 - 城区版的路径检查验证两套路网、三种碰撞范围和 102 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 34 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 25 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。导出器把窗格、招牌和瓦片对应的贴图位置写进每个面的 UV。重载时检查图块范围，防止编号被误读为颜色。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 35 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 26 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。导出器把窗格、招牌和瓦片对应的贴图位置写进每个面的 UV。重载时检查图块范围，防止编号被误读为颜色。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

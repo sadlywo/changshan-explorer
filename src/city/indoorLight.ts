@@ -77,6 +77,19 @@ export function interiorLights(town: T.Group, net: Network) {
     add(beimen, 7.02, 2.88, z, 16)
     add(beimen, 9.35, 2.72, z, 9)
   }
+  add(beimen, 13.1, 3.16, -1.43, 11.5, 5.4)
+  add(beimen, 17.42, 3.1, -1.77, 14, 5.9)
+  add(beimen, 15.36, 2.89, 0.43, 7.3, 4.31)
+  const inn = net.sites.aifei
+  if (inn) {
+    for (const u of [4, 7.76]) for (const v of [0.2, 3.4]) add(inn, u, 3.28, v, 16.9, 6.72)
+    for (const u of [-3.55, 16.43, 19.28]) for (const v of [0.19, 3.68]) add(inn, u, 2.65, v, 8)
+    for (const u of [-13.1, -7.72]) for (const v of [0.3, 3.88]) add(inn, u, 7.13, v, 10.8, 6.1)
+    for (const u of [-14, -9, -5]) add(inn, u, 7.14, -3.26, 7.1)
+    add(inn, 4.73, 3.009, 6.495, 11.4, 5.2)
+    add(inn, -1.5, 5.15, -3.4, 12)
+    add(inn, 3.42, 3.46, -2.7, 10)
+  }
   add(beimen, -6.07, 2.9, 0, 8)
   add(beimen, -8.26, 3.08, -5.12, 18)
   add(beimen, -9.0, 3.05, -9.82, 16)

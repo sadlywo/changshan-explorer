@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pupilScale } from './fabric'
+import { irisCenter, pupilScale } from './fabric'
 
 export type Span = { start: number; end: number }
 
@@ -71,7 +71,9 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
     lastSmile = -1,
     lastBrow = -1,
     lastX = 0,
-    lastY = 0
+    lastY = 0,
+    aperture = 1,
+    previousAperture = 1
   const from = new T.Vector3(),
     to = new T.Vector3()
   // WebGL uploads the changed ranges at the next render. Invisible actors,
@@ -111,17 +113,28 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
         1.89,
       )
     }
-    if (Math.abs(lastX - x) + Math.abs(lastY - y) < 0.032) return
+    const open = span ? aperture : mesh.scale.y
+    if (Math.abs(lastX - x) + Math.abs(lastY - y) < 0.032 && Math.abs(open - previousAperture) < 0.006)
+      return
+    previousAperture = open
+    // Close from the top, clipping the iris at a constant physical radius.
+    // The skin carries a curved lash shadow for full closure.
+    const dy = (y - (span ? 1.96 : 0) * (1 - open)) * pupilScale[1]
     lastX = x
     lastY = y
     for (const { start, rest } of eyes) {
       for (let j = 0; j < rest.length; j += 2)
-        uv.setXY(start + j / 2, rest[j] + x * pupilScale[0], rest[j + 1] + y * pupilScale[1])
+        uv.setXY(
+          start + j / 2,
+          rest[j] + x * pupilScale[0],
+          irisCenter + (rest[j + 1] - irisCenter) * open + dy,
+        )
       uv.addUpdateRange(start * 2, rest.length)
     }
     uv.needsUpdate = true
   }
-  return (t: number) => {
+  return (t: number, opening = 1) => {
     clock = t
+    aperture = opening
   }
 }

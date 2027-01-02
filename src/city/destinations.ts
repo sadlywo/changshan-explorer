@@ -174,4 +174,14 @@ export const destinations: Destination[] = [
     fov: 53,
     stamp: [0, 8.4, 1.76],
   },
+  {
+    key: 'aifei',
+    name: '白马路艾扉酒店',
+    note: '从铜色雨棚下进大堂，左后方上楼可到客房和洗衣房',
+    arrival: [4.84, 6.94, 0.118],
+    eye: [-2.2, 2.32, 22.85],
+    look: [3.91, 6.532, 4.9],
+    fov: 56,
+    stamp: [4.84, 6.94, 1.195],
+  },
 ]

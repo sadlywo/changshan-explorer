@@ -398,13 +398,14 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 35)
+  assert.equal(net.stops.length, 36)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
     [20, '邮政钟楼'],
     [21, '百货大楼'],
     [34, '大街花轿行'],
+    [35, '白马路艾扉酒店'],
   ]) {
     const q = net.stops[i]
     assert.equal(q.name, name)
@@ -421,7 +422,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
 
 test('精修地标可从街面抵达，明信片点位显示建筑名', () => {
   const net = new Network(district)
-  assert.equal(net.extraStops.size, 16)
+  assert.equal(net.extraStops.size, 17)
   assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
   for (const {
     key,
@@ -563,4 +564,30 @@ test('胡柚过秤与早餐共用余额，拒绝重复付款，旧档和新档�
   assert.equal(buyFruit(s, 1, 2), '零钱不足')
   assert.equal(s.money, 2)
   assert.equal(s.bag[0].count, 3)
+})
+
+test('白马路街面替换不改变其他建筑的贴图种子，旅店楼梯逐级连通', () => {
+  const before = dajieBlock(district).data,
+    net = new Network(district)
+  assert.equal(before.buildings.length - net.data.buildings.length, 4)
+  net.data.buildings.forEach((lot, i) => assert.deepEqual(lot, before.buildings[net.facadeIds[i]]))
+  assert.equal(new Network(net.data).data.places.filter(([id]) => id === 'aifei').length, 1)
+  const { x, z, a } = net.sites.aifei
+  for (let i = 0; i <= 24; i++) {
+    const p = local(x, z, a, 1.8 - (6.96 * i) / 24, -3.32)
+    assert.ok(net.indoors(p.x, p.z))
+    assert.ok(Math.abs(net.y(p.x, p.z) - (0.188 + (4.36 * i) / 24)) < 0.0001)
+  }
+  for (const [u, part] of [
+    [-12.08, '洗衣房'],
+    [-9.5, '201 室'],
+    [-3.6, '街角杂货'],
+    [4.84, '大堂'],
+    [18, '柚香茶礼'],
+  ]) {
+    const p = local(x, z, a, u, 3.1),
+      street = local(x, z, a, u, 6.1)
+    assert.ok(net.recordAt(p.x, p.z).name.endsWith(part))
+    assert.ok(!net.indoors(street.x, street.z))
+  }
 })
