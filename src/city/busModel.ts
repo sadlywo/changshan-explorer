@@ -4,7 +4,8 @@ import { light, sign, canvas } from '../world/materials'
 import { rig } from '../vehicles/person'
 import { local, type Network } from './network'
 import { distance, type Route } from './busRoute'
-import { nextStop, type Coach, type Service, type Disc } from './busService'
+import { dwell, nextStop, type Coach, type Service, type Disc } from './busService'
+import { passengerScene, throughSeats } from './busPassengers'
 import type { Pose } from '../save/game'
 const rubber = '#182427',
   ivory = '#f3f1e4',
@@ -82,6 +83,7 @@ export function busModel(route: Route, seed: number) {
     color = route.color
   root.name = route.no + ' · ' + route.name
   const doorParts: T.Group[] = [],
+    steps: T.Group[] = [],
     wheels: T.Group[] = []
   const seats = new T.Group()
   seats.name = '内饰及乘客'
@@ -114,6 +116,17 @@ export function busModel(route: Route, seed: number) {
   sidePanel(3.74, 3.93, 1)
   b.panel(1.19, 1.078, 1.199, 1.67, 0.334, sign('常 山 公 交', ivory, color, 5))
   for (const x of [3.185, -0.85]) {
+    const step = new T.Group(),
+      stair = new Batch(step)
+    steps.push(step)
+    root.add(step)
+    stair.box(x, 0.249, 1.02, 0.95, 0.068, 0.282, rubber)
+    stair.box(x, 0.275, 1.147, 0.95, 0.022, 0.038, saffron)
+    stair.finish()
+    inside.pole(x + (x > 0 ? -0.414 : 0.414), 1.342, 1.029, 0.042, 1.285, saffron)
+    for (const h of [0.736, 1.974])
+      inside.box(x + (x > 0 ? -0.487 : 0.487), h, 1.029, 0.156, 0.04, 0.04, saffron)
+    b.panel(x, 2.756, 1.211, 0.96, 0.192, sign(x > 0 ? '上车  ↑' : '下车  ↓', rubber, ivory, 5))
     b.box(x, 2.766, 1.16, 1.15, 0.254, 0.085, rubber)
     b.box(x, 0.46, 1.17, 1.14, 0.083, 0.271, saffron)
     b.box(x, 0.606, 1.15, 1.14, 0.137, 0.109, rubber)
@@ -215,10 +228,10 @@ export function busModel(route: Route, seed: number) {
     inside.box(x, y, z, 0.471, 0.127, 0.446, driver ? rubber : '#296997')
     inside.box(x - 0.207, y + 0.281, z, 0.095, 0.631, 0.45, driver ? rubber : '#296997', 0, 0, 0.132)
     inside.box(x - 0.249, y + 0.58, z, 0.116, 0.063, 0.439, driver ? rubber : saffron)
-    if (!driver && index % 4 !== seed % 4) return
+    if (!driver && !throughSeats.includes(index)) return
     const person = rig(
       index + seed * 9 + 29,
-      driver ? 'driver' : index % 3 === 2 ? 'elder' : 'resident',
+      driver ? 'driver' : index % 3 === 2 ? 'elder' : 'commuter',
     )
     person.pose([0, 1.29, 0], 0.031, driver ? 0 : 0.27 * ((index % 3) - 1), (i) => [
       [i * 0.11, 0.839, -0.394],
@@ -254,7 +267,8 @@ export function busModel(route: Route, seed: number) {
       root.rotation.y = bus.a
       seats.visible = range < 62
       brakes.visible = bus.brake
-      const f = Math.min(1, bus.remain * 1.8, (12 - bus.remain) * 1.8)
+      const f = Math.min(1, bus.remain * 1.8, (dwell - bus.remain) * 1.8)
+      for (const step of steps) step.position.z = f * 0.412
       doorParts.forEach((p, i) => {
         p.position.x = (i < 2 ? 3.185 : -0.85) + (i % 2 ? 1 : -1) * (0.282 + f * 0.51)
         p.position.z = 1.193 + Math.min(1, f * 5) * 0.138
@@ -278,7 +292,9 @@ export function transitScene(net: Network, town: T.Group, sim: Service, obstacle
   )
   for (const row of shapes) obstacles.push(...row)
   const apron = net.sites.station
+  const passengers = passengerScene(net, town, sim)
   return (p: Pose) => {
+    passengers(p)
     sim.routes.forEach((route, i) => {
       const pool = pools[i]
       let count = 0

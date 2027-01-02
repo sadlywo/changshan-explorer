@@ -6,7 +6,7 @@ export { finishCharacter } from './fabric'
 /** A draped surface through elliptical pattern pieces. Smaller gathers build
  * up where fabric bunches above cuffs, elbows and the waistband. */
 export type Section = [number, number, number, number?, number?, number?]
-export function drape(b: Batch, color: number, rows: Section[], n = 24, phase = 0) {
+export function drape(b: Batch, color: number, rows: Section[], n = 24, phase = 0, openNeck = false) {
   const colors = rows.map((r) => new T.Color(r[5] ?? color))
   const garment = n >= 30
   patch(b, n, rows.length - 1, true, (u, v, tint) => {
@@ -30,20 +30,36 @@ export function drape(b: Batch, color: number, rows: Section[], n = 24, phase = 
       (garment ? 0.15 * Math.exp(-(((cross - 0.91) / 0.16) ** 2)) : 0.03) -
       (garment && y > 0.46 ? 0.26 * cross * (1 - Math.exp(-((y - 0.46) * 17))) : 0)
     tint.copy(colors[j]).multiplyScalar(Math.max(0.37, shade) * (j === 0 ? 0.82 : j === 1 ? 0.92 : 1))
-    return [(w + d) * Math.sin(a), y + fold * 0.72 * Math.sin(diagonal), z - (r + d) * Math.cos(a)]
+    const front = Math.max(0, Math.cos(a))
+    const inset = openNeck ? 0.029 * front ** 2 * T.MathUtils.smoothstep(y, 0.51, 0.565) : 0
+    // Soft contact shade where the arm meets the side seam.
+    const pit = garment ? Math.exp(-(((cross - 0.904) / 0.118) ** 2) - ((y - 0.39) / 0.089) ** 2) : 0
+    const chest = garment ? Math.exp(-(((y - 0.388) / 0.092) ** 2)) * front * cross : 0
+    tint.multiplyScalar(
+      1 -
+        0.37 * pit +
+        chest * (0.21 * Math.cos(112 * y - 4.7 * cross + phase) + 0.17 * Math.sin(53 * y + 13 * cross)),
+    )
+    return [
+      (w + d) * Math.sin(a),
+      y + fold * 0.72 * Math.sin(diagonal) - inset,
+      z - (r + d) * Math.cos(a),
+    ]
   })
 }
 
 export function neck(b: Batch, skin: number) {
   const rings = [
-    [0.537, 0.076, 0.061, 0.008],
-    [0.572, 0.06, 0.053, 0.007],
-    [0.593, 0.05, 0.047, 0.011],
-    [0.609, 0.048, 0.045, 0.011],
-    [0.622, 0.047, 0.046, 0.011],
-    [0.633, 0.047, 0.046, 0.009],
-    [0.65, 0.052, 0.05, 0.007],
-    [0.678, 0.056, 0.052, 0.006],
+    [0.526, 0.098, 0.076, 0.003],
+    [0.546, 0.075, 0.068, 0.005],
+    [0.561, 0.062, 0.059, 0.005],
+    [0.576, 0.052, 0.052, 0.004],
+    [0.594, 0.046, 0.046, 0.004],
+    [0.609, 0.044, 0.045, 0.006],
+    [0.624, 0.044, 0.046, 0.008],
+    [0.637, 0.046, 0.046, 0.009],
+    [0.658, 0.054, 0.051, 0.007],
+    [0.678, 0.057, 0.054, 0.006],
   ]
   patch(
     b,
@@ -53,18 +69,38 @@ export function neck(b: Batch, skin: number) {
     (u, v, tint) => {
       const [y, w, d, z] = rings[Math.round(v * (rings.length - 1))]
       const a = u * Math.PI * 2
-      const tendon = Math.max(0, Math.cos(6 * (Math.abs(a - Math.PI) - 2.63 + v * 0.47)))
-      tint.multiplyScalar(
-        0.94 + 0.086 * tendon - 0.44 * v * v - 0.26 * (1 - v) ** 5 - 0.2 * Math.max(0, Math.cos(a)) * v,
-      )
-      return [(w + 0.002 * tendon) * Math.sin(a), y, z - (d + 0.003 * tendon) * Math.cos(a)]
+      const angle = Math.PI - Math.abs(a - Math.PI)
+      const tendon = Math.exp(-(((angle - (0.47 + 0.88 * v)) / 0.27) ** 2))
+      const throat = Math.exp(-((angle / 0.465) ** 2))
+      const jaw = T.MathUtils.smoothstep(y, 0.572, 0.63)
+      const shade =
+        0.92 -
+        0.36 * jaw -
+        0.22 * Math.exp(-(((angle - 0.57) / 0.35) ** 2)) -
+        0.25 * Math.max(0, Math.cos(a)) * jaw -
+        0.26 * (1 - v) ** 4
+      const hollow = 0.19 * Math.exp(-(((y - 0.561) / 0.018) ** 2) - (angle / 0.39) ** 2)
+      tint.multiplyScalar(shade + 0.18 * tendon - hollow)
+      return [
+        (w + 0.0025 * tendon) * Math.sin(a),
+        y,
+        z - (d + 0.0037 * tendon + 0.0019 * throat) * Math.cos(a),
+      ]
     },
     skin,
     (_, v, p) => [(228 + 2120 * (p[0] + 0.3 * p[2])) / 1024, (7 + v * 68) / 512],
   )
 }
 
-export function sleeve(b: Batch, color: number, length: number, r: number, r2: number, side: number) {
+export function sleeve(
+  b: Batch,
+  color: number,
+  length: number,
+  r: number,
+  r2: number,
+  side: number,
+  shoulder = false,
+) {
   // Rounded sleeve head smoothly blends into the sleeve itself. The arm IK
   // starts inside it rather than at the tip of a visible ball joint.
   const small = r < 0.056
@@ -72,12 +108,12 @@ export function sleeve(b: Batch, color: number, length: number, r: number, r2: n
     b,
     color,
     [
-      [-r * 0.88, 0.0002, 0.0002],
-      [-r * 0.86, r * 0.19, r * 0.19],
-      [-r * 0.74, r * 0.57, r * 0.6],
-      [-r * 0.48, r * 0.85, r * 0.88, 0, 0.001],
-      [0, r * 0.983, r, 0, 0.001],
-      [length * 0.18, r * 1.05, r * 1.07, 0, 0.0012],
+      [-r * (shoulder ? 1.1 : 0.88), 0.0002, 0.0002],
+      [-r * (shoulder ? 1.02 : 0.86), r * 0.19, r * 0.19],
+      [-r * (shoulder ? 0.83 : 0.74), r * (shoulder ? 0.44 : 0.57), r * 0.6],
+      [-r * 0.48, r * (shoulder ? 0.69 : 0.85), r * 0.88, 0, 0.001],
+      [0, r * (shoulder ? 0.87 : 0.983), r, 0, 0.001],
+      [length * 0.18, r * (shoulder ? 1 : 1.05), r * 1.07, 0, shoulder ? 0.0025 : 0.0012],
       [length * 0.32, r * 0.97 + r2 * 0.05, r * 0.97 + r2 * 0.06, 0, 0.003],
       [length * 0.48, r * 0.71 + r2 * 0.28, r * 0.68 + r2 * 0.32, 0, 0.002],
       [length * 0.58, r * 0.45 + r2 * 0.55, r * 0.47 + r2 * 0.53, 0, 0.004],

@@ -1,4 +1,5 @@
 import { local, type Network } from './network'
+import { onboard } from './busPassengers'
 import { arrival, service, nextStop, type Coach, closest } from './busService'
 import { distance, type Platform, type Route } from './busRoute'
 import type { makeDrive } from '../player/move'
@@ -93,12 +94,16 @@ export function publicTransport(
     cam.reset()
     ride = bus
     wasHere = bus.stop
+    // Persist the safe boarding point even when the player boarded from
+    // the far edge of the interaction radius, before the first autosave.
+    s.person = { ...bus.stop.pos }
     document.body.classList.add('on-bus')
     el('skyCity').textContent = '镜头'
     v.first = true
     v.pitch = -0.055
     v.look = -0.06
     ui.arrive()
+    ui.save()
     ui.ding()
     ui.toast(touch ? '已上车 · 点公交选择下车站' : '已上车 · C 切换视角 · J 选下车站')
   }
@@ -272,7 +277,10 @@ export function publicTransport(
         (b.stop ? '到站 ' : '下一站 ') +
         st.name +
         '　' +
-        (b.stop ? seconds(b.remain) : Math.round(b.speed * 3.6) + ' km/h')
+        (b.stop ? seconds(b.remain) : Math.round(b.speed * 3.6) + ' km/h') +
+        '　乘客 ' +
+        (onboard(b) + 1) +
+        ' 人'
       el('prompt').textContent =
         'E　' +
         (b.stop
@@ -311,7 +319,7 @@ export function publicTransport(
       dx = Math.cos(a),
       dz = -Math.sin(a)
     if (v.first) {
-      const seat = local(b.x, b.z, b.a, 0.533, 0.095)
+      const seat = local(b.x, b.z, b.a, 0.41, 0.336)
       cam.set([seat.x, 2.112, seat.z], [seat.x + dx, 2.112 + Math.tan(v.pitch), seat.z + dz], 78)
     } else
       cam.set(

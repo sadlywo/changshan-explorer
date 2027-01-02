@@ -70,6 +70,24 @@ export function deliver(s: State, o: Order) {
   s.served++
   return ''
 }
+// The display, receipt, and wallet all use the same whole-yuan price.
+export const fruitGrams = 300
+export function fruitQuote(qty: number) {
+  const perKg = 10
+  const kg = (qty * fruitGrams) / 1000
+  return { kg, perKg, total: Math.round(kg * perKg) }
+}
+export function buyFruit(s: State, qty: number, ticket: number) {
+  if (!Number.isInteger(qty) || qty < 1 || qty > 5 || s.served !== ticket) return '订单已失效'
+  const { total } = fruitQuote(qty)
+  if (s.money < total) return '零钱不足'
+  s.money -= total
+  const fruit = s.bag.find((item) => item.name === '常山胡柚')
+  if (fruit) fruit.count += qty
+  else s.bag.push({ name: '常山胡柚', count: qty })
+  s.served++
+  return ''
+}
 export function decode(raw: string | null) {
   try {
     const s = JSON.parse(raw || '{}'),
@@ -88,7 +106,7 @@ export function decode(raw: string | null) {
           typeof i.name !== 'string' ||
           !Number.isInteger(i.count) ||
           i.count <= 0 ||
-          !['辣包子', '鲜肉包', '微辣夹饼', '不辣夹饼', '加辣夹饼'].includes(i.name),
+          !['辣包子', '鲜肉包', '微辣夹饼', '不辣夹饼', '加辣夹饼', '常山胡柚'].includes(i.name),
       )
     )
       throw Error()

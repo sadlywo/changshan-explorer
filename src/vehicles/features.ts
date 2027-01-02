@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch, type V } from './geometry'
-import { complexion, eyeAtlas, finishCharacter } from './fabric'
+import { complexion, eyeAtlas, finishCharacter, skinTone } from './fabric'
 import { faceAnimation, type Span } from './expression'
 import { mm, patch, sweep } from './sculpt'
 
@@ -8,15 +8,15 @@ import { mm, patch, sweep } from './sculpt'
 // cheek flattening in the local space of the head. Eyes pivot at 72 mm.
 const skull = [
   [-34, 4, 8, -56, 0],
-  [-31, 20, 24, -50, 0.09],
-  [-25, 34, 41, -40, 0.18],
-  [-17, 44, 54, -31, 0.23],
-  [-10, 51, 62, -23, 0.26],
-  [-4, 56, 70, -16, 0.28],
-  [5, 59, 77, -13, 0.27],
-  [12, 61, 80, -11, 0.27],
-  [22, 64, 84, -6, 0.29],
-  [33, 67, 87, -2, 0.36],
+  [-31, 19, 24, -50, 0.09],
+  [-25, 31, 41, -40, 0.18],
+  [-17, 41, 54, -31, 0.23],
+  [-10, 47, 62, -23, 0.26],
+  [-4, 51, 70, -16, 0.28],
+  [5, 55.5, 77, -13, 0.27],
+  [12, 58.6, 80, -11, 0.27],
+  [22, 62.2, 84, -6, 0.29],
+  [33, 66, 87, -2, 0.36],
   [45, 71, 90, 1, 0.41],
   [57, 73, 92, 2, 0.39],
   [72, 73, 91, 3, 0.36],
@@ -38,9 +38,9 @@ function portraitShape(seed: number, role: string) {
     role === 'clerk' ||
     (!['courier', 'cleaner', 'baker'].includes(role) &&
       (seed % 3 === 1 || (role === 'customer' && seed % 2 === 1)))
-  const width = (long ? -1.7 : elder ? 2.1 : 1.3) + 3.1 * Math.sin(seed * 1.52)
-  const nose = (long ? 0.9 : 1.04) + 0.098 * Math.cos(seed)
-  const jaw = (long ? -2.24 : 1.21) + 2.16 * Math.cos(seed * 0.47)
+  const width = (long ? -1.61 : elder ? 2.1 : 1.3) + 3.1 * Math.sin(seed * 1.52)
+  const nose = (long ? 0.85 : 1.02) + 0.089 * Math.cos(seed)
+  const jaw = (long ? -2.83 : 2.94) + 1.77 * Math.cos(seed * 0.47)
   const fullness = Math.sin(seed * 1.15) + (long ? 0.86 : 0)
   const age = elder ? 1 : role === 'baker' ? 0.56 : (1 + Math.sin(seed * 0.73)) * 0.16
   const cap = ['steamer', 'baker', 'courier', 'cleaner'].includes(role)
@@ -94,22 +94,22 @@ function portraitShape(seed: number, role: string) {
     const pad = bump(19, 27, 11, 13)
     if (tint) {
       const shadow =
-        0.268 * orbital +
+        0.344 * orbital +
         0.52 * nostril +
-        (0.135 + age * 0.105) * bag +
+        (0.173 + age * 0.097) * bag +
         (long ? 0.04 : 0.093) * hollow +
-        0.16 * bump(37, 61, 18, 6) +
+        0.092 * bump(37, 61, 18, 6) +
         0.35 * bump(0, 27, 15, 4) +
         0.23 * bump(0, -1, 17, 4) +
         0.29 * bump(23, 11, 5.5, 5.2) +
-        0.113 * bump(16, 42, 9, 22) +
+        0.084 * bump(16, 42, 9, 22) +
         0.14 * bump(17, 84, 14, 5) +
         0.21 * bump(49, 103, 33, 25) +
         (0.102 + age * 0.148) * fold +
         age * 0.13 * bump(gap, 58, 21, 5) +
         (cap ? 0.4 * bump(18, 120, 89, 27) : 0.23 * bump(45, 123, 33, 18))
       const blood =
-        (long ? 0.115 : 0.089) * cheek +
+        (long ? 0.128 : 0.105) * cheek +
         0.156 * tip +
         0.15 * wing +
         0.03 * philtrum +
@@ -128,7 +128,7 @@ function portraitShape(seed: number, role: string) {
           0.048 * brow +
           0.066 * cheek -
           0.16 * bump(58, 79, 12, 23) -
-          0.43 * bump(22, -26, 48, 12) -
+          0.52 * bump(20, -28, 48, 10) -
           0.1 * bump(30, 130, 42, 14),
       )
       tint.r = Math.max(0.09, tint.r)
@@ -148,12 +148,12 @@ function portraitShape(seed: number, role: string) {
         nose +
       (long ? 2.5 : 4.15) * brow -
       5.15 * orbital +
-      (3.38 + 0.7 * fullness) * cheek -
-      (2.65 * age - 1.73 * fullness) * hollow +
+      (3.63 + 0.45 * fullness) * cheek -
+      (2.65 * age - 0.62 * fullness) * hollow +
       (elder ? 2.1 : 1.12) * bag +
       1.68 * philtrum +
       1.22 * pad +
-      (1.85 + 1.42 * Math.cos(seed * 1.35)) * bump(0, -17, 19, 10) -
+      (2.11 + 1.26 * Math.cos(seed * 1.35)) * bump(0, -17, 19, 10) -
       1.3 * bump(0, -2, 14, 3.7) +
       1.46 * bump(0, 9, 21, 8) -
       (0.86 + 1.36 * age) * fold
@@ -181,7 +181,7 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
   const point = (x: number, y: number, rise = 0) => mm(x, y, front(x, y) - rise)
   patch(
     b,
-    76,
+    70,
     heights.length - 1,
     true,
     (u, v, tint) => {
@@ -189,14 +189,14 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       const { w, r, z, flat } = face.profile(y)
       const a = u * 2 * Math.PI
       // Concentrate samples around the nose and use fewer on the occiput.
-      const angle = a - 0.52 * Math.sin(a),
+      const angle = a - 0.556 * Math.sin(a),
         x = w * Math.sin(angle),
         t = Math.cos(angle)
-      return mm(
-        x,
-        y,
-        z - r * t * (1 + flat * (1 - Math.abs(t))) - (t > 0 ? face.relief(x, y, tint) : 0),
-      )
+      // Fade the shade beneath the chin into the nape at the jaw hinge.
+      const flesh = t > 0 ? face.relief(x, y, tint) : 0
+      const under = Math.exp(-sq((y + 12) / 28)) * (1 - T.MathUtils.smoothstep(t, -0.29, 0.51))
+      tint.multiplyScalar(1 - 0.39 * under)
+      return mm(x, y, z - r * t * (1 + flat * (1 - Math.abs(t))) - flesh)
     },
     skin,
     complexion,
@@ -295,18 +295,6 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
     )
     if (!elder) {
       line(
-        stained(0x763e31, 0.29),
-        [
-          [gap - 12, 65],
-          [gap - 6, 61.8],
-          [gap + 2, 61.14],
-          [gap + 9, 62.1],
-          [gap + 16, 66],
-        ],
-        [0.06, 0.31, 0.35, 0.28, 0.06],
-        0.51,
-      )
-      line(
         stained(0x71382f, 0.54),
         [
           [3.8 * nose, 29.62],
@@ -368,7 +356,7 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       }
     }
   }
-  const mouth = (long ? 23.4 : 25.45) + Math.sin(seed * 0.49) * 2.1
+  const mouth = (long ? 23.7 : 25.45) + Math.sin(seed * 0.49) * 2.1
   const lips = (t: number) => {
     const x = mouth * t,
       y = 9.85 + smile * t * t - 0.31 * Math.cos(6.5 * t) + 0.69 * t * Math.sin(seed)
@@ -444,26 +432,20 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
 
 export function eyes(b: Batch, seed: number, role: string) {
   const { front, gap, elder, long } = portraitShape(seed, role)
-  const skin = new T.Color(
-    role === 'steamer'
-      ? 0xe4af88
-      : role === 'baker'
-        ? 0xc99067
-        : [0xd19a71, 0xe9b388, 0xdea780][seed % 3],
-  )
-  const shade = new T.Color(0xaa6a59)
+  const skin = new T.Color(skinTone(seed, role))
+  const shade = new T.Color(0x925043)
   const pupils: Span[] = []
   const lashes = new T.Color(0x351f1a)
   for (const i of [-1, 1]) {
     function lid(t: number, f: number) {
       const x = i * (gap + (14.13 + 0.52 * Math.cos(seed)) * t)
-      const aperture = Math.max(0.01, 1 - t * t) * (1 - 0.085 * t + 0.042 * Math.sin(Math.PI * t))
+      const aperture = Math.max(0.01, 1 - t * t) * (1 - 0.071 * t + 0.11 * Math.sin(Math.PI * t))
       const y =
         ((elder ? -0.11 : 0.78) + 0.75 * Math.sin(seed * 0.31)) * t +
-        (f - 0.426) * aperture * ((elder ? 7.72 : long ? 8.97 : 8.58) + 0.94 * Math.sin(seed * 0.27)) -
+        (f - 0.442) * aperture * ((elder ? 7.53 : long ? 8.45 : 8.11) + 0.94 * Math.sin(seed * 0.27)) -
         0.67 * t * t +
         0.29 * Math.sin(0.72 * seed) * i
-      const z = front(x, 72 + y) - 1.01 - aperture * (2.76 + 1.48 * Math.sin(Math.PI * f))
+      const z = front(x, 72 + y) - 1.01 - aperture * (2.69 + 1.19 * Math.sin(Math.PI * f))
       return mm(x, y, z)
     }
     const start = b.vertexCount
@@ -476,7 +458,7 @@ export function eyes(b: Batch, seed: number, role: string) {
         const t = u * 2 - 1
         tint
           .setRGB(1, 1 - 0.32 * t * t, 1 - 0.42 * t * t)
-          .multiplyScalar(1.04 - 0.63 * v * v - 0.21 * t * t)
+          .multiplyScalar(0.93 - 0.64 * v * v - 0.23 * t * t)
         return lid(t, v)
       },
       0xffffff,
@@ -495,11 +477,11 @@ export function eyes(b: Batch, seed: number, role: string) {
         const far = front(x, y + 72) - 0.23
         const z =
           p[2] * 1e3 * (1 - v) + far * v - (1.23 * Math.sin(Math.PI * v) + 0.5 * (1 - v)) * curve
-        tint.copy(skin).lerp(shade, f ? 0.39 : 0.2)
+        tint.copy(skin).lerp(shade, f ? 0.37 : 0.14)
         tint.multiplyScalar(
           f
-            ? [0.37, 0.58, 0.9, 0.77, 0.47, 0.6][Math.round(5 * v)]
-            : [0.66, 0.92, 0.79, 0.71, 0.68, 0.82][Math.round(5 * v)],
+            ? [0.27, 0.46, 0.88, 0.69, 0.47, 0.66][Math.round(5 * v)]
+            : [0.64, 0.96, 0.85, 0.8, 0.8, 0.84][Math.round(5 * v)],
         )
         if (f && v === 0) tint.lerp(lashes, 0.91)
         return mm(x, y, z)

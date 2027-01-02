@@ -3,6 +3,7 @@ import { umbrella } from './umbrella'
 import { portrait, eyes, blink } from './portrait'
 import { faceAnimation, lookAround } from './expression'
 import { jacket, footwear } from './wardrobe'
+import { skinTone } from './fabric'
 import { Batch, contact, matte, type V } from './geometry'
 import { finishCharacter, handModel, sleeve } from './tailoring'
 
@@ -34,7 +35,7 @@ export function rig(seed: number, role: string, riding = false) {
           ? 0x6e7153
           : 0x3a585d
         : roles[role]) ?? coats[(s * 7) % coats.length]
-  const skin = [0xd19a71, 0xe9b388, 0xdea780][s % 3],
+  const skin = skinTone(s, role),
     trouser = [0x334158, 0x494648, 0x282d31, 0x786a5c][s % 4]
   const shoe = shoes[(s * 7) % 4]
   const b = new Batch(),
@@ -48,7 +49,7 @@ export function rig(seed: number, role: string, riding = false) {
   const pupils = eyes(b, s, role)
   function segment(name: string, side: number, c: number, length: number, r: number, r2: number) {
     const bone = b.bone(name + side)
-    sleeve(b, c, length, r, r2, side)
+    sleeve(b, c, length, r, r2, side, name === 'upperArm')
     return bone
   }
   const sides = [-1, 1].map((i) => {
@@ -56,7 +57,7 @@ export function rig(seed: number, role: string, riding = false) {
     const shin = segment('shin', i, trouser, 0.408, 0.066, 0.048)
     const foot = b.bone('shoe' + i)
     footwear(b, shoe, i)
-    const arm = segment('upperArm', i, coat, 0.295, 0.066, 0.05)
+    const arm = segment('upperArm', i, coat, 0.295, 0.057, 0.048)
     const forearm = segment('forearm', i, coat, 0.276, 0.051, 0.035)
     if (worker) b.rod(white, [0, 0.178, 0], [0, 0.216, 0], 0.049, 0.048, 14)
     b.rod(worker ? blue : coat, [0, 0.246, 0], [0, 0.28, 0], 0.041, 0.037, 10)
@@ -157,7 +158,7 @@ export function rig(seed: number, role: string, riding = false) {
       foot.rotation.x = angle
       limb(thigh, shin, foot.position, 0.414, 0.408, -1)
       arm.position
-        .set(0.175 * i, 0.466, 0)
+        .set(0.157 * i, 0.451, 0.004)
         .applyQuaternion(torso.quaternion)
         .add(torso.position)
       hand.position.set(...palm)

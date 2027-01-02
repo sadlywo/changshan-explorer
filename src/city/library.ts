@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { libraryRooms, angled, walls } from './libraryRooms'
+import { wingLength as wing, wingDepth as thickness, wingAxis as axis } from './libraryFloor'
 import { Batch } from '../world/batch'
 import { glass, light, sign, tile, surface, rng, night, canvas } from '../world/materials'
 import { tree } from './landmarkGreen'
@@ -48,70 +50,26 @@ export function lettering(label: string, colour: string, lit = false) {
 
 function roofName(b: Batch, s: number, top: number, label: string) {
   const span = label.length * 2.52
-  const x = s * 11.8
+  const x = s * (s < 0 ? 10.26 : 12.86)
   for (let i = 0; i < label.length; i++) {
     const a = x + (i - (label.length - 1) / 2) * 2.52
     for (const side of [-1, 1]) {
       b.box(a + side * 0.85, top + 1.15, -0.243, 0.051, 2.32, 0.061, shade)
       rail(b, [a + side * 0.85, top + 0.04, -1.59], [a + side * 0.85, top + 2.22, -0.24], 0.053, shade)
     }
-    for (const dy of [0.48, 2.22]) b.box(a, top + dy, -0.246, 1.74, 0.054, 0.052, shade)
+    for (let j = 0; j <= 10; j++) b.box(a, top + 0.39 + j * 0.19, -0.246, 1.801, 0.034, 0.047, shade)
     rail(b, [a - 0.85, top + 0.58, -0.288], [a + 0.85, top + 2.22, -0.288], 0.028, shade)
   }
   b.panel(x, top + 1.38, -0.173, span, 2.136, lettering(label, '#941f1d', true))
 }
-function books() {
-  const map = canvas(640, 512, (g) => {
-    const r = rng(3312)
-    g.fillStyle = '#302521'
-    g.fillRect(0, 0, 640, 512)
-    for (let i = 0; i < 6; i++) {
-      const base = 84 * (i + 1)
-      for (let x = 5; x < 625;) {
-        const w = 5 + r() * 14,
-          h = 44 + r() * 31
-        g.fillStyle = ['#864431', '#405d5b', '#b18e4e', '#d4c3a2', '#ce8f53', '#b75b4b'][
-          Math.floor(6 * r())
-        ]
-        g.fillRect(x, base - h, w, h)
-        g.fillStyle = '#f5e5bc9d'
-        g.fillRect(x + 1, base - h + 8, w - 2, 2)
-        g.fillRect(x + 1, base - 11, w - 2, 3)
-        x += w + 1
-      }
-      g.fillStyle = '#996b41'
-      g.fillRect(0, base - 3, 640, 8)
-    }
-  })
-  const m = new T.MeshStandardMaterial({
-    map,
-    emissiveMap: map,
-    emissive: '#ffc686',
-    emissiveIntensity: 0.19,
-  })
-  night.push(m)
-  return m
-}
-
-const wing = 23.6,
-  thickness = 9.64,
-  axis = -7
 const pillars: LocalBox[] = [
-  [0, -10.87, 11.75, 12.18, 24],
-  [0, -3.08, 8.68, 4.06, 4.5],
+  ...walls,
+  [3.296, -7.041, 0.45, 0.54, 1.92],
   [-3.9, 2.66, 0.582, 0.582, 4.6],
   [3.9, 2.66, 0.582, 0.582, 4.6],
 ]
-const rotated: [number, number, number, number, number, number][] = []
+const rotated = angled
 for (const s of [-1, 1]) {
-  rotated.push([
-    (s * (wing + thickness) * Math.SQRT1_2) / 2,
-    axis + ((wing - thickness) * Math.SQRT1_2) / 2,
-    wing + 0.41,
-    thickness + 0.48,
-    24,
-    (-s * Math.PI) / 4,
-  ])
   pillars.push(
     [s * 19.3, 12.6, 1.57, 1.57, 7.68],
     [s * 10.29, 12.88, 10.3, 2.89, 1.19],
@@ -129,11 +87,11 @@ export const library: Landmark = {
     const base = b.parent.clone(),
       wall = surface('#c9c4ba', 'tile', 17),
       band = '#a9a39b',
-      stacks = books(),
       r = rng(256)
     b.ground(0, 0.128, 4, 53.8, 40, tile, 5.7)
     b.ao(0, 0, 39, 28, 0.139)
-    b.box(0, 12, -10.87, 11.75, 24, 12.18, wall)
+    libraryRooms(b, wall)
+    b.box(0, 14.21, -10.87, 11.75, 19.58, 12.18, wall)
     b.box(0, 24.14, -10.87, 11.95, 0.18, 12.28, band)
     // Two perpendicular wings, six and five storeys, with a common recessed lobby.
     for (const s of [-1, 1]) {
@@ -143,13 +101,22 @@ export const library: Landmark = {
       b.parent
         .copy(base)
         .multiply(new T.Matrix4().makeRotationY((-s * Math.PI) / 4).setPosition(0, 0, axis))
-      b.box(center, top / 2, -thickness / 2, wing, top, thickness, wall)
-      b.box(center, 0.462, -thickness / 2, wing + 0.127, 0.693, thickness + 0.17, brick)
+      b.box(center, (top + 4.41) / 2, -thickness / 2, wing, top - 4.41, thickness, wall)
+      if (s > 0) {
+        b.box((wing + 6.136) / 2, 2.217, -thickness / 2, wing - 6.136, 4.434, thickness, wall)
+        b.box((wing + 6.136) / 2, 0.462, -thickness / 2, wing - 6.026, 0.693, thickness + 0.17, brick)
+      }
       b.box(center, top - 0.677, -thickness / 2, wing + 0.228, 0.281, thickness + 0.228, band)
       b.box(center, top, -thickness / 2, wing + 0.163, 0.123, thickness + 0.205, silver)
       b.box(center, top + 0.51, -5.74, 4.6, 1.065, 4.16, band)
       b.box(center, top + 1.068, -5.74, 4.8, 0.148, 4.382, dark)
-      roofName(b, s, top, s < 0 ? '常山县图书馆' : '档案局')
+      if (s < 0) roofName(b, s, top, '常山县图书馆')
+      else {
+        const roofBase = b.parent.clone()
+        b.parent.multiply(new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(wing, 0.065, 10.638))
+        roofName(b, s, top, '档案')
+        b.parent.copy(roofBase)
+      }
       // Narrow upper reading-room windows, paired with wide lower ribbon glazing.
       for (let j = 0; j < levels; j++) {
         const cy = j === 0 ? 2.274 : 4.5 + 3.72 * (j - 0.5)
@@ -157,28 +124,28 @@ export const library: Landmark = {
           b.box(center, cy - 1.72, -thickness / 2, wing + 0.091, 0.372, thickness + 0.087, band)
         if (j > 0) {
           for (const u of j <= 2 ? [4.13, 15.66, 18.65] : [4.13, 7.28, 10.43, 13.58, 16.73, 19.86]) {
-            if (s > 0 && u > 19) continue
+            if ((s > 0 && u > 19) || (s < 0 && j >= 3 && u > 18)) continue
             frame(
               b,
               u * s,
               cy,
               0.006,
-              j <= 2 ? 1.82 : 1.031,
-              j <= 2 ? 2.14 : 2.735,
-              j <= 2 ? 2 : 1,
+              j <= 2 || (s < 0 && u === 16.73) ? 1.82 : 0.974,
+              j <= 2 ? 2.14 : 2.813,
+              j <= 2 || (s < 0 && u === 16.73) ? 2 : 1,
               ((u + j) | 0) % 5,
             )
           }
           if (j <= 2) frame(b, s * 9.94, cy, 0.008, 6.761, 2.122, 6, j)
-        } else {
+        } else if (s > 0) {
           for (let i = 0; i < 4; i++) {
             const x = s * (7.33 + i * 4.19)
             frame(b, x, cy, 0.046, 3.64, 3.29, 3, i)
-            if (i === 0 || i === 1) b.panel(x, 1.96, 0.194, 3.55, 2.21, stacks)
           }
         }
         for (let k = 0; k < 5; k++)
-          frame(b, s * (2.62 + 4.5 * k), cy, -thickness - 0.215, 2.462, 2.119, 2, (k + j) % 5)
+          if (j > 0 || k >= 1)
+            frame(b, s * (2.62 + 4.5 * k), cy, -thickness - 0.215, 2.462, 2.119, 2, (k + j) % 5)
       }
       const parent = b.parent.clone()
       // The returns are visible behind the recessed front wings.
@@ -198,7 +165,27 @@ export const library: Landmark = {
       }
       b.parent.copy(parent)
       if (s < 0) {
+        // The 2017 front view shows a yellow blind in the top left bay,
+        // a stacked strip of end windows and pipework crossing the panels.
+        const blindY = top - 2.732
+        b.box(-18.608, blindY, 0.098, 1.989, 2.614, 0.182, shade)
+        b.box(-18.608, blindY, 0.201, 1.821, 2.445, 0.037, '#ba8934')
+        for (let k = -6; k <= 6; k++)
+          b.box(-18.608, blindY + k * 0.17, 0.229, 1.833, 0.023, 0.039, '#946a28')
+        for (const j of [0, 1, 2, 3, 5]) {
+          const y = j === 0 ? 2.19 : 4.5 + 3.72 * (j - 0.5)
+          frame(b, -21.639, y, 0.139, 2.087, 2.911, 3, 2)
+          b.box(-21.639, y - 0.739, 0.296, 2.051, 0.057, 0.051, rim)
+        }
+        for (const x of [-17.697, -2.184]) {
+          const sill = x > -6 ? 4.47 : 0.36
+          b.pole(x, (top * 0.98 + sill) / 2, 0.359, 0.118, top * 0.98 - sill, rim)
+          for (let i = x > -6 ? 2 : 0; i < 8; i++)
+            b.pole(x, 1.331 + i * 2.836, 0.359, 0.147, 0.085, shade)
+        }
         b.box(-21.68, top - 6.63, 0.46, 4.341, 3.416, 1.186, wall)
+        for (const j of [-1, 1])
+          b.box(-21.68 + 0.191 * j, top - 6.274, 1.249, 0.124, 1.823, 0.223, shade)
         frame(b, -21.68, top - 6.22, 1.064, 2.213, 1.202, 4, 3)
         b.box(-21.68, top - 8.318, 0.55, 4.522, 0.154, 1.157, shade)
         b.box(-22.711, top - 2.184, 0.155, 0.772, 5.62, 0.46, wall)
@@ -212,23 +199,48 @@ export const library: Landmark = {
       b.parent.copy(base)
     }
     // Shallow stone porte-cochere, glass doors, reading-room shelves and return box.
-    b.box(0, 2.34, -3.08, 8.68, 4.665, 4.06, shade)
+    b.box(0, 3.614, -1.017, 8.686, 1.107, 0.204, shade)
     for (let j = -3; j <= 3; j++) {
+      if (Math.abs(j) < 2) {
+        b.box(j * 1.136, 3.608, -0.982, 1.076, 0.812, 0.117, glass[2])
+        continue
+      }
       b.box(j * 1.136, 2.137, -0.985, 1.081, 3.76, 0.103, glass[Math.abs(j)])
       b.box(j * 1.136, 1.548, -0.911, 1.093, 0.122, 0.025, '#7b9c92')
       b.box(j * 1.136, 3.178, -0.891, 1.143, 0.085, 0.067, rim)
     }
     for (const s of [-1, 1]) {
       b.box(3.9 * s, 2.23, 2.66, 0.56, 4.39, 0.56, wall)
-      b.box(s * 0.39, 1.556, -0.818, 0.048, 0.781, 0.061, rim)
+      b.box(s * 1.648, 1.632, -1.037, 0.135, 3.139, 0.179, rim)
+      b.box(s * 1.565, 1.589, -1.614, 0.071, 2.876, 1.232, glass[2])
+      b.box(s * 1.484, 1.426, -1.991, 0.051, 0.685, 0.058, rim)
+      b.box(s * 1.564, 1.523, -1.609, 0.103, 0.114, 1.216, '#64867e')
       b.box(s * 1.82, 4.03, 1.17, 2.46, 0.042, 0.16, light)
       b.pole(s * 4.55, 0.537, 5.33, 0.728, 0.788, '#9c5539')
       b.pole(s * 4.55, 0.891, 5.33, 0.84, 0.126, '#b07452')
       b.sphere(s * 4.55, 1.143, 5.33, 1.101, 0.883, 1.099, '#4e7035')
     }
     b.box(0, 4.483, 0.06, 11.22, 0.687, 6.383, band)
-    b.box(0, 4.91, 0.06, 11.52, 0.201, 6.48, dark)
-    b.panel(0, 4.456, 3.263, 8.71, 0.621, sign('书 香 常 山　　 全 民 阅 读', '#a73222', '#ffe49d', 14))
+    b.box(-1.317, 3.943, 3.823, 7.006, 0.109, 1.624, '#a02f29', 0.23)
+    b.box(-1.317, 3.669, 4.588, 7.006, 0.285, 0.078, '#832a21')
+    for (const i of [-1, 0, 1])
+      rail(b, [-1.317 + i * 3.387, 4.576, 3.167], [-1.317 + i * 3.387, 3.799, 4.536], 0.052, silver)
+    b.box(0, 4.91, 0.06, 11.52, 0.201, 6.48, shade)
+    b.panel(
+      -1.317,
+      3.669,
+      4.633,
+      6.79,
+      0.269,
+      sign('书 香 常 山             全 民 阅 读', '#ab2d24', '#ffeacf', 17),
+    )
+    b.panel(0, 3.613, -0.903, 4.115, 0.684, sign('常山县图书馆', '#38564d', '#ffefc0', 5.97))
+    for (const s of [-1, 1]) {
+      b.box(3.9 * s, 2.196, 2.965, 0.428, 2.582, 0.087, '#c9b891')
+      const plaque = s < 0 ? '常山县图书馆' : '公共阅读空间'
+      for (let i = 0; i < plaque.length; i++)
+        b.panel(3.9 * s, 3.186 - i * 0.393, 3.017, 0.274, 0.318, lettering(plaque[i], '#32241a'))
+    }
     b.box(-2.937, 0.871, 0.286, 1.165, 1.478, 0.745, '#466365')
     b.box(-2.937, 1.231, 0.674, 0.759, 0.133, 0.043, dark)
     b.panel(-2.937, 0.838, 0.683, 0.868, 0.335, sign('还书箱', '#e3dbbf', '#273c37', 2.5))

@@ -39,9 +39,15 @@ function lane(e: Edge, kind: Kind, side: number) {
   return side * (s > 0 ? w + s * (side < 0 ? 0.397 : 0.638) : Math.min(0.65, w * 0.413))
 }
 
-export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: number) => boolean) {
+export function cityCrowd(
+  town: T.Group,
+  roads: Road[],
+  allowed: (x: number, z: number) => boolean,
+  seed = 124816,
+  initial?: ReadonlyMap<number, { x: number; z: number; a: number }>,
+) {
   const nearby = graphFor(roads).closest,
-    random = rng(124816)
+    random = rng(seed)
   // Some divided roads are stored as two separate, nearly parallel ways.
   // Their inner "sidewalks" can run through the other carriageway. Keep
   // pedestrians on the outside edge, in both directions of travel.
@@ -174,6 +180,20 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         point.z = z - Math.cos(heading) * k
       }
     }
+    // A recorded traffic scene can start with a queue already present.
+    // Subsequent appearances always use the ordinary spawn rules.
+    const start = initial?.get(id)
+    if (start && !walk) {
+      const { edge: road, along } = nearby(start)[0]
+      edge = road.dx * Math.cos(start.a) - road.dz * Math.sin(start.a) > 0 ? road : road.back
+      at = edge === road ? along : road.len - along
+      offset = (start.z - edge.z) * edge.dx - (start.x - edge.x) * edge.dz
+      next = continuation(edge, kind)
+      homeLane = lane(edge, kind, side)
+      heading = start.a - Math.PI / 2
+      root.visible = true
+      transform(start.x, start.z)
+    }
     function spawn(player: Player) {
       if (!candidates.length) return false
       for (let k = 0; k < 32; k++) {
@@ -303,6 +323,8 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       let jam = false
       let keepKerb = false
       let pullAside = false
+      let kerbLimit = Infinity
+      let passingKerb = false
       let yieldingTo: Coach | undefined
       const avoid = (p: Disc) => {
         const px = p.x - x,
@@ -311,6 +333,15 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         if (ahead < -0.055 || ahead > (car ? 18 : walk ? 2.93 : 7) + p.r) return
         const lateral = px * rightX + pz * rightZ,
           margin = radius + p.r + 0.124
+        // A cyclist travelling beside the front door may already have
+        // the lead. Do not squeeze it against the kerb while yielding.
+        if (car && p.r < 0.35 && ahead < 6) {
+          const bike = owners.get(p)
+          if (bike && Math.cos(bike.a) * e.dx - Math.sin(bike.a) * e.dz > 0.74) {
+            const inside = (bike.x - e.x) * rightX + (bike.z - e.z) * rightZ - margin - 0.09
+            if (inside >= 1.03) kerbLimit = Math.min(kerbLimit, inside)
+          }
+        }
         if (Math.abs(lateral) >= margin) return
         if (!walk) {
           const owner = owners.get(p)
@@ -345,6 +376,18 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       }
       avoid(avatar)
       player.parked?.forEach(avoid)
+      // A parked bicycle or car takes away the very strip that the
+      // following bus normally asks us to use. Reserve a way around the
+      // entire parked body, including while our rear axle is still beside it.
+      if (!walk && player.parked)
+        for (const p of player.parked) {
+          const u = (p.x - x) * e.dx + (p.z - z) * e.dz
+          if (u < -body.half - p.r - 0.38 || u > (car ? 16 : 9) + p.r) continue
+          const lateral = (p.x - e.x) * rightX + (p.z - e.z) * rightZ
+          const inside = lateral - radius - p.r - 0.28
+          if (inside >= (car ? 1.03 : 0.818) && lateral <= e.road.w + radius + p.r)
+            kerbLimit = Math.min(kerbLimit, inside)
+        }
       for (const p of occupied) {
         if (p === shape[0].point || p === shape[1]?.point || p === shape[2]?.point) continue
         avoid(p)
@@ -388,7 +431,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
                   other !== coach &&
                   stoppedFor.get(other) > 3 &&
                   distance(other, body) < 9 &&
-                  Math.abs(Math.cos(other.a) * e.dx - Math.sin(other.a) * e.dz) < 0.5,
+                  Math.cos(other.a) * e.dx - Math.sin(other.a) * e.dz < 0.5,
               )
             )
               clearJunction = 2.4
@@ -409,6 +452,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         if (clearJunction > 0) {
           reversing = 0
           queued = 0
+          pullAside = false
         }
         for (const p of projected) {
           if (clearJunction > 0 && p.bus.speed < 0.15) continue
@@ -461,9 +505,18 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         // follower to give it room before it can actually begin reversing.
         if (reversing > 0 || (yieldingTo && v < 0.15)) backing.add(body)
         else backing.delete(body)
-        if (pullAside) {
+        if (pullAside && !Number.isFinite(kerbLimit)) {
           goal = e.road.w - radius - 0.04
           jam = true
+        }
+        // The rear of a left-turning bus swings out. Wait for the full
+        // body to clear before steering back in, even if only a few cm.
+        if (keepKerb && !pullAside) goal = Math.max(goal, offset)
+        if (Number.isFinite(kerbLimit)) {
+          pullAside = false
+          goal = Math.min(goal, kerbLimit)
+          if (yieldingTo && (x - yieldingTo.x) * e.dx + (z - yieldingTo.z) * e.dz > 4)
+            passingKerb = true
         }
       }
       const braking = desired < v - 0.236 || desired < 0.05
@@ -558,7 +611,12 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
             if (touching(bus, candidate) && separation(bus, candidate) < separation(bus, body))
               return true
         }
-        for (const p of occupied) {
+        // When wedged between two stationary buses, the circular proxies
+        // can overlap beyond their corners. Keep the precise body tests
+        // above and every other obstacle, including occupied pavements.
+        const limit = yieldingTo && blocked > 0.8 ? staticDiscs.length : occupied.length
+        for (let j = 0; j < limit; j++) {
+          const p = occupied[j]
           if (p === shape[0].point || p === shape[1]?.point || p === shape[2]?.point) continue
           if (blockedBy(p)) return true
         }
@@ -574,7 +632,10 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
           along = Math.sign((x - crossing.x) * c - (z - crossing.z) * s) || 1
         a = heading
         delta = 0
-        for (const angle of [0, 0.5, 1, 1.5, -0.5, -1]) {
+        // Two pedestrians can be shoulder to shoulder beside a bus nose.
+        // If the outward sidestep is blocked, briefly step back on the
+        // same pavement to pass behind the oncoming walker.
+        for (const angle of [0, 0.5, 1, 1.5, -0.5, -1, 2.1, 2.6]) {
           const lateral = Math.cos(angle) * sideStep * v * dt,
             away = Math.sin(angle) * along * v * dt
           const dx = s * lateral + c * away,
@@ -601,7 +662,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       // A vehicle partway through a turn can be facing across both lanes.
       // If the queue has stopped, try slow steering in either direction,
       // measuring clearance at the nose and along the coach's turning arc.
-      if (yieldingTo && (hit || (v < 0.15 && !reversing))) {
+      if (yieldingTo && !passingKerb && (hit || (v < 0.15 && !reversing))) {
         const coach = yieldingTo
         const nose = coach.route.pose(coach.m + 0.25),
           ahead = coach.route.pose(coach.m + 2)
@@ -612,13 +673,23 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         const original = { nx, nz, a, forward, lateralStep, delta, hit }
         let choice = original
         const speed = dt * (car ? 1.16 : 1.03)
+        // At full kerb offset even a small residual steering angle can
+        // make every reverse manoeuvre point into the coach or off-road.
+        // Include one translation along the lane without changing the yaw.
+        const axis = yaw(e.dx, e.dz) - heading
+        const straight = Math.atan2(Math.sin(axis), Math.cos(axis))
         for (const sign of [1, -1])
-          for (const turn of [0, 0.34, -0.34, 0.7, -0.7]) {
+          for (const turn of [0, straight, 0.34, -0.34, 0.7, -0.7]) {
+            if (Math.abs(turn) > 0.7) continue
             const dx = -Math.sin(heading + turn) * speed * sign,
               dz = -Math.cos(heading + turn) * speed * sign
             const longitudinal = dx * e.dx + dz * e.dz,
               lateral = dx * rightX + dz * rightZ
-            if ((obeying && longitudinal > 0) || offset + lateral > e.road.w - radius + 0.1) continue
+            if (
+              (obeying && longitudinal > 0) ||
+              offset + lateral > Math.min(e.road.w - radius + 0.1, kerbLimit)
+            )
+              continue
             nx = x + dx
             nz = z + dz
             a = heading

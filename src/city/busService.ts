@@ -4,7 +4,7 @@ import { junctionLimits, roadGap, type TrafficStep } from './busPriority.ts'
 import type { Network } from './network'
 import type { Pose } from '../save/game'
 export type Disc = { x: number; z: number; r: number }
-const dwell = 12
+export const dwell = 12
 const clamp = (v: number, l: number, h: number) => Math.min(h, Math.max(l, v))
 export type Coach = Pose & {
   index: number
@@ -148,11 +148,17 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
     return best
   }
   const priority = junctionLimits(routes, fleet)
+  let elapsed = 0
   let traffic: TrafficStep | undefined
+  let onDock: ((bus: Coach, stop: Platform, time: number) => void) | undefined
+  function attachStopListener(listener: NonNullable<typeof onDock>) {
+    onDock = listener
+  }
   function attachTraffic(step: TrafficStep) {
     traffic = step
   }
   function tick(t: number, dt: number, blockers: Disc[] = []) {
+    elapsed += dt
     const trafficBodies = traffic?.(t, dt)
     const limits = priority()
     for (const b of fleet) {
@@ -167,10 +173,24 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
         const d = x * c - z * s
         if (d > 0 && Math.abs(x * s + z * c) < 1.21 + p.r) gap = Math.min(gap, d - 4.26 - p.r)
       }
+      const previousStop = b.stop
       advance(b, t, dt, gap)
       if (b.speed > 0 || b.stop) Object.assign(b, b.route.pose(b.m))
+      if (b.stop && !previousStop) onDock?.(b, b.stop, elapsed)
     }
   }
-  return { routes, fleet, platform, approaching, tick, attachTraffic }
+  return {
+    routes,
+    fleet,
+    platform,
+    approaching,
+    tick,
+    attachTraffic,
+    attachStopListener,
+    clear,
+    get elapsed() {
+      return elapsed
+    },
+  }
 }
 export type Service = ReturnType<typeof service>

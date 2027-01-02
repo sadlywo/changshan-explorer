@@ -6,6 +6,10 @@ import { showers } from './city/showers'
 import { buildWorld } from './city/world'
 import { cityCrowd } from './city/life'
 import { atlas } from './city/atlas'
+import { counterStaff } from './city/counterStaff'
+import { scaleFace } from './city/fruitHall'
+import { reading } from './city/libraryFloor'
+import { desk, booklet, weigh } from './city/workshop'
 import { expose, develop, visitorSeed } from './city/studioPrint'
 import { nearbyCard, postcard } from './city/postcard'
 import { scenicViews } from './city/vistas'
@@ -95,6 +99,7 @@ async function run() {
   skyline.root.add(towerFloor)
   skyline.root.visible = false
   const crowd = net && city ? cityCrowd(town, net.data.roads, city.allowed) : createCrowd(town)
+  const staff = net ? counterStaff(town, net) : undefined
   const stores = { bun: createStall('bun'), pie: createStall('pie') }
   const taskLights = {
     bun: new T.PointLight(0xffdb9f, 1, 4.5, 2),
@@ -366,9 +371,16 @@ async function run() {
         : (s.mode === 'bike' ? (v.push ? '推行 ' : '骑行 ') : '驾车 ') + km.toFixed(0) + ' km/h')
     el('bag').innerText = '背包 ' + s.bag.reduce((n, i) => i.count + n, 0) + '　·　¥ ' + s.money
     const n = nearest()
+    const activity = n === 'record' ? net?.workshopAt(p.x, p.z)?.activity : undefined
     const str =
       n === 'record'
-        ? '看这栋楼的实景依据'
+        ? activity === 'brush'
+          ? '画室试笔 · 实景依据'
+          : activity === 'fruit'
+            ? '称重买胡柚 · 实景依据'
+            : net?.recordAt(p.x, p.z) === reading
+              ? '翻阅街角手记 · 实景依据'
+              : '看这栋楼的实景依据'
         : n === 'postcard'
           ? '制作纪念明信片'
           : n === 'chat'
@@ -413,6 +425,7 @@ async function run() {
   }
   const click = (id: string, fn: () => void) => (el(id).onclick = fn)
   function close() {
+    if (board === 'weigh') scaleFace(1)
     board = ''
     paused = false
     dialog.innerHTML = ''
@@ -828,6 +841,7 @@ async function run() {
       else if (n === 'record' && net) {
         const q = net.recordAt(s.person.x, s.person.z)
         if (!q) return
+        const activity = net.workshopAt(s.person.x, s.person.z)?.activity
         const studio = net.shopAt(s.person.x, s.person.z)?.id === 0
         panel(
           'record',
@@ -840,12 +854,22 @@ async function run() {
             '</p><p>参考　' +
             q.source +
             '</p><div>' +
+            (activity === 'brush'
+              ? '<button id="draw">铺纸试笔</button>'
+              : activity === 'fruit'
+                ? '<button id="pick">过秤买胡柚</button>'
+                : q === reading
+                  ? '<button id="read">翻阅《常山街角手记》</button>'
+                  : '') +
             (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
             (q === guestRoom
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
               : '') +
             '<button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
         )
+        if (activity === 'brush') click('draw', () => desk(panel, close, toast))
+        if (activity === 'fruit') click('pick', () => weigh(panel, close, toast, s, persist))
+        if (q === reading) click('read', () => booklet(panel))
         if (studio) click('studioPrint', portraitSession)
         if (q === guestRoom)
           click('innRest', () => {
@@ -1036,6 +1060,7 @@ async function run() {
       }
       drawTransit?.(actor)
       crowd.update(t, dt, dusk(), actor, s.served)
+      staff?.(t, dt, p)
       if (city) city.animate(t, dusk(), s.hour, s.rain)
       if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
       else if (intro && net) {

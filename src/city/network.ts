@@ -1,4 +1,6 @@
 import { dajieBlock, floristLot } from './dajie.ts'
+import { academyAt, citrusAt } from './orchardFloor.ts'
+import { libraryAt } from './libraryFloor.ts'
 import { sedanAt, passage, setback } from './sedanFloor.ts'
 import { departmentAt } from './departmentFloor.ts'
 import { northAt } from './northFloor.ts'
@@ -261,6 +263,12 @@ export class Network {
         return { id, u, v, lot }
     }
   }
+  workshopAt(x: number, z: number) {
+    return (
+      academyAt(this.sites.academy, x, z, this.elevation('academy')) ??
+      citrusAt(this.sites.citrus, x, z)
+    )
+  }
   recordAt(x: number, z: number) {
     const shop = this.shopAt(x, z)
     if (shop) {
@@ -271,6 +279,8 @@ export class Network {
       return oldRecord(this, shop.lot)
     }
     return (
+      this.workshopAt(x, z)?.record ??
+      libraryAt(this.sites.library, x, z)?.record ??
       sedanAt(this.sites.sedan, x, z)?.record ??
       northAt(this.sites.beimen, x, z) ??
       chengAt(this.sites.cheng, x, z)?.record ??
@@ -282,6 +292,8 @@ export class Network {
     return (
       inHall(this.sites, x, z) ||
       !!this.shopAt(x, z) ||
+      !!this.workshopAt(x, z)?.covered ||
+      !!libraryAt(this.sites.library, x, z)?.covered ||
       !!sedanAt(this.sites.sedan, x, z)?.covered ||
       !!northAt(this.sites.beimen, x, z) ||
       !!chengAt(this.sites.cheng, x, z)?.covered ||
@@ -290,6 +302,8 @@ export class Network {
     )
   }
   y(x: number, z: number) {
+    const interior = this.workshopAt(x, z) ?? libraryAt(this.sites.library, x, z)
+    if (interior) return interior.y
     const house = sedanAt(this.sites.sedan, x, z)
     if (house) return house.y
     const ch = chengAt(this.sites.cheng, x, z)
@@ -304,16 +318,7 @@ export class Network {
     if (floor !== undefined) return floor
     const hill = this.sites.tashanGate && onHill(this.sites.pagoda, x, z)
     if (hill) {
-      let y = 0.12 + hill.up + huoranHeight(this.sites.huoran, x, z)
-      const a = this.sites.academy
-      if (a) {
-        const dx = x - a.x,
-          dz = z - a.z,
-          u = dx * Math.cos(a.a) - dz * Math.sin(a.a),
-          v = dx * Math.sin(a.a) + dz * Math.cos(a.a)
-        if (Math.abs(u) < 1.61 && v > 5.9 && v < 7.11) y += 0.305 * Math.min(1, (7.11 - v) / 0.57)
-      }
-      return y
+      return 0.12 + hill.up + huoranHeight(this.sites.huoran, x, z)
     }
     const terrace =
       dechuanHeight(this.sites.dechuan, x, z) ??

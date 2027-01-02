@@ -97,7 +97,7 @@ export const destinations: Destination[] = [
   {
     key: 'academy',
     name: '常山书画院',
-    note: '循竹篱看院门，留意檐下题字',
+    note: '进竹篱院门，沿石板路到画室试笔',
     arrival: [0, 14.5, 0.156],
     eye: [-2.8, 1.82, 13.68],
     look: [0, 3.26, 6.01],
@@ -107,7 +107,7 @@ export const destinations: Destination[] = [
   {
     key: 'library',
     name: '人民路老图书馆',
-    note: '从街角看两翼，檐下有还书箱',
+    note: '穿过门廊进借阅大厅，左转到外借区',
     arrival: [0, 31.3, 0.32],
     eye: [-2.55, 3.51, 41.7],
     look: [0, 12.13, -2],
@@ -117,7 +117,7 @@ export const destinations: Destination[] = [
   {
     key: 'citrus',
     name: '胡柚交易中心',
-    note: '文峰西路旧楼，门口有当季胡柚',
+    note: '从弧形门面进果厅，到秤台买胡柚',
     arrival: [0, 26.33, 0.356],
     eye: [-2.31, 2.36, 33.62],
     look: [0, 11.94, 4],

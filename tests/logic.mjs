@@ -12,6 +12,7 @@ import tower from '../data/overrides/clock-tower.json' with { type: 'json' }
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  buyFruit,
   choices,
   decode,
   deliver,
@@ -547,4 +548,19 @@ test('老宅转向后仍能识别两侧房间、天井、门槛和商客房', ()
     assert.equal(at(chengAt, 3.2, -7).covered, true)
     assert.equal(at(chengAt, 0, -12).record.name, '程氏民居 · 正厅')
   }
+})
+
+test('胡柚过秤与早餐共用余额，拒绝重复付款，旧档和新档都能读取', () => {
+  const s = fresh()
+  assert.deepEqual(decode(JSON.stringify(s)).bag, [])
+  for (const n of [-2, 0, 1.5, 6, NaN]) assert.ok(buyFruit(s, n, 0))
+  assert.equal(buyFruit(s, 2, 0), '')
+  assert.ok(buyFruit(s, 2, 0))
+  assert.equal(buyFruit(s, 1, 1), '')
+  assert.equal(s.money, 27)
+  assert.deepEqual(decode(JSON.stringify(s)).bag, [{ name: '常山胡柚', count: 3 }])
+  s.money = 2
+  assert.equal(buyFruit(s, 1, 2), '零钱不足')
+  assert.equal(s.money, 2)
+  assert.equal(s.bag[0].count, 3)
 })

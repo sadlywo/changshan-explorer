@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Batch } from '../world/batch'
-import { surface, glass, sign, tile, light, rng, night, canvas } from '../world/materials'
+import { surface, glass, sign, tile, rng, canvas } from '../world/materials'
+import { fruitHall, fruitBoxes } from './fruitHall'
+import { tradeSign, groundShop } from './citrusFront'
 import type { Landmark, LocalBox } from './landmarkShapes'
 import { tree } from './landmarkGreen'
 import { frame, lettering } from './library'
@@ -12,10 +14,10 @@ const stone = '#ccb19a',
   white = '#e6e3da'
 function board() {
   const map = canvas(2048, 84, (g) => {
-    g.fillStyle = '#52191c'
+    g.fillStyle = '#ab1317'
     g.fillRect(0, 0, 2048, 84)
     g.font = 'bold 53px "Microsoft YaHei",sans-serif'
-    g.fillStyle = '#ffb75b'
+    g.fillStyle = '#ffbe55'
     g.textBaseline = 'middle'
     g.textAlign = 'center'
     g.fillText(
@@ -23,7 +25,7 @@ function board() {
       1024,
       43,
     )
-    g.fillStyle = '#f5772e'
+    g.fillStyle = '#ff6726'
     for (let x = 0; x < 2048; x += 7) for (const y of [1, 78]) g.fillRect(x, y, 5, 4)
     g.fillStyle = '#2b0a1033'
     for (let i = 0; i < 84; i += 4) g.fillRect(0, i, 2048, 1)
@@ -32,9 +34,8 @@ function board() {
     map,
     emissiveMap: map,
     emissive: '#ffca81',
-    emissiveIntensity: 0.61,
+    emissiveIntensity: 1.47,
   })
-  night.push(mat)
   return mat
 }
 // Cylindrical fascia with continuous UVs. The yellow wall, two cornices and the
@@ -59,17 +60,20 @@ function outdoorUnit(b: Batch, x: number, y: number, z: number) {
   b.box(x, y - 0.315, z, 0.979, 0.056, 0.528, '#746a5f')
 }
 
-const blocks: LocalBox[] = [
-  [0, -3.83, 21.6, 14.44, 25],
-  [0, 6.06, 5.53, 5.51, 24],
-]
+const blocks: LocalBox[] = [...fruitBoxes]
+// The exchange vestibule takes almost two regular bays in the reference photo.
+function bay(i: number) {
+  return i === 0 ? 0 : Math.sign(i) * (0.144 + 0.1515 * (Math.abs(i) - 0.5))
+}
 const rotated: [number, number, number, number, number, number][] = []
 for (let i = -5; i <= 5; i++) {
-  const a = i * 0.162
-  rotated.push([10.882 * Math.sin(a), 10.882 * Math.cos(a) - 4, 1.81, 3.94, 8.5, a])
+  if (!i) continue
+  const a = bay(i)
+  rotated.push([12.71 * Math.sin(a), 12.71 * Math.cos(a) - 4, 2.01, 0.71, 8.5, a])
 }
 for (const s of [-1, 1])
   blocks.push(
+    [s * 1.64, 8.632, 0.461, 0.421, 3.22],
     [s * 12.61, 8.6, 2.17, 2.17, 5.92],
     [s * 4.11, 13.6, 1.744, 0.588, 1.05],
     [s * 11.89, 1.956, 3.96, 5.268, 9.2],
@@ -91,7 +95,8 @@ export const citrus: Landmark = {
     }
     b.ground(0, 0.128, 1.5, 26, 26.5, tile, 6)
     b.ao(0, 6.7, 27, 14.3, 0.134)
-    b.box(0, 12.32, -3.83, 21.6, 24.64, 14.44, wall)
+    fruitHall(b)
+    b.box(0, 14.011, -3.83, 21.6, 21.258, 14.44, wall)
     b.box(0, 24.79, -3.81, 21.92, 0.26, 14.74, white)
     b.box(1.37, 25.712, -4.618, 7.399, 1.716, 5.821, wall)
     b.box(1.37, 26.628, -4.618, 7.654, 0.181, 6.054, iron)
@@ -137,7 +142,15 @@ export const citrus: Landmark = {
     sector(b, 6.182, 0.174, 24.698, 0.877, iron, 1.419)
     for (let j = 0; j < 4; j++) {
       const y = 11.32 + 3.642 * j
-      sector(b, 6.078, 1.723, y, 0.835, glass[j === 3 ? 3 : 1], 1.419)
+      sector(
+        b,
+        6.078,
+        1.723,
+        y,
+        0.835,
+        j === 3 ? glass[3] : ['#61776f', '#819483', '#797a6f'][j],
+        1.419,
+      )
       sector(b, 6.255, 0.137, y + 0.961, 0.84, iron, 1.419)
       for (let k = -6; k <= 6; k++) {
         const a = k * 0.138
@@ -148,86 +161,37 @@ export const citrus: Landmark = {
         frame(b, x, y, 3.473, 1.987, 1.78, 2, 2)
         b.box(x, y + 1.151, 4.07, 2.388, 0.171, 1.483, j < 3 ? jade : '#787571', 0.285)
         outdoorUnit(b, s * 5.329, y - 0.711, 5.323)
+        const angle = s * 0.764
+        face(6.18 * Math.sin(angle), 0, 1.419 + 6.18 * Math.cos(angle), angle)
+        outdoorUnit(b, 0, y - 1.344, 0.129)
+        b.parent.copy(base)
         if (s < 0) outdoorUnit(b, s * 4.125, y - 1.049, 6.107)
       }
     }
     // Recessed shop doors and individual bays below the overhanging circular band.
     const theta = 0.921
     const bright = lettering('中国常山胡柚交易中心', '#f6f2e5', true)
-    sector(b, 12.38, 7.716, 4.062, theta, lower)
+    sector(b, 12.38, 4.73, 5.555, theta, lower)
     sector(b, 13.61, 2.381, 8.272, theta, lower)
     sector(b, 13.684, 0.142, 9.519, theta, '#947655')
     sector(b, 13.701, 0.652, 7.302, theta, board())
     sector(b, 13.725, 0.066, 6.947, theta, iron)
     sector(b, 13.68, 0.093, 7.668, theta, red)
-    sector(b, 13.69, 1.592, 8.536, 0.846, bright)
+    tradeSign(b, -0.779)
+    sector(b, 13.69, 1.351, 8.526, 0.684, lettering('中国常山胡柚交易中心', '#503832'), -4)
+    // Raised white lettering casts a narrow painted edge on the ochre band.
+    const label = new T.CylinderGeometry(13.734, 13.734, 1.346, 56, 1, true, -0.682, 1.368)
+    b.add(label, 0, 8.551, -4, 1, 1, 1, bright)
     for (let i = 0; i < 32; i++) {
       const a = theta * ((i + 0.5) / 16 - 1)
       b.box(12.88 * Math.sin(a), 6.884, 12.88 * Math.cos(a) - 4, 0.805, 0.158, 1.503, stone, 0, a)
     }
     for (let j = -5; j <= 5; j++) {
-      const a = j * 0.164
+      const a = bay(j)
       face(12.591 * Math.sin(a), 0, 12.591 * Math.cos(a) - 4, a)
+      b.parent.scale(new T.Vector3(j ? 0.929 : 1.771, 1, 1))
       if (Math.abs(j) > 0) frame(b, 0, 5.838, 0, 1.945, 1.868, 2, (j + 6) % 4)
-      b.box(-1.02, 3.538, 0.072, 0.099, 6.695, 0.264, stone)
-      if (Math.abs(j) < 1) {
-        b.box(0, 5.068, 0.093, 2.026, 3.892, 0.369, lower)
-        b.panel(
-          0,
-          4.393,
-          0.288,
-          1.93,
-          1.219,
-          sign('胡柚交易中心', '#ab855f', '#ffe6b4', 1.61, 'bold', '常 山 · 浙 江'),
-        )
-        b.sphere(0, 5.959, 0.471, 0.97, 0.855, 0.486, '#e7a332')
-        b.sphere(0.32, 6.355, 0.449, 0.633, 0.214, 0.209, jade)
-      }
-      const center = Math.abs(j) < 1
-      b.box(0, 1.722, 0.043, 2.051, 3.185, 0.222, center ? '#2c2821' : glass[Math.abs(j) % 5])
-      for (const s of [-1, 1]) {
-        b.box(s * 0.932, 1.698, 0.192, 0.084, 3.151, 0.134, s < 0 ? iron : '#9ca097')
-        b.box(s * 0.107, 1.487, 0.252, 0.039, 0.635, 0.049, '#c59c64')
-      }
-      if (!center) {
-        b.box(0, 3.962, 0.138, 2.102, 1.04, 0.389, j < 0 ? jade : red)
-        b.box(0, 3.17, 0.62, 2.141, 0.147, 1.179, j < 0 ? '#36584f' : '#914636', 0.245)
-        b.box(0, 3.01, 0.978, 0.934, 0.045, 0.092, light)
-        if (Math.abs(j) === 3)
-          b.panel(
-            0,
-            3.977,
-            0.343,
-            1.98,
-            0.908,
-            sign(j < 0 ? '胡柚鲜果' : '山茶油坊', j < 0 ? jade : red, '#ffe1ab', 2.18),
-          )
-        if (Math.abs(j) % 2 === 0) {
-          b.box(0, 1.161, 0.37, 1.792, 1.685, 0.21, '#673f29')
-          for (let k = 0; k < 3; k++) {
-            b.box(0, 0.492 + 0.55 * k, 0.592, 1.875, 0.075, 0.521, '#a06c42')
-            for (let i = -3; i <= 3; i++) {
-              if (j < 0)
-                b.sphere(
-                  i * 0.234,
-                  0.644 + 0.55 * k,
-                  0.602,
-                  0.228,
-                  0.211,
-                  0.214,
-                  k === 2 ? '#e8a82e' : '#d4be41',
-                )
-              else {
-                b.pole(i * 0.227, 0.69 + 0.55 * k, 0.589, 0.178, 0.36, '#bd8131')
-                b.pole(i * 0.227, 0.725 + 0.55 * k, 0.589, 0.185, 0.163, '#f4d6a1')
-                b.pole(i * 0.227, 0.909 + 0.55 * k, 0.589, 0.101, 0.088, '#742e28')
-              }
-            }
-          }
-        }
-      } else {
-        for (let i = 0; i < 11; i++) b.box(0, 0.397 + i * 0.248, 0.204, 1.741, 0.022, 0.044, '#867369')
-      }
+      groundShop(b, j)
     }
     b.parent.copy(base)
     for (const s of [-1, 1]) {

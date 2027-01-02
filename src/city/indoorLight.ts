@@ -28,6 +28,27 @@ export function interiorLights(town: T.Group, net: Network) {
   }
   const { beimen, station, mall, post, heritage } = net.sites
   const { sedan, dechuan } = net.sites
+  const { library, citrus, academy } = net.sites
+  if (academy) {
+    for (const x of [-4.93, 0, 4.93]) add(academy, x, net.elevation('academy') + 3.47, -3.8, 13.9, 6.95)
+    add(academy, 0, net.elevation('academy') + 3, 5.4, 6, 5.8)
+  }
+  if (citrus) {
+    for (const x of [-5, 0, 5])
+      for (const z of [-7.82, -3.54, 1.12, 4.74]) add(citrus, x, 2.39, z, 5.37, 6.6)
+  }
+  if (library) {
+    add(library, 1.75, 2.77, -5.5, 6.4, 7)
+    for (const v of [-10, -14]) add(library, 0, 2.77, v, 6.4, 7)
+    for (const [u, t] of [
+      [8, 4],
+      [14, 3],
+      [19, 3],
+      [13, 7],
+      [19, 7],
+    ])
+      add(library, -(u + t) * Math.SQRT1_2, 2.91, (u - t) * Math.SQRT1_2 - 7, 7.18, 6.7)
+  }
   if (sedan) {
     for (const k of [-1, 1]) {
       add(sedan, k * 2.537, 2.866, -2.874, 14, 6.337)

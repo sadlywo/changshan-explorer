@@ -6,6 +6,10 @@ import type { V } from './geometry'
 const W = 1024,
   H = 512
 const clamp = T.MathUtils.clamp
+const tones = [0xcf9878, 0xe6b18e, 0xdca484]
+export function skinTone(seed: number, role: string) {
+  return role === 'steamer' ? 0xe4af88 : role === 'baker' ? 0xc99067 : tones[seed % tones.length]
+}
 export function complexion(_u: number, _v: number, p: V): [number, number] {
   return [(228 + 2460 * p[0]) / W, clamp(108 + 2380 * p[1], 10, 497) / H]
 }
@@ -56,11 +60,11 @@ export function characterMaterial() {
         const u = Math.abs(x - 228) / 2.46,
           v = (y - 108) / 2.38
         const freckle = soft((v - 49) / 15) * soft((u - 35) / 25)
-        const flush = 5 * freckle + 7 * soft((v - 36) / 14) * soft(u / 18)
+        const flush = 7 * freckle + 5 * soft((v - 36) / 14) * soft(u / 18)
         const shade = soft((v - 67) / 10) * soft((u - 31) / 22)
         light =
-          241 +
-          noise(0.04 * x, 0.04 * y) * 12 +
+          239 +
+          noise(0.04 * x, 0.04 * y) * 8.8 +
           noise(0.16 * x, 0.16 * y) * 9 +
           noise(x * 0.63, y * 0.59) * 12 +
           (rand() - 0.5) * 7 -
@@ -69,6 +73,13 @@ export function characterMaterial() {
         red = flush + shade * 4 + noise(0.096 * x, 0.096 * y) * 10
         blue = -flush * 0.76 + noise(0.037 * x, 0.037 * y) * 7
         if (rand() < 0.02 * freckle) light -= 18 + rand() * 24
+      } else if (y >= 104 && y < 238 && x < 598) {
+        // Loop pairs in the exposed rib knit at the top of the zipper.
+        const rib = (x + 0.31 * Math.cos(y * 0.58)) * 1.08
+        const loop = Math.cos(0.82 * y + 1.29 * Math.sin(rib))
+        light = 215 + 19 * Math.cos(rib) + 9 * loop + 14 * noise(0.33 * x, 0.27 * y)
+        red = 6
+        blue = -6
       } else if (y >= 104 && y < 238) {
         const a = (x + 0.5 - eyeX) / eyeScale
         const b = (y + 0.5 - eyeY) / eyeScale
@@ -78,24 +89,24 @@ export function characterMaterial() {
           const fibers = noise(71 * angle, r * 0.78) * 34 + noise(39 * angle, r * 0.44) * 25
           const brown =
             T.MathUtils.smoothstep(r, 2.32, 2.75) * (1 - T.MathUtils.smoothstep(r, 4.95, 5.88))
-          light = 21 + brown * (47 + fibers - 4.4 * b)
+          light = 18 + brown * (46 + fibers - 4.8 * b)
           red = 5 + brown * 22
           blue = 2 - brown * 20
         } else {
-          light = 208 + noise(a * 0.55, b * 0.58) * 12
+          light = 198 + noise(a * 0.55, b * 0.58) * 12
           red = 11
           blue = -1
         }
-        const reflection = 296 * soft((a + 1.71) / 0.72) * soft((b - 1.5) / 0.72)
+        const reflection = 311 * soft((a + 1.78) / 0.76) * soft((b - 1.22) / 0.64)
         const bounce = 104 * soft((a - 1.54) / 0.87) * soft((b + 1.92) / 0.35)
         light += reflection + bounce
       } else if (y < 104) {
         const weave = (x + 2 * y) % 4
         light =
-          218 +
-          weave * 6 +
-          (rand() - 0.5) * 23 +
-          noise(x * 0.6, y * 0.12) * 16 +
+          221 +
+          weave * 4 +
+          (rand() - 0.5) * 13 +
+          noise(x * 0.17, y * 0.61) * 13 +
           noise(x * 0.034, y * 0.036) * 10
       } else {
         // Comb from the hairline toward the crown. Thin, irregular groups
@@ -144,7 +155,13 @@ export function characterMaterial() {
       const u = (16 * x + 8 - 228) / 2.46,
         v = (16 * y + 8 - 108) / 2.38
       const value =
-        x < 29 ? 208 - 37 * soft(u / 19) * soft((v - 49) / 33) : y < 7 ? 227 : y < 15 ? 112 : 194
+        x < 29
+          ? 208 - 37 * soft(u / 19) * soft((v - 49) / 33)
+          : y < 7 || (x < 38 && y < 15)
+            ? 227
+            : y < 15
+              ? 158
+              : 196
       rough.set([255, value, 0, 255], (64 * y + x) * 4)
     }
   const roughnessMap = new T.DataTexture(rough, 64, 32)

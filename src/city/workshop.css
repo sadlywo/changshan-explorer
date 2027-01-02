@@ -1,0 +1,144 @@
+#dialog:is(.inkDesk, .booklet) article {
+  width: min(94vw, 146dvh, 794px);
+  padding: 18px;
+  border-radius: 9px;
+  background: #f7f1de;
+}
+#dialog:is(.inkDesk, .booklet, .weigh) header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#dialog:is(.inkDesk, .booklet, .weigh) h2 {
+  margin: 0;
+  flex-shrink: 0;
+}
+#dialog:is(.inkDesk, .booklet) small {
+  font-size: 13px;
+  color: #6c6450;
+}
+#dialog.inkDesk article > small {
+  display: block;
+  margin-top: 10px;
+}
+#dialog:is(.inkDesk, .booklet) canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 2px 7px #43341d36;
+}
+#dialog.inkDesk canvas {
+  cursor: crosshair;
+  touch-action: none;
+}
+#dialog.inkDesk div {
+  gap: 6px;
+  margin-top: 10px;
+}
+#dialog.inkDesk button {
+  padding: 8px 13px;
+  border-radius: 6px;
+}
+#dialog.inkDesk [aria-pressed='true'] {
+  color: white;
+  background: #263c33;
+}
+#dialog.inkDesk :is(#ink2, #seal)[aria-pressed='true'] {
+  background: #903d2a;
+}
+#dialog:is(.inkDesk, .booklet, .weigh) button:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+#dialog.booklet article {
+  max-width: 585px;
+}
+#dialog.booklet p {
+  font:
+    18px/1.69 KaiTi,
+    serif;
+  color: #463a24;
+}
+#weight {
+  display: flex;
+  padding: 14px 3px;
+  background: #16332b;
+  color: #cef1bc;
+  justify-content: space-around;
+  text-align: center;
+  font-size: 13px;
+  border-radius: 7px;
+}
+#weight strong {
+  display: block;
+  font:
+    600 clamp(18px, 5.8vw, 28px) Consolas,
+    monospace;
+  margin-top: 6px;
+}
+#dialog.weigh .choice {
+  justify-content: center;
+  gap: 29px;
+}
+#dialog.weigh .choice button {
+  font-size: 19px;
+  padding: 8px 15px;
+}
+@media (max-height: 540px), (max-width: 520px) {
+  #dialog:is(.inkDesk, .booklet) article {
+    padding: 12px;
+  }
+  #dialog.inkDesk article {
+    width: min(96vw, 110dvh);
+    max-height: 98dvh;
+  }
+  #dialog.inkDesk article > small {
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  #dialog.inkDesk header {
+    margin-bottom: 6px;
+  }
+  #dialog.inkDesk button {
+    font-size: 13px;
+    padding: 7px 8px;
+  }
+  #dialog.inkDesk div {
+    gap: 5px;
+    margin-top: 6px;
+  }
+  #dialog.inkDesk h2 {
+    font-size: 19px;
+  }
+  #dialog.booklet article {
+    max-width: 530px;
+    max-height: 98dvh;
+  }
+  #dialog.booklet header {
+    margin-bottom: 6px;
+  }
+  #dialog.booklet p {
+    font:
+      15px/1.45 KaiTi,
+      serif;
+    margin: 4px 0;
+  }
+  #dialog.booklet div {
+    margin-top: 6px;
+  }
+  #dialog.booklet canvas {
+    max-height: 38dvh;
+    object-fit: contain;
+  }
+  #dialog.booklet small {
+    font-size: 12px;
+  }
+  #dialog.booklet button {
+    padding: 8px 12px;
+  }
+  #dialog.inkDesk header small {
+    font-size: 11px;
+  }
+}
