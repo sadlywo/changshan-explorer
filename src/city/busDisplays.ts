@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { canvas } from '../world/materials'
-import { atStop, duration, metres, segment } from './busJourney'
-import { departureIn, type Coach, type Service } from './busService'
+import { atStop, duration, metres } from './busJourney'
+import { interchanges, notice } from './busNotice'
+import type { Coach, Service } from './busService'
 import type { Platform, Route } from './busRoute'
 
 // One mutable texture per sign. Distance and time are unbounded, so the
@@ -64,23 +65,72 @@ export function platformDisplay(sim: Service, route: Route, stop: Platform) {
   }
 }
 
-export function cabinDisplay(route: Route) {
-  const { material, draw, text, box } = display(928, 168, route.no + ' · 车内报站屏')
+// The strip is repeated above the windows, where riders in the first row
+// can see it even when the main display is behind their shoulder.
+export function cabinDisplay(route: Route, routes: Route[] = [route]) {
+  const { material, draw, text, box } = display(1152, 224, route.no + ' · 车内报站屏')
+  const strip = display(1536, 140, route.no + ' · 车内线路图')
+  const changes = route.stops.map((s) => interchanges(routes, route, s))
+  const names = route.stops.map((s) => s.name)
+  const sequence = names.join(' → ')
   function update(bus: Coach) {
-    const leg = segment(bus)
+    const leg = notice(bus)
     const progress = Math.round(leg.progress * 100)
-    const label = bus.stop ? '到站' : '下一站'
-    const right = bus.stop ? duration(departureIn(bus)) + '发车' : metres(leg.left)
-    draw(label + ' ' + leg.to.name + ' · ' + right + ' · ' + progress + '%', () => {
-      box(17, 24, 122, 85, route.color)
-      text(route.no, 78, 68, 64, '#ffffff', 104, 'center')
-      text(label, 163, 65, 45, '#a8e3d7', 147)
-      text(leg.to.name, 319, 65, 68, '#ffca6a', 356)
-      text(right, 905, 67, 49, '#ffe8bc', 208, 'right')
-      box(20, 133, 886, 9, '#425c5b')
-      box(20, 133, 8.86 * progress, 9, '#81e6b7')
-      box(17 + 8.86 * progress, 127, 14, 21, '#ffd887')
-    })
+    const label = bus.stop ? '到站' : leg.stage === 'approach' ? '即将到站' : '下一站'
+    const right = bus.stop
+      ? leg.stage === 'closing'
+        ? '即将发车'
+        : duration(leg.departure) + '发车'
+      : metres(leg.left)
+    const lines = changes[leg.index]
+    const cue =
+      leg.stage === 'closing'
+        ? '车门关闭'
+        : bus.stop
+          ? '请从后门下车'
+          : leg.stage === 'approach'
+            ? '请准备下车'
+            : '请坐稳扶好'
+    const info = lines.length ? '可换乘 ' + lines.join(' / ') : cue
+    const tail = bus.stop ? '下一站  ' + leg.following.name : lines.length ? cue : route.name
+    const accent = bus.stop ? '#92f0bc' : '#ffcd72'
+    draw(
+      label + ' ' + leg.to.name + ' · ' + right + ' · ' + info + ' · ' + tail + ' · ' + progress + '%',
+      () => {
+        box(19, 18, 141, 113, route.color)
+        text(route.no, 89, 76, 80, '#ffffff', 121, 'center')
+        text(label, 267, 74, 54, '#b2e8da', 176, 'center')
+        text(leg.to.name, 380, 71, 89, accent, 487)
+        text(right, 1128, 75, 57, '#ffeac7', 242, 'right')
+        box(19, 143, 1114, 6, '#3c5758')
+        box(19, 143, 11.14 * progress, 6, '#79d5ae')
+        box(16 + 11.14 * progress, 139, 9, 14, '#ffd887')
+        text(info, 178, 186, 48, lines.length ? '#a8e9ff' : '#c9e7df', 464)
+        text(tail, 1128, 186, 46, '#c9e7df', 526, 'right')
+      },
+    )
+    strip.draw(
+      label + ' ' + leg.to.name + ' · ' + sequence + (lines.length ? ' · 换 ' + lines.join(' / ') : ''),
+      () => {
+        const w = 1536 / names.length
+        const x = w * (leg.index + 0.5)
+        strip.box(0, 72, 1536, 6, '#65807e')
+        if (!bus.stop) {
+          strip.box(x - w, 72, w, 6, accent)
+          if (leg.index === 0) strip.box(1536 - w / 2, 72, w / 2, 6, accent)
+        }
+        names.forEach((name, i) => {
+          const current = i === leg.index,
+            center = w * (i + 0.5)
+          strip.box(center - 12, 63, 24, 24, current ? accent : '#b4ccc5')
+          if (!current) strip.box(center - 6, 69, 12, 12, '#101f22')
+          strip.text(name, center, 29, 42, current ? accent : '#edf6f2', w - 17, 'center')
+          const change = changes[i].length ? '换 ' + changes[i].join(' / ') : ''
+          const note = [current ? label : '', change].filter(Boolean).join(' · ')
+          if (note) strip.text(note, center, 113, 34, current ? accent : '#a8e9ff', w - 12, 'center')
+        })
+      },
+    )
   }
-  return { material, update }
+  return { material, strip: strip.material, update }
 }

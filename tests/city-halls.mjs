@@ -58,6 +58,8 @@ const blocked = {
     [-7.76, 0.73],
     [6.26, 6.67],
     [17.34, 6.67],
+    [17.34, -11.244],
+    [17.34, -9.236],
   ],
   station: [
     [0, 10.177],
@@ -183,8 +185,12 @@ try {
                 qa.drive.tick(1 / 60, -Math.sign(dv), Math.sign(du), false, false)
             }
             for (const door of [-4.82, 6.26, 17.34]) {
+              // The restaurant stairs now separate the approach to the bag
+              // shop from the outer gallery. Walk around the lower newel.
+              const turn = door === 17.34 ? -6.54 : end
+              if (turn !== end) walk(0, turn - end)
               walk(door - right(), 0)
-              walk(0, 4.61 - end)
+              walk(0, 4.61 - turn)
               if (
                 Math.abs(right() - door) > 0.035 ||
                 Math.abs(offset() - 4.61) > 0.035 ||
@@ -192,7 +198,11 @@ try {
                 Math.abs(qa.net.y(p.x, p.z) - y) > 0.01
               )
                 throw Error('mall room ' + door + ' stopped at ' + [right(), offset()])
-              walk(0, end - 4.61)
+              walk(0, turn - 4.61)
+              if (turn !== end) {
+                walk(6.26 - right(), 0)
+                walk(0, end - turn)
+              }
             }
             walk(u - right(), 0)
           }

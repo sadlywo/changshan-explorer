@@ -1,6 +1,7 @@
 import { nextStop, type Coach, type Service } from './busService'
 import { distance, type Platform } from './busRoute'
 import { duration, metres, segment, stopsTo, type Transfer } from './busJourney'
+import { interchanges } from './busNotice'
 import type { Pose } from '../save/game'
 
 export function busGuide(sim: Service, open: () => void, cross: () => void, cancel: () => void) {
@@ -40,11 +41,14 @@ export function busGuide(sim: Service, open: () => void, cross: () => void, canc
       end.textContent = next.name
       fill.style.width = (b.stop ? 0 : Math.round(leg.progress * 100)) + '%'
       const eta = duration(sim.estimate(b, target))
-      const where = transfer ? '换 ' + transfer.line.no + ' 到' + transfer.end.name : target.name
+      const where = transfer ? transfer.via.name + '换 ' + transfer.line.no : target.name
+      const lines = interchanges(sim.routes, b.route, b.stop ?? next)
       const text = request
         ? where + ' · 还有 ' + stopsTo(b, target) + ' 站'
         : metres(b.route.wrap(next.at - b.m))
-      info.textContent = text + ' · 约 ' + eta
+      const cue =
+        !request && lines.length ? (b.stop ? '本站' : '下站') + '可换 ' + lines.join('/') + ' · ' : ''
+      info.textContent = cue + text + ' · 约 ' + eta
       action.textContent = transfer ? '修改' : '换乘'
       action.onclick = open
     } else if (transfer) {

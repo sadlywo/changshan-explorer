@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boardStore, tiledWings, lintel, laneWall } from './northFacades'
 import { readingBoxes, readingRoom } from './northReading'
 import type { Batch } from '../world/batch'
 import { sign, tile, light, rng, canvas } from '../world/materials'
@@ -70,7 +71,6 @@ obstacle(-9.96, 0, 0.22, 3.91)
 obstacle(-8.52, -3.1, 0.92, 2.68, 1.11)
 obstacle(-8.54, -8.72, 1.09, 1.33, 1.12)
 for (const z of [-4.18, -9.82]) obstacle(-11.51, z, 0.69, 3.77)
-obstacle(-3.17, 1.917, 1.18, 1.18, 2.49)
 obstacle(3.17, -3.32, 1.18, 1.18, 2.49)
 function letters(text: string, bg: string, fg: string) {
   const map = canvas(128, 896, (g) => {
@@ -383,13 +383,8 @@ function clinicPoster() {
   })
 }
 function clinicGate(b: Batch) {
-  const stone = '#bca684'
+  lintel(b)
   for (const side of [-1, 1]) {
-    b.box(-4.804, 2.04, 1.498 * side, 0.445, 3.8, 1.134, wall, 0, 0, 0, stone)
-    b.box(-4.734, 2.28, 1.821 * side, 0.66, 4.251, 0.456, courses())
-    b.box(-4.684, 4.253, 1.821 * side, 0.789, 0.105, 0.644, '#72746e')
-    b.box(-4.73, 4.493, 1.821 * side, 0.453, 0.384, 0.334, '#626463')
-    b.box(-4.568, 1.223, 0.997 * side, 0.098, 1.984, 0.183, '#7a7669')
     b.box(-4.379, 1.907, 1.821 * side, 0.083, 2.918, 0.397, dark)
     if (side > 0)
       b.panel(
@@ -423,62 +418,15 @@ function clinicGate(b: Batch) {
         )
       }
     }
-    b.box(-4.749, 0.376, 1.821 * side, 0.688, 0.379, 0.558, courses())
-  }
-  // Fan-shaped arch stones sit over a genuinely open doorway.
-  for (let j = 0; j < 21; j++) {
-    const a = ((j + 0.5) / 21) * Math.PI,
-      y = 2.074 + Math.sin(a) * 1.013,
-      z = Math.cos(a) * 1.013
-    const h = 3.997 - y
-    b.box(-4.784, y + h * 0.5, z, 0.39, h, 0.168, '#baa47d')
-    b.box(-4.754, y, z, 0.584, 0.202, 0.149, j % 2 ? '#877e6b' : '#898371', Math.PI / 2 - a)
   }
   b.box(-4.484, 3.434, 0, 0.151, 0.685, 2.299, '#53231b')
   b.panel(-4.397, 3.434, 0, 2.261, 0.641, sign('濟 時 醫 館', '#622c21', '#e3b15c', 3.51), half)
-  for (let i = 0; i < 13; i++) {
-    const t = (2 * Math.PI * i) / 13
-    b.sphere(
-      -4.271 + 0.055 * Math.cos(t * 3),
-      3.745 + 0.115 * Math.sin(t),
-      0.121 * Math.cos(t),
-      0.166,
-      0.134,
-      0.136,
-      i % 3 ? '#c72421' : '#ae1613',
-    )
-  }
-  b.sphere(-4.168, 3.743, 0, 0.139, 0.161, 0.166, red)
   for (const s of [-1, 1]) {
     b.box(-4.436, 3.369, 1.274 * s, 0.142, 0.177, 0.167, dark)
     b.box(-4.369, 3.366, 1.274 * s, 0.025, 0.13, 0.129, '#dbd0aa')
   }
-  b.box(-4.78, 4.031, 0, 1.23, 0.148, 3.64, '#4b5250')
-  for (let i = -10; i <= 10; i++) b.pole(-4.785, 4.137, i * 0.167, 0.153, 1.334, '#676961', 0, half)
   b.ao(-4.82, 0.02, 2.64, 5.12, 0.243)
-  b.box(-9.98, 1.921, 0.021, 0.227, 3.551, 3.79, courses())
-  b.box(-9.833, 1.687, 0.011, 0.132, 1.487, 1.399, '#32271f')
-  for (const d of [-1, 1]) {
-    b.box(-9.724, 1.657, d * 0.716, 0.118, 1.56, 0.114, '#817d70')
-    b.box(-9.724, 1.664 + d * 0.762, 0, 0.173, 0.144, 1.549, '#9b978d')
-    for (let j = 0; j < 5; j++) {
-      const z = d * (0.104 + j * 0.135)
-      b.box(-9.721, 1.672, z, 0.056, 1.484, 0.035, oak)
-      b.box(-9.714, 1.665 + z, 0, 0.062, 0.029, 1.356, oak)
-    }
-    b.ao(-8.414, 1.263 * d, 1.222, 1.122, 0.241)
-    b.pole(-8.414, 0.452, 1.263 * d, 0.469, 0.435, '#806b53')
-    for (let i = 0; i < 7; i++)
-      b.sphere(
-        -8.414 + 0.189 * Math.sin(i),
-        0.967 + 0.273 * Math.cos(i),
-        1.263 * d + 0.214 * Math.cos(1.43 * i),
-        0.334,
-        0.601,
-        0.258,
-        i % 3 ? '#416842' : '#668349',
-      )
-  }
+  laneWall(b)
 }
 function display(b: Batch, z: number) {
   const paint = ['#995b32', '#e9d5b1', '#93603b', '#694536', '#dfb58b']
@@ -514,66 +462,14 @@ export function westRooms(b: Batch) {
   }
   b.ground(-8.39, 0.236, -4.917, 7.32, 13.88, tile, 3.4)
   b.ground(-4.317, 0.236, -9.743, 1.353, 4.19, tile, 3.4)
-  b.box(-8.432, 3.816, -4.874, 7.719, 0.252, 13.873, dark)
-  for (const s of [-1, 1])
-    b.box(-8.31 + 1.982 * s, 4.447, -4.837, 4.266, 0.211, 13.994, '#515659', 0, 0, -s * 0.294)
-  b.box(-8.312, 5.103, -4.81, 0.259, 0.221, 14.028, '#676964')
-  for (let i = 0; i < 75; i++)
-    b.pole(
-      -6.299,
-      4.547,
-      -11.747 + 0.186 * i,
-      0.125,
-      4.332,
-      i % 3 ? '#616563' : '#575b5a',
-      0,
-      half - 0.294,
-    )
+  tiledWings(b)
   clinicGate(b)
   for (const [x, z, d] of [
     [-4.93, -4.86, 5.806],
     [-3.71, -9.736, 4.11],
   ]) {
-    b.box(x, 3.15, z, 0.213, 1.051, d, dark)
-    b.box(x + 0.166, 3.674, z, 1.615, 0.272, d + 0.19, '#544940', 0, 0, -0.089)
-    for (let i = 0.084; i < d; i += 0.174)
-      b.pole(x + 0.176, 3.822, z + d * 0.5 - i, 0.129, 1.626, '#5e6362', 0, half - 0.089)
-    const door = z < -7 ? -10.46 : -6.64
+    boardStore(b, x, z, d)
     b.panel(-7.01, 1.972, z + d * 0.5 - 0.139, 0.965, 1.416, letters('常山古街', rice, oak), Math.PI)
-    const count = Math.ceil(d / 0.216)
-    for (let j = 0; j < count; j++) {
-      const u = z - d / 2 + (d / count) * (j + 0.5)
-      if (Math.abs(u - door) < 0.695) continue
-      b.box(x, 1.451, u, 0.176, 2.471, d / count - 0.004, j % 2 ? '#674335' : '#60402f')
-    }
-    for (const s of [-1, 1]) {
-      b.box(x - 0.713, 1.887, z + s * d * 0.5, 1.503, 3.451, 0.127, oak)
-      b.pole(x + 0.133, 1.896, z + s * d * 0.49, 0.198, 3.444, dark)
-    }
-    b.panel(
-      x + 0.119,
-      3.051,
-      z,
-      2.51,
-      0.604,
-      sign(z < -7 ? '济时造物局' : '中医文创馆', dark, rice, 4.15),
-      half,
-    )
-    for (const off of [-1, 1]) {
-      const u = z + off * (d * 0.5 - 0.232)
-      b.pole(x + 0.319, 3.331, u, 0.203, 0.307, light)
-      for (const j of [-1, 1]) b.pole(x + 0.319, 3.331 + 0.147 * j, u, 0.226, 0.045, dark)
-      for (let i = 0; i < 6; i++)
-        b.pole(
-          x + 0.319 + 0.098 * Math.sin(i * 1.0472),
-          3.331,
-          u + 0.098 * Math.cos(i * 1.0472),
-          0.018,
-          0.298,
-          dark,
-        )
-      b.pole(x + 0.319, 3.064, u, 0.026, 0.212, oak)
-    }
     b.box(x - 3.517, 3.41, z, 0.168, 0.327, d, oak)
     b.box(x - 3.517, 3.218, z, 0.084, 0.039, d - 0.423, light)
     display(b, z)
@@ -582,10 +478,7 @@ export function westRooms(b: Batch) {
       b.pole(-10.524, 1.964, z + side * (d * 0.5 - 0.219), 0.182, 3.487, dark)
     }
   }
-  for (const [i, t] of ['中医文创', '养生茶饮', '创意手作', '养生零食'].entries())
-    b.panel(-4.83, 1.672, -2.613 - 0.389 * i, 0.321, 1.411, letters(t, '#664639', '#eddfcf'), half)
   b.box(-4.307, 1.578, -7.739, 1.283, 2.735, 0.176, wall)
+  b.box(-4.335, 1.719, -7.629, 1.063, 2.206, 0.047, dark)
   b.panel(-4.332, 1.719, -7.592, 1.033, 2.179, clinicPoster())
-  for (const [i, t] of ['中医文化', '不时不食', '食养身心', '药食同源'].entries())
-    b.panel(-3.591, 1.672, -8.137 - 0.405 * i, 0.311, 1.404, letters(t, '#654639', '#eddfcf'), half)
 }

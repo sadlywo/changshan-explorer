@@ -137,6 +137,21 @@ export function interiorLights(town: T.Group, net: Network) {
   add(mall, -16.28, 3.38, 3.13)
   add(mall, -16.28, 5.68, -3.96)
   for (let x = -16.28; x < 21; x += 7.8) for (const z of [-10.4, -2.02]) add(mall, x, 7.93, z, 21, 7.5)
+  const hotelLights = [
+    [0, 3.61, 5.34, 22, 7.5],
+    [-3.09, 3.27, 2.28, 14, 6.7],
+    [4.84, 3.34, 2.62, 17, 7.3],
+    [0, 3.29, 9.71, 12, 6],
+    [6, 2.28, -3.17, 2.38, 4.64],
+    [6, 48, -3.12, 2.53, 5.17],
+    [10.16, 47.7, -0.73, 5.7, 5.7],
+    [11.24, 47.72, 3.18, 4.83, 4.7],
+    [15.28, 47.782, 2.144, 5.9, 5.47],
+    [19.278, 47.69, 2.5, 5.82, 5.21],
+  ]
+  const firstHotel = lamps.length
+  if (mall) for (const [u, y, v, p, r] of hotelLights) add(mall, u, y, v, p, r)
+  let floor = 0
   let eyeX = Infinity,
     eyeZ = Infinity
   const slots = [0, 1].map(() => {
@@ -145,14 +160,17 @@ export function interiorLights(town: T.Group, net: Network) {
     return bulb
   })
   return (x: number, z: number) => {
-    if (Math.hypot(x - eyeX, z - eyeZ) < 0.16) return
+    if (floor === net.hotel.level && Math.hypot(x - eyeX, z - eyeZ) < 0.16) return
+    floor = net.hotel.level
     eyeX = x
     eyeZ = z
     let chosen
     for (const bulb of slots) {
       let nearest,
         min = 81
-      for (const q of lamps) {
+      for (let i = 0; i < lamps.length; i++) {
+        const q = lamps[i]
+        if (floor ? i < firstHotel || (floor === 18) !== q.y > 40 : i >= firstHotel) continue
         if (q === chosen) continue
         const d = (x - q.x) ** 2 + (z - q.z) ** 2
         if (d < min) {

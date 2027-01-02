@@ -2,7 +2,7 @@ import type { Pose } from '../save/game.ts'
 import type { RecordCard } from './oldRecord.ts'
 
 // The upper arcade wraps the stairwell on its north and east sides.
-// No public route passes under it: ground-height queries stay single valued.
+// PlazaAccess handles the hotel below the arcade and the guest floor above it.
 export const stairX = -16.28,
   stairZ = 0.72,
   stairHalf = 1.76,

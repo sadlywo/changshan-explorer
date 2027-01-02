@@ -2,6 +2,7 @@ import type { Batch } from '../world/batch'
 import { light, tile } from '../world/materials'
 import { rail, type Landmark } from './landmarkShapes'
 import { caption, curtain, facade, vestibule } from './mallMaterials'
+import { plazaHotel } from './plazaLobby'
 import { frontage, hotelEntry, arcade, plazaBoxes } from './mallForecourt'
 import { foodBoxes, mallDining } from './mallDining'
 import { mallEntrance, mallRooms, roomBoxes } from './mallRooms'
@@ -18,11 +19,19 @@ function hotel(b: Batch, side: number) {
     top = 14 + h,
     half = 8.45
   facade(b, side * 12.35, side > 0 ? -3.25 : -5.05, 0, () => {
-    b.box(0, 14 + h / 2, 0, 16.9, h, 16.9, iron)
+    if (side > 0) {
+      b.box(0, 14 + 6 * 2.66, 0, 16.9, 12 * 2.66, 16.9, iron)
+      b.box(0, top - 2 * 2.66, 0, 16.9, 4 * 2.66, 16.9, iron)
+      b.box(0, 14 + 12.5 * 2.66, -5.96, 16.9, 2.66, 4.98, iron)
+    } else b.box(0, 14 + h / 2, 0, 16.9, h, 16.9, iron)
     b.box(0, top + 1, 0, 9, 2, 10, '#737f81')
     for (let i = 0; i < 4; i++)
       facade(b, 0, 0, (i * Math.PI) / 2, () => {
-        b.panel(0, 14 + h / 2, half + 0.018, 16.9, h, curtain(14, n, i + side))
+        if (i === 1 && side > 0) {
+          b.panel(0, 14 + 6 * 2.66, half + 0.018, 16.9, 12 * 2.66, curtain(14, 12, 2))
+          b.panel(0, top - 2 * 2.66, half + 0.018, 16.9, 4 * 2.66, curtain(14, 4, 2))
+          b.panel(2.546, 14 + 12.5 * 2.66, half + 0.018, 11.808, 2.66, curtain(10, 1, 2))
+        } else b.panel(0, 14 + h / 2, half + 0.018, 16.9, h, curtain(14, n, i + side))
         for (let j = 0; j <= n; j++) {
           const y = 14 + 2.66 * j
           b.box(-side * 2.45, y, 8.61, 12.15, 0.62, 0.56, bronze)
@@ -73,7 +82,7 @@ export const mall: Landmark = {
     ...roomBoxes,
     ...foodBoxes,
     [0, 9.1, 19, 3.18, 14],
-    [0, 11.31, 13.2, 1.59, 14],
+    [0, 10.43, 13.2, 1.15, 14],
     [16.28, 7.926, 10.838, 0.737, 4.32],
     ...plazaBoxes,
   ],
@@ -82,6 +91,7 @@ export const mall: Landmark = {
     frontage(b)
     mallDining(b)
     mallRooms(b)
+    plazaHotel(b)
     b.box(0, 13.89, -3.51, 47.33, 0.32, 22.7, iron)
     for (const dir of [-1, 1]) {
       hotel(b, dir)
@@ -121,7 +131,7 @@ export const mall: Landmark = {
         }
       })
     }
-    b.box(0, 7.07, 8.04, 16.16, 13.86, 1.22, iron)
+    b.box(0, 9.203, 8.04, 16.16, 9.594, 1.22, iron)
     b.box(0, 9.17, 9.1, 11.13, 9.5, 3.28, iron)
     facade(b, 0, 11.37, 0, () => hotelEntry(b))
     // Segmented curved facade, roof and stone fins share exactly the same radius.

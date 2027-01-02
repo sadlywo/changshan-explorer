@@ -11,6 +11,7 @@ export function citySave(spawn: typeof start, inside: typeof validPose, demo = f
 }
 export const fresh = () => ({
   version: 2,
+  hotelLevel: 0,
   mode: 'walk' as Mode,
   person: { x: -55, z: -7.02, a: -1.16 },
   bike: { x: -42, z: 4.27, a: -Math.PI / 2 },
@@ -174,6 +175,7 @@ export function decode(raw: string | null) {
     )
       throw Error()
     const out = { ...d, ...s, version: 2 } as State
+    if (out.mode !== 'walk' || ![1, 18].includes(out.hotelLevel)) out.hotelLevel = 0
     if (
       !Number.isInteger(out.day) ||
       out.day < 1 ||

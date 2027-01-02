@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { gait } from './gait'
+import { stairWalk } from './stairWalk'
+import type { Stairway } from '../city/stairFloor'
 import { umbrella } from './umbrella'
 import { portrait, eyes, blink } from './portrait'
 import { faceAnimation, lookAround } from './expression'
@@ -190,16 +192,17 @@ export function makePerson(seed: number, role = 'resident') {
     cleaning = role === 'cleaner'
   const scale = elder ? 0.916 : 0.944 + (Math.abs(seed * 137) % 13) * 0.008
   root.scale.setScalar(scale)
-  contact(root, 0, 0, 0.37, 0.34)
+  const shadow = contact(root, 0, 0, 0.37, 0.34)
   const stride = gait(root, seed, elder)
+  const onSteps = stairWalk(root, shadow)
   let cover: T.Mesh | undefined
   const upright = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2 + 0.17, 0, 0.155, 'ZXY'))
   const onGrip = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, Math.PI / 2, 0))
-  function update(t: number, speed: number, push = false, rain = false) {
+  function update(t: number, speed: number, push = false, rain = false, stairs?: Stairway) {
     const carryingRain = rain && !push
     if (carryingRain && !cover) cover = umbrella(root, seed)
     if (cover) cover.visible = carryingRain
-    const body = stride(t, speed)
+    const body = onSteps(stride(t, speed), stairs, t)
     const { walk, run, swing: sway } = body
     const idle = 1 - walk
     const y = body.y + idle * 0.004 * Math.sin(t * 2.1 + seed)
@@ -260,7 +263,7 @@ export function makePerson(seed: number, role = 'resident') {
       },
       t,
       (0.114 + 0.043 * run) * sway + 0.017 * idle * Math.sin(seed + t * 1.18) + 0.027 * shift,
-      pitch,
+      pitch - ('dip' in body ? body.dip : 0),
       roll,
       body.roll - 0.028 * body.weight,
     )

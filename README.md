@@ -8,6 +8,18 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，小馆商号、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 从北门老街到东方广场
+
+在[北门老街](https://sadlywo.github.io/changshan-explorer/?spot=beimen)寻找济时医馆。沿石券洞往右走，能看到相连的中医文创馆和转角木铺。三间铺面的木格、檐口、竖排字和石柱脚参考同一张街景照。进门按 **E** 可以查看依据。[三家门面更新前后](docs/screens/north-facades.jpg)　·　[北门街实景来源](docs/北门街详模.md)
+
+在北门老街坐 B1 或 B3，到白马公园换 B2 去东方广场。按 **J** 主动开启「语音报站」，浏览器有本机中文音色时可听报站。车头屏和侧窗线路图会随行驶更新。[车内显示与操作](docs/进城与乘车.md)
+
+[从东方广场酒店门前出发](https://sadlywo.github.io/changshan-explorer/?spot=mall)，进门绕过花台走向右侧客梯。走进轿厢按 **E** 选择 18 楼，出电梯左转，进入 1806。可以到窗边看街景，在房内休息，再乘梯回大堂。[客房实机](docs/screens/plaza-room.jpg)　·　[照片依据与楼层说明](docs/东方广场详模.md)
+
+[![大堂、接待台、客梯与高层走廊](docs/screens/plaza-hotel.jpg)](docs/screens/plaza-hotel.jpg)
+
+商场入口在酒店左边。按 **C** 切到第三人称，在楼梯中段停步，可以观察双脚分别落在相邻踏面上。[步态前后对照](docs/screens/stairs-motion.jpg)
+
 ## 从胜利街吃到东方广场三楼
 
 从[早禾醅糕铺](https://sadlywo.github.io/changshan-explorer/?spot=steam)开局。穿过绿雨棚，进门看热气从竹蒸笼里升起来。按 **E** 可以点咸味或香煎醅糕。接着去[江鲜鱼馆](https://sadlywo.github.io/changshan-explorer/?spot=riverPot)吃水煮鱼，或到[东口夹饼店](https://sadlywo.github.io/changshan-explorer/?spot=laneSnack)打包一份加料夹饼。[查阅三家的照片依据](docs/胜利街.md)
@@ -247,6 +259,10 @@ node tests/city-bus-walk.mjs
 node tests/city-west.mjs
 node tests/city-shengli-views.mjs
 node tests/city-mall.mjs
+node tests/city-plaza.mjs
+node tests/city-plaza-views.mjs
+node tests/city-north-row.mjs
+node tests/city-bus-voice.mjs
 node tests/portrait-gait.mjs
 node tests/city-explore.mjs
 node tests/city-people.mjs

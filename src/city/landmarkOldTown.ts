@@ -148,11 +148,15 @@ function lanterns(b: Batch) {
   const shade = new T.CylinderGeometry(0.5, 0.5, 1, 8, 1, true)
   const bulb = ['#ffedb8', '#ff8a55', '#ffbc78', '#ffccaa'].map((col) => new T.Color(col))
   const random = rng(723)
-  for (let j = 0; j < 6; j++) {
-    const z = 0.16 - j * 2.05
-    const point = (i: number): P => [i * 0.778, 4.41 + 0.025 * i * i + (j % 2) * 0.29, z]
+  // A bank of lanterns at the far end leaves the clinic's tiled caps clear.
+  for (let j = 0; j < 5; j++) {
+    const z = -8.208 - j * 0.772
+    const point = (i: number): P => [i * 0.778, 5.262 + 0.014 * i * i + (j % 2) * 0.29, z]
     for (const s of [-1, 1]) {
-      rail(b, point(5 * s), [s * 4.86, 5.17 + (j % 2) * 0.29, z], 0.024, '#41261c')
+      const y = 5.73 + (j % 2) * 0.29
+      rail(b, point(5 * s), [s * 4.86, y, z], 0.024, '#41261c')
+      rail(b, [s * 4.86, y, z], [s * 4.86, 3.971, z], 0.047, '#554e45')
+      rail(b, [s * 4.86, y - 0.088, z], [s * 5.628, 4.239, z], 0.019, '#544d47')
     }
     for (let i = -5; i <= 5; i++) {
       if (i < 5) rail(b, point(i), point(i + 1), 0.021, '#44362b')
@@ -273,7 +277,6 @@ function lanes(b: Batch) {
   const panes = lattice()
   westRooms(b)
   eastRooms(b)
-  teaStand(b, -3.17, 1.917)
   for (const s of [1]) {
     const x = 8.45 * s,
       face = s * 4.79,

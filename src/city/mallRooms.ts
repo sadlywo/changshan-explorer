@@ -157,8 +157,7 @@ function stairs(b: Batch) {
 }
 
 export function mallRooms(b: Batch) {
-  // Recessed shopfronts and internal wayfinding are interpretive. The
-  // independent hotel foyer and guest towers stay outside the public route.
+  // Keep the floor slab above the independent hotel lobby.
   b.box(0, 4.635, -14.292, 46.41, 9.01, 0.349, cream)
   for (const s of [-1, 1]) b.box(23.065 * s, 4.635, -3.51, 0.317, 9.01, 21.98, cream)
   b.box(
@@ -170,7 +169,8 @@ export function mallRooms(b: Batch) {
     14.22 + galleryZ,
     cream,
   )
-  b.box((galleryX + 22.97) / 2, (galleryY + lobbyY) / 2, -3.382, 22.97 - galleryX, rise, 21.716, cream)
+  b.box((galleryX + 22.97) / 2, galleryY - 0.071, -3.382, 22.97 - galleryX, 0.142, 21.716, cream)
+  b.box(galleryX, 2.3, -0.74, 0.16, 4.51, 16.25, cream)
   b.ground(stairX, lobbyY, -0.7, 13.23, 16.419, tile, 5.92)
   b.ground((galleryX + 22.924) / 2, galleryY + 0.005, -0.742, 22.924 - galleryX, 16.34, tile, 6.19)
   b.ground(0, galleryY + 0.005, (galleryZ - 14.254) / 2, 45.857, 14.254 + galleryZ, tile, 6.19)

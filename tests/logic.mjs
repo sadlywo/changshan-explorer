@@ -684,3 +684,40 @@ test('西门两头可走，雨棚和露天段分开判定，文峰东路平台�
     }
   }
 })
+
+test('酒店纵向分层只通过临街门和电梯切换，商场茶室保持在二层', () => {
+  const net = new Network(structuredClone(district))
+  const { x, z, a } = net.sites.mall
+  const at = (u, v) => local(x, z, a, u, v)
+  const door = at(0, 11.22)
+  const hall = at(6, -1.14)
+  const top = at(13.462, 3.12)
+  const height = (p) => net.y(p.x, p.z)
+  assert.ok(Math.abs(height(hall) - 4.58) < 1e-5)
+  net.hotel.sync(hall)
+  assert.equal(net.hotel.level, 0)
+  net.hotel.sync(door)
+  assert.equal(net.hotel.level, 1)
+  assert.equal(height(hall), 0.234)
+  assert.match(net.recordAt(hall.x, hall.z).name, /大堂/)
+  net.hotel.restore(top, 18)
+  assert.ok(Math.abs(height(top) - 45.945) < 1e-5)
+  assert.match(net.recordAt(top.x, top.z).name, /1806/)
+  net.hotel.restore(at(16.27, 3.57), 18)
+  assert.equal(net.hotel.level, 0, '不能从存档恢复到床垫里')
+  net.hotel.restore(top, 18)
+  net.hotel.sync(net.spawn.person)
+  assert.equal(net.hotel.level, 0)
+  assert.ok(Math.abs(height(hall) - 4.58) < 1e-5)
+})
+
+test('旧存档、越界楼层和载具不继承酒店高度', () => {
+  const s = fresh()
+  delete s.hotelLevel
+  assert.equal(decode(JSON.stringify(s)).hotelLevel, 0)
+  for (const value of ['18', 17, -1, 0.125]) {
+    assert.equal(decode(JSON.stringify({ ...s, hotelLevel: value })).hotelLevel, 0)
+  }
+  assert.equal(decode(JSON.stringify({ ...s, hotelLevel: 18 })).hotelLevel, 18)
+  assert.equal(decode(JSON.stringify({ ...s, mode: 'car', hotelLevel: 18 })).hotelLevel, 0)
+})

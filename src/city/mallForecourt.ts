@@ -77,48 +77,11 @@ export function frontage(b: Batch) {
   for (const x of palms) cycad(b, x, 12.31, Math.abs(x) > 4 ? 1.16 : 0.811)
 }
 
-function revolvingDoor(b: Batch) {
-  // Glazed drum with brass head, radial spokes and leaves. The room
-  // behind it remains outside the walkable collision boundary.
-  const r = 1.316
-  const y = 1.505
-  for (const v of [0.229, 2.806, 2.93]) {
-    b.pole(0, v, -0.638, 2.69, 0.109, v > 2.9 ? gold : bronze)
-    b.pole(0, v + 0.063, -0.638, 2.634, 0.028, gold)
-  }
-  b.pole(0, y, -0.638, 0.095, 2.599, gold)
-  for (let i = 0; i < 3; i++) {
-    facade(b, 0, -0.638, (tau * (i + 0.22)) / 3, () => {
-      b.box(0, y, r * 0.485, 0.038, 2.463, r * 0.97, glazing)
-      b.box(0, y, r * 0.948, 0.043, 2.489, 0.044, gold)
-      for (const yy of [0.312, 1.211, 2.729]) b.box(0, yy, r * 0.477, 0.033, 0.04, r * 0.958, gold)
-    })
-  }
-  for (let i = -6; i <= 6; i++) {
-    if (Math.abs(i) < 2) continue
-    const a = i * 0.251
-    facade(b, Math.sin(a) * r, Math.cos(a) * r - 0.638, a, () => {
-      b.panel(0, y, 0, 0.334, 2.47, glazing)
-      for (const yy of [0.302, 1.181, 2.709]) b.box(0, yy, 0.024, 0.354, 0.031, 0.043, gold)
-      if (Math.abs(i) === 2 || Math.abs(i) === 6)
-        b.box(-Math.sign(i) * 0.161, y, 0.01, 0.042, 2.48, 0.05, bronze)
-    })
-  }
-}
-
 export function hotelEntry(b: Batch) {
   // Front at z=11.37. The guest-room skyline, broad LED display, pendants
   // and stepped eave are visible in the straight-on photograph.
-  b.box(0, 1.988, -2.062, 11.54, 3.885, 0.166, brown)
-  b.panel(0, 1.921, -1.972, 8.987, 3.477, interior(false))
   b.box(0, 0.183, -0.756, 11.28, 0.103, 3.331, '#978271')
-  b.box(0, 3.488, -0.994, 7.003, 0.12, 2.018, '#ad8b62')
-  b.box(0, 0.679, -1.573, 5.108, 0.947, 0.473, brown)
-  b.box(0, 1.154, -1.539, 5.166, 0.067, 0.519, stone)
-  b.box(0, 0.94, -1.299, 4.83, 0.057, 0.021, light)
   for (const s of [-1, 1]) {
-    b.box(s * 1.883, 1.336, -1.609, 0.311, 0.24, 0.043, dark)
-    b.pole(s * 1.883, 1.21, -1.609, 0.054, 0.093, dark)
     b.panel(s * 2.444, 1.514, 0.008, 2.177, 2.521, glazing)
     b.panel(s * 4.94, 2.172, 0.034, 1.74, 4.055, flutedGlass())
     for (const x of [1.34, 2.44, 3.49, 4.057, 5.803])
@@ -135,7 +98,8 @@ export function hotelEntry(b: Batch) {
     b.ground(s * 2.287, 0.177, 1.948, 5.836, 3.83, spill())
     b.panel(s * 3.75, 2.518, 0.327, 1.806, 2.752, spill())
   }
-  revolvingDoor(b)
+  // Sliding leaves stay parked on the two glazed side panels.
+  for (const s of [-1, 1]) b.box(s * 1.268, 1.598, 0.122, 0.05, 2.77, 0.114, gold)
   b.box(0, 3.235, 0.071, 7.015, 0.573, 0.199, '#211813')
   b.panel(0, 3.245, 0.182, 6.755, 0.357, caption('欢迎光临　　东方广场酒店', '#fe5833'))
   b.box(0, 3.878, 0.113, 7.114, 0.724, 0.244, '#84765c')

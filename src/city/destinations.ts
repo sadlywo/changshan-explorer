@@ -37,8 +37,8 @@ export const destinations: Destination[] = [
   {
     key: 'mall',
     name: '东方广场',
-    note: '从左侧商场正门进入，沿楼梯上二层',
-    arrival: [0, 28, 0.335],
+    note: '正前方进酒店，绕过花台向右乘客梯。左侧商场可上三楼',
+    arrival: [0, 17.65, 0.065],
     eye: [9, 28, 58],
     look: [0, 31, -3],
     fov: 72,

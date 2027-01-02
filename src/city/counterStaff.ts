@@ -42,13 +42,15 @@ export function counterStaff(town: T.Group, net: Network) {
       if (!person) {
         person = rig(
           seed,
-          seated
+          site === net.sites.mall && v > 0
             ? 'commuter'
-            : site === net.sites.longmen
-              ? 'resident'
-              : fruit || id === 'aifei' || id === 'kitchen'
-                ? 'clerk'
-                : 'resident',
+            : seated
+              ? 'commuter'
+              : site === net.sites.longmen
+                ? 'resident'
+                : fruit || id === 'aifei' || id === 'kitchen'
+                  ? 'clerk'
+                  : 'resident',
         )
         if (id === 'kitchen' && site === net.eateries.find((e) => e.key === 'dazhong')) {
           const cap = new T.Mesh(hatShape, cotton)
@@ -65,7 +67,11 @@ export function counterStaff(town: T.Group, net: Network) {
           brim.position.set(0, 0.107, -0.098)
           person.root.getObjectByName('head')?.add(cap, brim)
         }
-        person.root.position.set(p.x, net.y(p.x, p.z), p.z)
+        person.root.position.set(
+          p.x,
+          site === net.sites.mall ? (v > 0 ? 0.234 : 9.18) : net.y(p.x, p.z),
+          p.z,
+        )
         person.root.rotation.y = yaw
         contact(person.root, 0, 0, 0.38, 0.34)
         town.add(person.root)
@@ -105,6 +111,8 @@ export function counterStaff(town: T.Group, net: Network) {
     station('kitchen', -0.881, 2.316, Math.PI + 0.412, 175, net.sites.ximen),
     station('kitchen', -5.55, -2.466, Math.PI, 143, net.sites.ximen),
     station('kitchen', -0.413, -2.927, Math.PI, 218, net.sites.longmen),
+    station('kitchen', -2.52, 1.253, Math.PI, 97, net.sites.mall),
+    station('kitchen', 2.39, 1.253, Math.PI, 206, net.sites.mall),
     station('kitchen', 19.51, -6.759, 0, 217, net.sites.mall),
     station('kitchen', 0, -1.902, Math.PI, 168, net.sites.steam),
     station('market', 0, -3.596, Math.PI, 182, net.sites.riverPot),

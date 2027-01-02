@@ -3,6 +3,8 @@ import { onboard } from './busPassengers'
 import { service, nextStop, type Coach, closest, departureIn } from './busService'
 import { atStop, connections, duration, metres, stopsTo, type Transfer } from './busJourney'
 import { busGuide } from './busGuide'
+import { busVoice } from './busVoice'
+import { interchanges, notice } from './busNotice'
 import { busTraveller } from './busTraveller'
 import { cabinControls } from './busCabinUi'
 import { distance, type Platform, type Route } from './busRoute'
@@ -34,6 +36,7 @@ export function publicTransport(
   const sim = service(net, clear),
     v = drive.state
   const traveller = busTraveller(net, sim, s, v)
+  const voice = busVoice(sim.routes, s)
   let ride: Coach | undefined, requested: Platform | undefined, waiting: Platform | undefined
   let transfer: Transfer | undefined
   const guide = busGuide(sim, () => plan(), cross, cancel)
@@ -60,7 +63,8 @@ export function publicTransport(
     }
     cabin.move(dt, forward, right)
   }
-  function reset() {
+  function reset(alighting = false) {
+    if (!alighting) voice.reset()
     document.body.classList.remove('on-bus')
     el('skyCity').textContent = '鸟瞰'
     rate = 1
@@ -88,7 +92,7 @@ export function publicTransport(
         s.person = q
         v.first = true
         cam.reset()
-        reset()
+        reset(alighting)
         transfer = keep
         ui.arrive()
         ui.save()
@@ -163,6 +167,7 @@ export function publicTransport(
     v.pitch = -0.055
     v.look = 0
     traveller.enter(bus, origin, pitch)
+    voice.board(bus)
     ui.arrive()
     ui.save()
     ui.ding()
@@ -323,6 +328,7 @@ export function publicTransport(
     if (ride) sim.estimate(ride, nextStop(ride), true)
     const station = (st: Platform, i: number) => {
       const here = ride ? ride.stop === st : st === near && distance(st.pos, s.person) < 4.7
+      const changes = interchanges(sim.routes, r, st)
       const info = ride ? (here ? '已到站' : '约 ' + duration(sim.estimate(ride, st))) : etaLabel(r, st)
       const note =
         ride && !here
@@ -333,8 +339,8 @@ export function publicTransport(
             : nextStop(ride) === st
               ? '下一站'
               : ''
-          : st.id === 'park' || st.id === 'beimen'
-            ? '换乘'
+          : changes.length
+            ? '换 ' + changes.join('/')
             : ''
       const label = ride
         ? here
@@ -366,7 +372,7 @@ export function publicTransport(
       'transit',
       '<section style="--line:' +
         r.color +
-        '"><header><h2>常山公交</h2><button id="close">关闭</button></header><nav>' +
+        '"><header><h2>常山公交</h2><button type="button" id="busVoice" aria-live="polite" aria-pressed="false">语音报站 · 关</button><button id="close">关闭</button></header><nav>' +
         sim.routes
           .map(
             (l, i) =>
@@ -407,6 +413,7 @@ export function publicTransport(
         (r.length / 1000).toFixed(1) +
         ' km / 圈</footer></section>',
     )
+    voice.mount()
     if (ride) el('planChange').onclick = () => plan()
     else if (transfer)
       el('cancelChange').onclick = () => {
@@ -465,6 +472,7 @@ export function publicTransport(
         if (ride.stop && ride.stop !== wasHere) {
           wasHere = ride.stop
           rate = 1
+          voice.step(ride, rate, transfer?.via === ride.stop ? transfer.line.no : undefined)
           ui.ding()
           if (requested === ride.stop) leave()
           else {
@@ -477,6 +485,7 @@ export function publicTransport(
         if (!ride.stop) wasHere = undefined
       }
     }
+    voice.step(ride, rate)
     return spent
   }
   function hud() {
@@ -484,11 +493,19 @@ export function publicTransport(
     controls.show()
     guide.show(b, requested, transfer, s.person, waiting)
     if (b) {
-      const st = b.stop ?? nextStop(b)
+      const { to: st, stage } = notice(b)
       el('loc').innerText =
         b.route.no +
         ' · ' +
-        (b.stop ? (traveller.waiting ? '排队 ' : traveller.boarding ? '上车 ' : '到站 ') : '下一站 ') +
+        (b.stop
+          ? traveller.waiting
+            ? '排队 '
+            : traveller.boarding
+              ? '上车 '
+              : '到站 '
+          : stage === 'approach'
+            ? '即将到站 '
+            : '下一站 ') +
         st.name +
         '　' +
         (b.stop ? duration(departureIn(b)) : Math.round(b.speed * 3.6) + ' km/h') +
@@ -547,6 +564,7 @@ export function publicTransport(
   }
   return {
     traveller,
+    syncAudio: voice.sync,
     cabin: controls.action,
     move,
     get exiting() {

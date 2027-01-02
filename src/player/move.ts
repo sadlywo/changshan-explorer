@@ -41,6 +41,10 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
   }
   const pos = () => (s.mode === 'walk' ? s.person : s[s.mode])
   function clear(p: Pose, kind: Mode, people = true) {
+    if (kind === 'walk' && net) {
+      const guest = net.hotel.clear(p.x, p.z)
+      if (guest !== undefined) return guest
+    }
     if (state.push && kind === 'bike') {
       const rider = offset(p, -0.57, -0.035)
       if (
@@ -96,6 +100,7 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
   }
   function reset(all = false) {
     if (net) {
+      net.hotel.level = 0
       if (all) {
         s.bike = { ...net.spawn.bike }
         s.car = { ...net.spawn.car }
@@ -181,7 +186,10 @@ export async function makeDrive(s: State, obs: { x: number; z: number; r: number
       state.speed = 0
       state.brake = true
     }
-    if (walk) state.speed = dist(before, p) / dt
+    if (walk) {
+      net?.hotel.sync(p)
+      state.speed = dist(before, p) / dt
+    }
     state.distance += state.speed * dt
   }
   return { state, pos, tick, reset, ride, clear, world, stop }

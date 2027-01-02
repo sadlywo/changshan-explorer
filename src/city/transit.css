@@ -24,6 +24,34 @@
   margin: 0;
   letter-spacing: 0.12em;
 }
+.transit #busVoice {
+  margin-left: auto;
+  border-radius: 18px;
+  padding: 9px 13px;
+  color: #264f45;
+  background: #e1ebde;
+  font-size: 13px;
+  font-weight: 600;
+}
+.transit #busVoice[aria-pressed='true'] {
+  color: white;
+  background: #176455;
+}
+@media (max-width: 480px), (max-height: 500px) {
+  .transit #busVoice {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .transit header h2 {
+    flex-shrink: 0;
+    font-size: 19px;
+    letter-spacing: 0.025em;
+  }
+  .transit header #close {
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+}
 .transit nav button {
   flex: 1;
   min-width: 0;

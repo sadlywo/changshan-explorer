@@ -40,7 +40,8 @@ export function follow(
         car = s.mode === 'car',
         y = groundHeight(p.x, p.z),
         a = p.a + v.look
-      const mode = s.mode + v.first
+      const guest = walk && net?.hotel.card(p.x, p.z)
+      const mode = s.mode + v.first + (guest ? net?.hotel.level : '')
       const lerp = mode === prior ? 1 - Math.exp(-dt * 12) : 1
       prior = mode
       let fov = car && v.first ? 68 : 62
@@ -56,8 +57,15 @@ export function follow(
         target.set(back.x, y + h - d * Math.sin(v.pitch), back.z)
         aim.set(p.x, y + 1.19, p.z)
         const dir = target.clone().sub(aim).normalize()
-        const hit = drive.world.castRay(new R.Ray(aim, dir), aim.distanceTo(target), true)
-        if (hit) target.copy(aim).addScaledVector(dir, Math.max(0.23, hit.timeOfImpact - 0.28))
+        const span = aim.distanceTo(target)
+        const room = guest ? net?.hotel.camera(p.x, p.z, dir.x, dir.z, span) : undefined
+        if (room !== undefined) {
+          target.copy(aim).addScaledVector(dir, room)
+          target.y = Math.min(target.y, y + (net?.hotel.level === 18 ? 2.29 : 3.49))
+        } else {
+          const hit = drive.world.castRay(new R.Ray(aim, dir), span, true)
+          if (hit) target.copy(aim).addScaledVector(dir, Math.max(0.23, hit.timeOfImpact - 0.28))
+        }
         target.y = Math.max(0.5, target.y, groundHeight(target.x, target.z) + 0.36)
         camera.position.lerp(target, lerp)
         const ahead = offset({ ...p, a }, 0, 1.67)

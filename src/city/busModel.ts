@@ -6,6 +6,7 @@ import { local, type Network } from './network'
 import { distance, type Route } from './busRoute'
 import { dwell, type Coach, type Service, type Disc } from './busService'
 import { cabinDisplay, platformDisplay } from './busDisplays'
+import { interchanges } from './busNotice'
 import { passengerScene } from './busPassengers'
 import { cabinSeats, throughSeats, handholds, openSeats } from './busSeats'
 import type { Traveller } from './busTraveller'
@@ -23,7 +24,7 @@ const windowPane = new T.MeshStandardMaterial({
   side: T.DoubleSide,
 })
 const brakeLamp = new T.MeshBasicMaterial({ color: 0xff3723 })
-function timetable(route: Route, i: number) {
+function timetable(routes: Route[], route: Route, i: number) {
   const stop = route.stops[i]
   const map = canvas(480, 752, (g) => {
     g.fillStyle = '#f8f5e8'
@@ -52,7 +53,8 @@ function timetable(route: Route, i: number) {
       g.fillStyle = j ? route.color : '#d8793b'
       g.fill()
       write(s.name, 96, y, 36, j ? '#204548' : '#a54b23')
-      if (s.id === 'park' || s.id === 'beimen') write('换乘', 369, y, 24, route.color)
+      const lines = interchanges(routes, route, s)
+      if (lines.length) write('换 ' + lines.join(' / '), 323, y, 25, route.color)
     }
     write('环线运行     •     游戏示意线路', 29, 703, 27, '#596e70')
   })
@@ -74,7 +76,7 @@ function pole(net: Network, town: T.Group, r: Route, i: number, sim: Service) {
   b.pole(0, 0.433, 0, 0.122, 0.075, saffron)
   b.box(0, 1.65, 0, 1.05, 1.68, 0.115, r.color)
   b.box(0, 2.53, 0, 1.13, 0.074, 0.18, ivory)
-  const m = timetable(r, i)
+  const m = timetable(sim.routes, r, i)
   for (const side of [-1, 1]) b.panel(0, 1.65, side * 0.061, 0.99, 1.58, m, side === 1 ? 0 : Math.PI)
   const board = platformDisplay(sim, r, r.stops[i])
   b.box(0, 2.746, 0, 1.13, 0.388, 0.174, rubber)
@@ -85,7 +87,7 @@ function pole(net: Network, town: T.Group, r: Route, i: number, sim: Service) {
   return { shape: { ...q, r: 0.12 }, update: board.update }
 }
 // Coordinate convention: the vehicle faces +X and opens its doors on +Z.
-export function busModel(route: Route, seed: number) {
+export function busModel(route: Route, seed: number, routes: Route[] = [route]) {
   const root = new T.Group(),
     b = new Batch(root),
     color = route.color
@@ -220,7 +222,7 @@ export function busModel(route: Route, seed: number) {
   root.add(brakes)
   for (const z of [-0.479, 0.479]) {
     inside.pole(-0.46, 2.459, z, 0.042, 6.49, saffron, 0, Math.PI / 2)
-    inside.box(-0.32, 2.829, z, 6.79, 0.027, 0.141, light)
+    inside.box(-0.65, 2.829, z, 6.13, 0.027, 0.141, light)
     // Keep vertical supports at the seat backs, clear of access to the row.
     for (const x of [-3.77, -2.05, -0.213, 2.598]) inside.pole(x, 1.616, z, 0.045, 1.8, saffron)
     for (const [j, u] of handholds.entries()) {
@@ -273,15 +275,22 @@ export function busModel(route: Route, seed: number) {
   inside.pole(3.444, 1.038, 0.179, 0.068, 0.659, steel)
   inside.box(3.444, 1.423, 0.179, 0.276, 0.366, 0.172, saffron)
   inside.box(3.301, 1.44, 0.179, 0.021, 0.193, 0.142, rubber)
-  const cabin = cabinDisplay(route)
-  const screen = new T.Mesh(new T.PlaneGeometry(1.37, 0.268), cabin.material)
+  const cabin = cabinDisplay(route, routes)
+  const screen = new T.Mesh(new T.PlaneGeometry(1.86, 0.355), cabin.material)
   screen.name = '车内报站屏'
   screen.rotation.y = -Math.PI / 2
   // Hang the sign above the front aisle, clear of the two handrails.
-  screen.position.set(2.462, 2.675, -0.357)
-  inside.box(2.5, 2.675, -0.357, 0.058, 0.31, 1.411, rubber)
-  for (const z of [-0.83, 0.12]) inside.box(2.5, 2.85, z, 0.05, 0.06, 0.071, rubber)
+  screen.position.set(2.462, 2.68, 0)
+  inside.box(2.5, 2.68, 0, 0.058, 0.39, 1.901, rubber)
+  for (const z of [-0.77, 0.77]) inside.box(2.5, 2.88, z, 0.05, 0.06, 0.071, rubber)
   seats.add(screen)
+  for (const side of [-1, 1]) {
+    const strip = new T.Mesh(new T.PlaneGeometry(2.79, 0.255), cabin.strip)
+    strip.name = '车内线路图'
+    strip.rotation.y = side > 0 ? Math.PI : 0
+    strip.position.set(side > 0 ? 1.18 : -0.28, 2.709, side * 1.11)
+    seats.add(strip)
+  }
   b.finish()
   inside.finish()
   return {
@@ -336,7 +345,7 @@ export function transitScene(
         }
         for (const q of discs) Object.assign(q, local(bus.x, bus.z, bus.a, q.u, 0))
         if (!pool[count]) {
-          const obj = busModel(route, i + count)
+          const obj = busModel(route, i + count, sim.routes)
           pool.push(obj)
           town.add(obj.root)
         }

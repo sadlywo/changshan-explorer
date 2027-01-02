@@ -3,6 +3,7 @@ import { academyAt, citrusAt } from './orchardFloor.ts'
 import { libraryAt } from './libraryFloor.ts'
 import { sedanAt, passage, setback } from './sedanFloor.ts'
 import { departmentAt } from './departmentFloor.ts'
+import { PlazaAccess } from './plazaFloor.ts'
 import { mallRecord } from './mallFloor.ts'
 import { shengliAt, shengliBlock } from './shengliFloor.ts'
 import { westBlock, westAt } from './westFloor.ts'
@@ -70,6 +71,7 @@ export class Network {
   stops: Stop[] = []
   extraStops = new Map<string, number>()
   pitch = new Map<number, number>()
+  hotel = new PlazaAccess(() => this.sites.mall)
   elevation(key: string) {
     return this.sites.tashanGate && (key === 'pagoda' || key === 'huoran' || key === 'academy')
       ? terraceRise
@@ -305,6 +307,8 @@ export class Network {
     )
   }
   recordAt(x: number, z: number) {
+    const roomCard = this.hotel.card(x, z)
+    if (roomCard) return roomCard
     const shop = this.shopAt(x, z)
     if (shop) {
       if (shop.id === 8) {
@@ -331,6 +335,7 @@ export class Network {
   }
   indoors(x: number, z: number) {
     return (
+      this.hotel.height(x, z) !== undefined ||
       inHall(this.sites, x, z) ||
       !!shengliAt(this.sites, x, z) ||
       !!westAt(this.sites, x, z)?.covered ||
@@ -348,6 +353,8 @@ export class Network {
     )
   }
   y(x: number, z: number) {
+    const guest = this.hotel.height(x, z)
+    if (guest !== undefined) return guest
     if (this.dinerAt(x, z) || shengliAt(this.sites, x, z)) return 0.174
     const interior =
       westAt(this.sites, x, z) ??

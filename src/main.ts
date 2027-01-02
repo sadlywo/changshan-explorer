@@ -9,7 +9,10 @@ import { atlas } from './city/atlas'
 import { counterStaff } from './city/counterStaff'
 import { scaleFace } from './city/fruitHall'
 import { northReading } from './city/northFloor'
+import { liftCard, skyRoom, reception, corridor } from './city/plazaFloor'
+import { plazaLift } from './city/plazaLift'
 import { mallGrill } from './city/mallFloor'
+import { stairAt, stairInput } from './city/stairFloor'
 import { roast } from './city/roaster'
 import { eastGuest } from './city/eastFloor'
 import { playPass } from './city/eastRace'
@@ -84,6 +87,7 @@ async function run() {
   }
   const s = load(),
     snd = sound(s)
+  net?.hotel.restore(s.person, s.hotelLevel)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, net ? 0.105 : 0.045, net ? 1840 : 760)
   const renderer = new T.WebGLRenderer({
@@ -127,6 +131,7 @@ async function run() {
   const drive = await makeDrive(s, crowd.obstacles),
     v = drive.state,
     cam = follow(camera, s, drive)
+  const hotelLift = net ? plazaLift(net, town, s, drive, persist, () => snd.bell()) : undefined
   const dusk = () => s.hour >= 16
   let intro = true,
     paused = false,
@@ -204,6 +209,7 @@ async function run() {
       toast('这里太挤，试试附近的街口')
       return false
     }
+    if (net) net.hotel.level = 0
     bus?.reset()
     if (intro) startGame()
     bird = false
@@ -270,6 +276,7 @@ async function run() {
   window.addEventListener('resize', resize)
   resize()
   function refresh() {
+    bus?.syncAudio(!intro && !board && !paused && !preview && !mapOpen)
     frameView()
     lighting.set(dusk(), s.hour, s.rain)
     el('sun').innerHTML = icons[+dusk()]
@@ -304,6 +311,7 @@ async function run() {
     show('toast', !hidden && !board)
   }
   function persist() {
+    s.hotelLevel = s.mode === 'walk' && net?.hotel.card(s.person.x, s.person.z) ? net.hotel.level : 0
     if (!save(s)) toast('本机存储不可用，本次进度只保留在内存中')
   }
   function time() {
@@ -333,6 +341,7 @@ async function run() {
     const p = drive.pos()
     if (bus?.ride || (s.mode === 'walk' && bus?.sim.platform(p))) return 'bus'
     if (s.mode !== 'walk') return 'ride'
+    if (net?.hotel.card(p.x, p.z)) return 'record'
     if (dist(p, s.bike) < 2.7 || dist(p, s.car) < 3.55) return 'ride'
     for (let k of kinds)
       if (
@@ -382,40 +391,51 @@ async function run() {
     const record = n === 'record' ? net?.recordAt(p.x, p.z) : undefined
     const activity = record ? net?.workshopAt(p.x, p.z)?.activity : undefined
     const kitchen = record ? net?.diningKey(p.x, p.z) : undefined
-    const str = kitchen
-      ? '看菜点单 · 实景依据'
-      : n === 'record'
-        ? activity === 'brush'
-          ? '画室试笔 · 实景依据'
-          : activity === 'fruit'
-            ? '称重买胡柚 · 实景依据'
-            : record === mallGrill
-              ? '桌边烤肉 · 实景依据'
-              : record === eastGuest
-                ? '开电脑 · 休息 · 实景依据'
-                : record === baimaGuest || record === guestRoom
-                  ? '休息 · 实景依据'
-                  : record === reading || record === upperReading || record === northReading
-                    ? '翻阅街角手记 · 实景依据'
-                    : '看这栋楼的实景依据'
-        : n === 'postcard'
-          ? '制作纪念明信片'
-          : n === 'chat'
-            ? '和等位的街坊聊聊'
-            : n === 'ride'
-              ? s.mode === 'walk'
-                ? dist(p, s.bike) < 2.7
-                  ? '骑自行车'
-                  : '驾驶汽车'
-                : '停车下车'
-              : n === 'seat'
-                ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
-                : n === 'bun'
-                  ? '阿满包子铺'
-                  : n === 'pie'
-                    ? '巷口夹饼'
-                    : ''
-    show('prompt', !!str && !order)
+    const str =
+      record === liftCard
+        ? net?.hotel.level === 1
+          ? '乘客梯 · 上十八楼'
+          : '乘客梯 · 回大堂'
+        : record === reception
+          ? '前台 · 右侧客梯上楼'
+          : record === corridor
+            ? '十八层 · 找到 1806'
+            : record === skyRoom
+              ? '窗边休息 · 实景依据'
+              : kitchen
+                ? '看菜点单 · 实景依据'
+                : n === 'record'
+                  ? activity === 'brush'
+                    ? '画室试笔 · 实景依据'
+                    : activity === 'fruit'
+                      ? '称重买胡柚 · 实景依据'
+                      : record === mallGrill
+                        ? '桌边烤肉 · 实景依据'
+                        : record === eastGuest
+                          ? '开电脑 · 休息 · 实景依据'
+                          : record === baimaGuest || record === guestRoom
+                            ? '休息 · 实景依据'
+                            : record === reading || record === upperReading || record === northReading
+                              ? '翻阅街角手记 · 实景依据'
+                              : '看这栋楼的实景依据'
+                  : n === 'postcard'
+                    ? '制作纪念明信片'
+                    : n === 'chat'
+                      ? '和等位的街坊聊聊'
+                      : n === 'ride'
+                        ? s.mode === 'walk'
+                          ? dist(p, s.bike) < 2.7
+                            ? '骑自行车'
+                            : '驾驶汽车'
+                          : '停车下车'
+                        : n === 'seat'
+                          ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
+                          : n === 'bun'
+                            ? '阿满包子铺'
+                            : n === 'pie'
+                              ? '巷口夹饼'
+                              : ''
+    show('prompt', !!str && !order && !hotelLift?.busy)
     el('prompt').textContent = (n === 'ride' ? 'F' : 'E') + '　' + str
     const routes = [
       ['包子铺', shops.bun],
@@ -688,6 +708,7 @@ async function run() {
     el('vol').oninput = (e) => {
       s.volume = Number((e.target as HTMLInputElement).value)
       s.mute = !s.volume
+      bus?.syncAudio(false)
       persist()
     }
     click('remap', remap)
@@ -747,6 +768,7 @@ async function run() {
     }
   }
   function action(key: string) {
+    if (hotelLift?.busy) return
     if (key === 'Rebind') {
       persist()
       remap()
@@ -882,9 +904,14 @@ async function run() {
                   : '') +
             (dining ? '<button id="seeMenu">看菜点单</button>' : '') +
             (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
+            (q === liftCard
+              ? '<button id="takeLift">' +
+                (net.hotel.level === 1 ? '18F　客房' : '1F　大堂') +
+                '</button>'
+              : '') +
             (q === mallGrill ? '<button id="hotplate">桌边烤肉</button>' : '') +
             (q === eastGuest ? '<button id="openPC">开电脑</button>' : '') +
-            (q === eastGuest || q === guestRoom || q === baimaGuest
+            (q === skyRoom || q === eastGuest || q === guestRoom || q === baimaGuest
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
               : '') +
             '<button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
@@ -898,7 +925,16 @@ async function run() {
         if (studio) click('studioPrint', portraitSession)
         if (q === mallGrill) click('hotplate', () => roast(s, panel, close, toast, persist))
         if (q === eastGuest) click('openPC', () => playPass(panel, close))
-        if (q === eastGuest || q === guestRoom || q === baimaGuest)
+        if (q === liftCard)
+          click('takeLift', () => {
+            close()
+            input.clear()
+            bird = false
+            fixedCam = undefined
+            hotelLift?.start()
+            cam.reset()
+          })
+        if (q === skyRoom || q === eastGuest || q === guestRoom || q === baimaGuest)
           click('innRest', () => {
             close()
             time()
@@ -915,6 +951,7 @@ async function run() {
   }
   const input = controls(view, s, action, (x, y) => {
     if (board || intro || preview || order || mapOpen) return
+    if (hotelLift?.busy) return
     if (s.mode === 'walk' && !bus?.ride) s.person.a -= x * 0.0033
     else v.look = clamp(v.look - x * 0.0033, -2.3, 2.3)
     v.pitch = clamp(v.pitch - y * 0.0032, -1.12, v.first ? 1.08 : 0.24)
@@ -999,15 +1036,21 @@ async function run() {
     const spent = bus && !intro && !board && !preview ? bus.tick(t, dt) : dt
     t += spent
     if (!intro && !board && !preview) {
-      const [forward, right] = input.axes()
+      hotelLift?.tick(dt)
+      const [forward, right] = hotelLift?.busy ? [0, 0] : input.axes()
       if (bus?.ride) bus.move(dt, forward, right)
       if (order && (right || forward)) abort()
-      const turn = input.down('KeyQ') - input.down('KeyZ')
+      const turn = hotelLift?.busy ? 0 : input.down('KeyQ') - input.down('KeyZ')
       if (bus?.ride) v.look = clamp(v.look + turn * dt * 1.82, -2.8, 2.8)
       else if (s.mode === 'walk') s.person.a += turn * dt * 1.82
       if (s.mode !== 'walk' && Math.abs(v.speed) > 0.5) v.look *= Math.exp(-dt * 2.1)
-      if (!bus?.ride)
-        drive.tick(dt, forward, right, !!input.down('ShiftLeft', 'ShiftRight'), !!input.down('Space'))
+      if (!bus?.ride) {
+        const running = !!input.down('ShiftLeft', 'ShiftRight')
+        const p = s.person
+        const stairs = s.mode === 'walk' && stairAt(net, p.x, p.z)
+        const [f, r] = stairs ? stairInput(stairs, p, forward, right, running) : [forward, right]
+        drive.tick(dt, f, r, running, !!input.down('Space'))
+      }
       if (!order) {
         const was = s.hour
         s.hour = Math.min(21.99, s.hour + spent / 900)
@@ -1075,7 +1118,13 @@ async function run() {
       person.root.position.set(walker.x, groundHeight(walker.x, walker.z), walker.z)
       person.root.rotation.y = p.a
       if (person.root.visible)
-        person.update(t, v.speed, v.push, s.rain && !net?.indoors(walker.x, walker.z))
+        person.update(
+          t,
+          v.speed,
+          v.push,
+          s.rain && !net?.indoors(walker.x, walker.z),
+          stairAt(net, walker.x, walker.z),
+        )
       const actor = {
         ...p,
         r: s.mode === 'walk' ? 0.36 : s.mode === 'bike' ? 0.88 : 1.86,
