@@ -15,6 +15,8 @@ import { stationScene } from './rail'
 import { stationApron } from './stationApron'
 import { scenicBanks } from './banks'
 
+import { dajieYards, yardBody } from './dajieYards'
+import { cornerBody, cornerHouse } from './dajieCorner'
 import { squareEdge } from './squareEdge'
 import { dressCore } from './coreStreet'
 import { oldFront } from './oldFronts'
@@ -136,7 +138,9 @@ export function buildWorld(net: Network) {
   net.data.buildings.forEach((l, i) => {
     const [x, z] = l
     const slot = net.fronts.get(l)
-    if (slot === undefined) block(x, z, l[3], l[4], l[5], l[2])
+    if (net.dajie.has(l)) yardBody(l)
+    if (net.dajie.get(l)?.round) cornerBody(l)
+    else if (slot === undefined) block(x, z, l[3], l[4], l[5], l[2])
     else oldShopBody(l, slot)
     chunk(x, z).lots.push({ l, i })
   })
@@ -260,21 +264,37 @@ export function buildWorld(net: Network) {
     const obj = new T.Group(),
       b = new Batch(obj)
     for (const { l, i } of c.lots) {
-      const [x, z, a, w, d, h, style, name] = l
+      const [x, z, a, w, d, height, style, name] = l
+      const h = !hi && net.dajie.has(l) ? height - (style === 'house' ? d * 0.199 : 1.319) : height
       b.place(x, 0, z, a)
+      const profile = net.dajie.get(l)
+      if (profile) dajieYards(b, l, hi)
+      if (profile?.round) {
+        cornerHouse(b, l, profile, hi)
+        if (hi) b.ao(0, 0, w * 1.68, d * 1.83, 0.15)
+        continue
+      }
       if (hi) {
         const slot = net.fronts.get(l)
         if (l[8] === 19 || l[8] === 20) squareEdge(b, w, d, h, l[8] === 19)
         else if (slot !== undefined) oldFront(b, w, d, h, 8171 + 197 * i, name, slot)
-        else facade(b, style, w, d, h, 8171 + 197 * i, name)
+        else facade(b, style, w, d, h, 8171 + 197 * i, name, profile)
         b.ao(0, 0, w * 1.68, d * 1.83, 0.13)
         if (slot !== 8) b.box(0, 0.058, 0, w + 0.28, 0.117, d + 1.16, '#898479')
       } else {
-        const col = ['#e7dcc7', '#d7c5b3', '#d5d1c8', '#beb8af', '#b09c89'][i % 5]
+        const col = profile?.tint ?? ['#e7dcc7', '#d7c5b3', '#d5d1c8', '#beb8af', '#b09c89'][i % 5]
         const levels = style === 'modern' ? Math.max(1, Math.round(h / 16)) : 1
         for (let k = 0; k < levels; k++)
           b.box(0, ((k + 0.5) * h) / levels, 0, w, h / levels, d, middle, 0, 0, 0, col)
-        const pitch = style === 'old' ? 0.395 : style === 'house' ? 0.298 : 0
+        const pitch = profile
+          ? profile.roof === 'pitched'
+            ? Math.atan(0.398)
+            : 0
+          : style === 'old'
+            ? 0.395
+            : style === 'house'
+              ? 0.298
+              : 0
         if (pitch) {
           for (const s of [-1, 1])
             b.box(

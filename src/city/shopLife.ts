@@ -41,6 +41,8 @@ function places(shop: number, w: number, d: number): Spot[] {
       return [[w * 0.27 + 0.814, -0.33, half, 'serve']]
     case 5:
       return [[w * 0.256 - 0.809, 0, -half, 'serve']]
+    case 29:
+      return [[0.95, -3.05, Math.PI, 'serve']]
     case 24:
       return [[w * 0.256, -1.82, Math.PI, 'serve']]
     default:
@@ -97,7 +99,7 @@ function person(activity: Activity, seed: number) {
 export function shopLife(town: T.Group, net: Network) {
   const jobs: ((x: number, z: number, t: number) => void)[] = []
   let index = 0
-  for (const [lot, slot] of net.fronts) {
+  for (const [lot, slot] of net.shopRooms) {
     const [x, z, a, w, d, , , street] = lot,
       shop = trader(slot, w, street)
     for (const [u, v, heading, activity] of places(shop, w, d)) {

@@ -14,10 +14,11 @@ export function interiorLights(town: T.Group, net: Network) {
   ) => {
     lamps.push({ ...local(o.x, o.z, o.a, u, v), y, power, radius })
   }
-  for (const [l] of net.fronts) {
+  for (const [l, slot] of net.shopRooms) {
     const [x, z, a, w, d] = l,
       o = { x, z, a }
-    for (const s of [-1, 1]) add(o, s * w * 0.207, 2.72, d * 0.06, 12)
+    for (const s of [-1, 1])
+      add(o, s * w * 0.207, slot === -29 ? 2.24 : 2.72, d * 0.06, slot === -29 ? 5.6 : 12)
   }
   const { beimen, station, mall, post } = net.sites
   for (const z of [-1.42, -8.32]) {

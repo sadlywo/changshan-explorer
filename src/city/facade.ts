@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { DajieProfile } from './dajie'
 import type { Batch } from '../world/batch'
 import { rng, light, canvas } from '../world/materials'
 import { panel, plaster, runoff } from './facadeAtlas'
@@ -469,6 +470,7 @@ export function facade(
   h: number,
   seed: number,
   street: string,
+  profile?: DajieProfile,
 ): void {
   const key =
     Math.floor(w * 76) +
@@ -489,22 +491,25 @@ export function facade(
   const eave = h - pitch - cap,
     z = d / 2
   const render =
-    modern || mall
+    profile?.tint ??
+    (modern || mall
       ? choose(r, ['#dbd8d0', '#bbb9b0', '#cbcbbe', '#d7d5d0'])
       : old
         ? choose(r, ['#e0ddcd', '#d6d0bb', '#ede5d6', '#dfdccf'])
         : factory
           ? choose(r, ['#d0d4ce', '#c1c7ca', '#c7cdcb'])
-          : choose(r, walls)
-  const accent = choose(
-    r,
-    modern
-      ? ['#4b565c', '#807564', '#6a797c', '#5c534a']
-      : ['#847968', '#a4866f', '#767364', '#b09b80', '#934f3f'],
-  )
+          : choose(r, walls))
+  const accent =
+    profile?.trim ??
+    choose(
+      r,
+      modern
+        ? ['#4b565c', '#807564', '#6a797c', '#5c534a']
+        : ['#847968', '#a4866f', '#767364', '#b09b80', '#934f3f'],
+    )
   const wall = modern || mall || factory ? 'white' : plaster()
   const streetShop = old && (/大街|老街|红旗|解放/.test(street) ? r() > 0.39 : r() > 0.74)
-  const commercial = shop || streetShop
+  const commercial = shop || streetShop || !!profile
   const base = Math.min(
     eave - 0.124,
     mall ? 4.31 : old ? 3.19 : factory ? Math.min(eave - 0.24, 4.61) : 3.62,
@@ -518,14 +523,19 @@ export function facade(
   if (commercial) {
     const n = Math.max(1, Math.round(w / (old ? 5.3 : mall ? 7.69 : 4.89)))
     const width = w / n
-    const first = mall ? 30 + (seed & 1) : old ? 24 + Math.floor(r() * 6) : Math.floor(r() * 24)
+    const first =
+      profile?.shop ?? (mall ? 30 + (seed & 1) : old ? 24 + Math.floor(r() * 6) : Math.floor(r() * 24))
     for (let j = 0; j < n; j++) {
       const x = -w / 2 + width * (j + 0.5)
       const id = nameFor(
         b,
         x,
         z,
-        j === 0 ? first : old ? 24 + ((first - 24 + j) % 6) : (first + 7 * j) % 24,
+        j === 0
+          ? first
+          : first >= 24 && first < 30
+            ? 24 + ((first - 24 + j) % 6)
+            : (first + 7 * j) % 24,
       )
       shopfront(b, x, z, width, base, id, r, old)
     }
@@ -575,17 +585,23 @@ export function facade(
     }
   }
   const gap = eave - base
-  const levelCount =
-    gap < 1.47 ? 0 : Math.max(1, Math.round(gap / (factory ? 4.97 : modern ? 3.33 : 3.052)))
+  const levelCount = profile
+    ? profile.floors - 1
+    : gap < 1.47
+      ? 0
+      : Math.max(1, Math.round(gap / (factory ? 4.97 : modern ? 3.33 : 3.052)))
   if (levelCount) {
     const fh = gap / levelCount,
       step = modern || mall ? Math.max(1, Math.ceil(levelCount / 6)) : 1
-    const cols = Math.max(2, Math.min(8, Math.round(w / (modern ? 3.653 : 3.255)))),
+    const cols =
+        profile?.bays.length ?? Math.max(2, Math.min(8, Math.round(w / (modern ? 3.653 : 3.255)))),
       span = w / cols
     const centerLine = modern || mall
     for (let j = 0; j < cols; j++) {
       const u = -w / 2 + span * (j + 0.5)
-      const balcony = !factory && !old && !mall && (j % 3 === 1 || (j === cols - 1 && r() < 0.47))
+      const balcony = profile
+        ? profile.bays[j] === '+'
+        : !factory && !old && !mall && (j % 3 === 1 || (j === cols - 1 && r() < 0.47))
       const extension = balcony ? 0.376 + r() * 0.337 : 0
       const ww = old
         ? span * 0.622

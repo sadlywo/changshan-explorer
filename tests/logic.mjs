@@ -1,6 +1,7 @@
 import { approachLimit, signalColor, signalFor, flag } from '../src/city/intersection.ts'
 import { destinations } from '../src/city/destinations.ts'
 import { terraceRise, stride, landing, stairFoot, stairHead, riser } from '../src/city/hillProfile.ts'
+import { dajieBlock } from '../src/city/dajie.ts'
 import { Network, local } from '../src/city/network.ts'
 import district from '../src/city/illustration.json' with { type: 'json' }
 import tower from '../data/overrides/clock-tower.json' with { type: 'json' }
@@ -461,4 +462,29 @@ test('邮政营业厅的三个踏步与门前广场连续衔接', () => {
     [12.1, 11.9, 11.5, 11.1].map((z) => Math.round(at(z) * 1000)),
     [126, 150, 300, 450],
   )
+})
+
+test('大街逐段楼层、屋面和花店只作用于示意城区，不覆盖独立店铺', () => {
+  const before = JSON.stringify(district.buildings)
+  const net = new Network(district)
+  assert.equal(net.dajie.size, 12)
+  assert.equal(net.fronts.size, 18)
+  assert.equal(net.shopRooms.size, 19)
+  assert.deepEqual(
+    [...net.dajie.values()].map((p) => p.floors),
+    [2, 6, 2, 6, 3, 4, 5, 6, 4, 5, 4, 6],
+  )
+  for (const [lot, p] of net.dajie) {
+    assert.equal(lot[6], p.roof === 'pitched' ? 'house' : 'shop')
+    assert.equal(net.fronts.has(lot), false)
+  }
+  const [[x, z]] = [...net.shopRooms].find(([, id]) => id === -29)
+  assert.equal(net.recordAt(x, z)?.name, '小满花店')
+  assert.equal(net.indoors(x, z), true)
+  assert.equal(net.y(x, z), 0.12)
+  assert.equal(JSON.stringify(district.buildings), before)
+  const localData = { ...district, edition: 'local' }
+  const local = dajieBlock(localData)
+  assert.equal(local.data, localData)
+  assert.equal(local.profiles.size, 0)
 })

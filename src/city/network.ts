@@ -1,3 +1,4 @@
+import { dajieBlock, floristLot } from './dajie.ts'
 import { northAt } from './northFloor.ts'
 import { oldRecord } from './oldRecord.ts'
 import { stationHeight, inHall, mallHeight } from './stationFloor.ts'
@@ -62,9 +63,15 @@ export class Network {
   spawn!: { person: Pose; bike: Pose; car: Pose }
   data: CityData
   fronts: ReturnType<typeof coreFronts>
+  dajie: ReturnType<typeof dajieBlock>['profiles']
+  shopRooms: ReturnType<typeof coreFronts>
   constructor(data: CityData) {
-    this.data = data
-    this.fronts = coreFronts(data)
+    const block = dajieBlock(data)
+    this.dajie = block.profiles
+    this.data = block.data
+    this.fronts = coreFronts(this.data)
+    this.shopRooms = new Map(this.fronts)
+    for (const [lot, profile] of this.dajie) if (profile.round) this.shopRooms.set(floristLot(lot), -29)
     for (const [lot, slot] of this.fronts) {
       const [x, z, a, , d] = lot
       if (slot === 0) this.sites.oldtown = local(x, z, a, 0, d / 2)
@@ -235,7 +242,7 @@ export class Network {
     return near && !wet
   }
   shopAt(x: number, z: number) {
-    for (const [lot, id] of this.fronts) {
+    for (const [lot, id] of this.shopRooms) {
       const [cx, cz, a, w, d] = lot,
         dx = x - cx,
         dz = z - cz

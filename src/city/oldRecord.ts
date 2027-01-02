@@ -133,6 +133,12 @@ const cards: Record<number, [string, string, string, string]> = {
     '外机成排、金属折帘参考公园街角。布匹柜和商号为原创。',
     '异街参考',
   ],
+  29: [
+    '小满花店',
+    '北门保护规划 · 现状图 12、13',
+    '大街北侧东端可见向北折的圆角平顶楼，图例为六层及以上。这里取六层，花店和室内均为创作。',
+    '楼体轮廓有据，铺面推演',
+  ],
   28: [
     '老式修伞',
     '维基共享资源·德川行东门',
@@ -141,7 +147,7 @@ const cards: Record<number, [string, string, string, string]> = {
   ],
 }
 export function oldRecord(net: Network, lot: Lot): RecordCard {
-  const slot = net.fronts.get(lot)
+  const slot = net.shopRooms.get(lot)
   const info = slot === undefined ? undefined : cards[trader(slot, lot[3], lot[7])]
   if (!info)
     return {
