@@ -126,8 +126,11 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
   for (const route of routes) {
     const count = Math.ceil(route.length / 700)
     const row: Coach[] = []
+    // Begin each line between the other lines' coaches on shared stretches.
+    const offset =
+      route.no === 'B1' ? 43 : route.no === 'B2' ? 109 : net.data.edition === 'illustration' ? 287 : 342
     for (let i = 0; i < count; i++) {
-      const m = route.wrap((i * route.length) / count - (route.no === 'B1' ? 43 : 109))
+      const m = route.wrap((i * route.length) / count - offset)
       const bus = {
         index: fleet.length,
         ...route.pose(m),

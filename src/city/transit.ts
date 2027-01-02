@@ -1,7 +1,7 @@
 import { local, type Network } from './network'
 import { onboard } from './busPassengers'
 import { service, nextStop, type Coach, closest, departureIn } from './busService'
-import { atStop, connection, duration, metres, stopsTo, type Transfer } from './busJourney'
+import { atStop, connections, duration, metres, stopsTo, type Transfer } from './busJourney'
 import { busGuide } from './busGuide'
 import { busTraveller } from './busTraveller'
 import { cabinControls } from './busCabinUi'
@@ -36,7 +36,7 @@ export function publicTransport(
   const traveller = busTraveller(net, sim, s, v)
   let ride: Coach | undefined, requested: Platform | undefined, waiting: Platform | undefined
   let transfer: Transfer | undefined
-  const guide = busGuide(sim, plan, cross, cancel)
+  const guide = busGuide(sim, () => plan(), cross, cancel)
   let rate = 1,
     wasHere: Platform | undefined
   const cabin = traveller.cabin
@@ -123,7 +123,7 @@ export function publicTransport(
         ui.ding()
         ui.toast(
           change
-            ? '白马公园 · 到对侧换乘 ' + change.line.no + ' 前往' + change.end.name
+            ? change.via.name + ' · 换乘 ' + change.line.no + ' 前往' + change.end.name
             : stop.name +
                 (queued
                   ? ' · 已取消上车'
@@ -215,11 +215,15 @@ export function publicTransport(
   function etaLabel(route: Route, stop: Platform) {
     return atStop(sim, route, stop).status
   }
-  function plan() {
+  function plan(index?: number) {
     if (!ride) return
-    const change = connection(sim, ride)
+    const options = connections(sim, ride)
+    const change =
+      options[index ?? options.findIndex((o) => o.via === transfer?.via && o.line === transfer.line)] ??
+      options[0]
     if (!change) return
     const { via, line, platform, targets } = change
+    const selected = (stop: Platform) => stop === transfer?.end && via === transfer.via
     const count = stopsTo(ride, via)
     const timing = count
       ? '还有 ' + count + ' 站 · 约 ' + duration(sim.estimate(ride, via))
@@ -230,15 +234,36 @@ export function publicTransport(
       '<section class="connection" style="--line:' +
         line.color +
         '">' +
-        '<header><h2>白马公园换乘</h2><button id="close">关闭</button></header>' +
+        '<header><h2>预约换乘</h2><button id="close">关闭</button></header><nav aria-label="换乘线路和站点">' +
+        options
+          .map(
+            (o) =>
+              '<button data-to="' +
+              o.line.no +
+              '" data-via="' +
+              o.via.id +
+              '" style="--line:' +
+              o.line.color +
+              '" aria-pressed="' +
+              (o === change) +
+              '">' +
+              o.line.no +
+              '<span>' +
+              o.via.name +
+              '</span></button>',
+          )
+          .join('') +
+        '</nav>' +
         '<section class="connectionLeg"><b style="background:' +
         ride.route.color +
         '">' +
         ride.route.no +
-        '</b><strong>白马公园</strong><time>' +
+        '</b><strong>' +
+        via.name +
+        '</strong><time>' +
         timing +
         '</time></section>' +
-        '<p class="connectionWalk">换到对侧站台 · 相距 ' +
+        '<p class="connectionWalk">步行换乘 · 站台相距 ' +
         distanceText +
         '</p>' +
         '<section class="connectionLeg"><b>' +
@@ -253,7 +278,7 @@ export function publicTransport(
               '<button data-connect="' +
               i +
               '" class="trStop" aria-pressed="' +
-              (stop === transfer?.end) +
+              selected(stop) +
               '"><span>' +
               (i + 1) +
               '</span><strong>' +
@@ -261,7 +286,7 @@ export function publicTransport(
               '</strong><time>乘 ' +
               (i + 1) +
               ' 站</time><b>' +
-              (stop === transfer?.end ? '取消预约' : '预约换乘') +
+              (selected(stop) ? '取消预约' : '预约换乘') +
               '</b></button>',
           )
           .join('') +
@@ -272,15 +297,18 @@ export function publicTransport(
         ' 站表</button></section>',
     )
     el('backToLine').onclick = () => open()
+    document.querySelectorAll<HTMLButtonElement>('[data-via]').forEach((button, i) => {
+      button.onclick = () => plan(i)
+    })
     document.querySelectorAll<HTMLButtonElement>('[data-connect]').forEach((button, i) => {
       button.onclick = () => {
         ui.close()
         const end = targets[i]
-        if (end === transfer?.end) return cancel()
+        if (selected(end)) return cancel()
         transfer = { via, line, platform, end }
         requested = via
         if (ride?.stop === via) return leave()
-        ui.toast('白马公园换 ' + line.no + ' · 前往' + end.name)
+        ui.toast(via.name + '换 ' + line.no + ' · 前往' + end.name)
       }
     })
   }
@@ -305,7 +333,7 @@ export function publicTransport(
             : nextStop(ride) === st
               ? '下一站'
               : ''
-          : st.id === 'park'
+          : st.id === 'park' || st.id === 'beimen'
             ? '换乘'
             : ''
       const label = ride
@@ -348,17 +376,17 @@ export function publicTransport(
               (l === r ? 'class="active"' : ride ? 'disabled' : '') +
               '>' +
               l.no +
-              '　' +
+              '<span>' +
               l.name +
-              '</button>',
+              '</span></button>',
           )
           .join('') +
         '</nav>' +
         (ride
           ? '<button id="planChange">' +
             (transfer
-              ? '白马公园换 ' + transfer.line.no + ' 至' + transfer.end.name + ' · 修改'
-              : '预约换乘 · 白马公园') +
+              ? transfer.via.name + '换 ' + transfer.line.no + ' 至' + transfer.end.name + ' · 修改'
+              : '预约换乘 · 选线路和站点') +
             ' →</button>'
           : transfer
             ? '<button id="cancelChange">取消换乘 · ' +
@@ -379,7 +407,7 @@ export function publicTransport(
         (r.length / 1000).toFixed(1) +
         ' km / 圈</footer></section>',
     )
-    if (ride) el('planChange').onclick = plan
+    if (ride) el('planChange').onclick = () => plan()
     else if (transfer)
       el('cancelChange').onclick = () => {
         ui.close()
@@ -488,7 +516,7 @@ export function publicTransport(
     const { route, stop } = here
     if (traveller.exiting) el('loc').innerText = route.no + ' · 后门下车　' + stop.name
     if (transfer && stop === transfer.via) {
-      el('prompt').textContent = 'E　到对侧 ' + transfer.line.no + ' 站台'
+      el('prompt').textContent = 'E　到 ' + transfer.line.no + ' 换乘站台'
       el('prompt').hidden = false
       return
     }

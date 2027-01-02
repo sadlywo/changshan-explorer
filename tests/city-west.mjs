@@ -9,6 +9,15 @@ page.setDefaultTimeout(9000)
 try {
   await click('#start')
   for (const [key, meals] of [
+    [
+      'steam',
+      [
+        ['咸味醅糕', 4],
+        ['香煎醅糕', 5],
+      ],
+    ],
+    ['riverPot', [['家常水煮鱼', 13]]],
+    ['laneSnack', [['加料臭豆腐夹饼', 7]]],
     ['ximen', [['油炸粿夹饼', 6]]],
     ['kiln', [['酱肉烤饼', 4]]],
     [
@@ -26,6 +35,7 @@ try {
       ],
     ],
   ]) {
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(key)) continue
     const walk = await page.evaluate((key) => {
       const { net, drive, s } = qa,
         site = key === 'kiln' ? 'ximen' : key,
@@ -70,28 +80,46 @@ try {
                 [0, 6.3],
                 [0, 4.79],
                 [0, 2.56],
-                [0, 0.123],
+                [0, key === 'steam' || key === 'laneSnack' ? 0.618 : 0.123],
               ]
       const checks =
-        key === 'ximen'
+        key === 'steam'
           ? [
-              [-0.83, 4.32],
-              [1.36, 4.15],
-              [-1.405, 3.44],
+              [-2.262, 2.731],
+              [2.25, 3],
+              [0, -0.7],
             ]
-          : key === 'kiln'
+          : key === 'laneSnack'
             ? [
-                [-7.68, 1.62],
-                [-3.44, 1.71],
-                [-5.55, -1.44],
+                [-2.634, 3.31],
+                [2.623, 3.69],
+                [0, -0.67],
               ]
-            : key === 'longmen'
+            : key === 'riverPot'
               ? [
-                  [0, -1.73],
-                  [1.96, 3.5],
-                  [-1.72, 0.63],
+                  [3.42, 2.93],
+                  [-3.42, -0.282],
+                  [0, -2.45],
                 ]
-              : []
+              : key === 'ximen'
+                ? [
+                    [-0.83, 4.32],
+                    [1.36, 4.15],
+                    [-1.405, 3.44],
+                  ]
+                : key === 'kiln'
+                  ? [
+                      [-7.68, 1.62],
+                      [-3.44, 1.71],
+                      [-5.55, -1.44],
+                    ]
+                  : key === 'longmen'
+                    ? [
+                        [0, -1.73],
+                        [1.96, 3.5],
+                        [-1.72, 0.63],
+                      ]
+                    : []
       const path = route.map(go),
         exit = route
           .slice(0, -1)

@@ -9,6 +9,8 @@ import { atlas } from './city/atlas'
 import { counterStaff } from './city/counterStaff'
 import { scaleFace } from './city/fruitHall'
 import { northReading } from './city/northFloor'
+import { mallGrill } from './city/mallFloor'
+import { roast } from './city/roaster'
 import { eastGuest } from './city/eastFloor'
 import { playPass } from './city/eastRace'
 import { baimaGuest } from './city/baimaFloor'
@@ -387,13 +389,15 @@ async function run() {
           ? '画室试笔 · 实景依据'
           : activity === 'fruit'
             ? '称重买胡柚 · 实景依据'
-            : record === eastGuest
-              ? '开电脑 · 休息 · 实景依据'
-              : record === baimaGuest || record === guestRoom
-                ? '休息 · 实景依据'
-                : record === reading || record === upperReading || record === northReading
-                  ? '翻阅街角手记 · 实景依据'
-                  : '看这栋楼的实景依据'
+            : record === mallGrill
+              ? '桌边烤肉 · 实景依据'
+              : record === eastGuest
+                ? '开电脑 · 休息 · 实景依据'
+                : record === baimaGuest || record === guestRoom
+                  ? '休息 · 实景依据'
+                  : record === reading || record === upperReading || record === northReading
+                    ? '翻阅街角手记 · 实景依据'
+                    : '看这栋楼的实景依据'
         : n === 'postcard'
           ? '制作纪念明信片'
           : n === 'chat'
@@ -878,6 +882,7 @@ async function run() {
                   : '') +
             (dining ? '<button id="seeMenu">看菜点单</button>' : '') +
             (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
+            (q === mallGrill ? '<button id="hotplate">桌边烤肉</button>' : '') +
             (q === eastGuest ? '<button id="openPC">开电脑</button>' : '') +
             (q === eastGuest || q === guestRoom || q === baimaGuest
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
@@ -891,6 +896,7 @@ async function run() {
         if (dining)
           click('seeMenu', () => dine(dining, q.name, renderer, s, panel, close, toast, persist))
         if (studio) click('studioPrint', portraitSession)
+        if (q === mallGrill) click('hotplate', () => roast(s, panel, close, toast, persist))
         if (q === eastGuest) click('openPC', () => playPass(panel, close))
         if (q === eastGuest || q === guestRoom || q === baimaGuest)
           click('innRest', () => {
@@ -1015,6 +1021,7 @@ async function run() {
       }
       clock += dt
     }
+    return spent
   }
   function render(dt: number) {
     let p = bus?.ride ?? drive.pos()
@@ -1143,6 +1150,7 @@ async function run() {
         fresh,
         cam: (eye: number[], to: number[], fov = 58) => (fixedCam = eye ? [eye, to, [fov]] : undefined),
         samples,
+        step: () => update(1 / 60),
         stats: () => ({
           frame,
           t,

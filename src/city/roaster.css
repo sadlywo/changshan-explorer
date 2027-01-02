@@ -1,0 +1,62 @@
+#dialog.roaster article {
+  width: min(560px, 94vw);
+  background: #fff4e2;
+  color: #552d1c;
+  border-top: 4px solid #ab3b21;
+  padding: 14px;
+}
+#dialog.roaster header,
+#dialog.roaster div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 7px 0;
+}
+#dialog.roaster h2 {
+  font:
+    700 24px KaiTi,
+    serif;
+  margin: 0;
+}
+#dialog.roaster canvas {
+  width: 100%;
+  height: auto;
+  max-height: 44dvh;
+  object-fit: contain;
+  display: block;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#dialog.roaster p {
+  font-size: 14px;
+  text-align: center;
+  margin: 6px 0;
+}
+#dialog.roaster button {
+  flex: 1;
+  padding: 10px 3px;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+#dialog.roaster button:disabled {
+  opacity: 0.55;
+}
+#dialog.roaster [data-ready='true'] {
+  background: #edae4c;
+  color: #472804;
+}
+#dialog.roaster #serveGrill {
+  flex: 2;
+}
+@media (max-height: 460px) {
+  #dialog.roaster header {
+    display: none;
+  }
+  #dialog.roaster article {
+    padding: 7px 12px;
+  }
+  #dialog.roaster button {
+    padding: 7px 3px;
+  }
+}

@@ -55,7 +55,7 @@ export function busGuide(sim: Service, open: () => void, cross: () => void, canc
       const ready = next?.stop === platform && next.remain > 0.55
       start.textContent = line.no + ' · ' + destination.name
       end.textContent = ''
-      info.textContent = near ? '上车后自动预约下车' : '对侧站台 · ' + metres(gap)
+      info.textContent = near ? '上车后自动预约下车' : '换乘站台 · ' + metres(gap)
       action.textContent = near ? (ready ? '上车' : waiting ? '取消候车' : '候车') : '到站台'
       action.onclick = cross
     }

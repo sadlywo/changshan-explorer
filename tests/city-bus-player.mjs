@@ -127,7 +127,7 @@ try {
     assert.equal(await page.evaluate(() => qa.s.smooth), true)
   }
   await click('#busCity')
-  await click('[data-line="' + (line === 'B1' ? 0 : 1) + '"]')
+  await click('[data-line="' + (Number(line.slice(1)) - 1) + '"]')
   const i = +(process.env.INDEX || 0)
   if (await page.locator('[data-stop="' + i + '"][aria-current]').count()) await key('Escape')
   else await click('[data-stop="' + i + '"]')

@@ -21,7 +21,7 @@ try {
     })),
   )
   console.log(JSON.stringify(seq))
-  assert.equal(seq.flatMap((r) => r.stops).length, 11)
+  assert.equal(seq.flatMap((r) => r.stops).length, 16)
   assert.ok(seq.every((r) => r.signals > 0 && r.stops.every(([, walk, clear]) => walk && clear)))
   const wait = (fn) => p.waitForFunction(fn, null, { timeout: 90000 })
   const step = (fn) => p.evaluate(fn)
@@ -30,8 +30,10 @@ try {
   if (mobile) await click('#busCity')
   else await p.keyboard.press('j')
   await snap('timetable')
-  const rail = !!process.env.RAIL
-  if (rail) await bus(1)
+  const rail = !!process.env.RAIL || process.env.LINE === 'B2'
+  const route = rail ? 1 : process.env.LINE === 'B3' ? 2 : 0
+  const target = rail ? '滨江路' : route === 2 ? seq[2].stops[1][0] : '红旗街'
+  await bus(route)
   await dot(rail ? 3 : 0)
   await wait(() => qa.stats().near === 'bus')
   await snap('atstop')
@@ -70,7 +72,7 @@ try {
   await snap('chase')
   await click('#busCity')
   await dot(rail ? 4 : 1)
-  assert.equal(await step(() => qa.bus.requested?.name), rail ? '滨江路' : '红旗街')
+  assert.equal(await step(() => qa.bus.requested?.name), target)
   await click('#nav')
   await click('#nav')
   await wait(() => qa.bus.ride?.speed > 3)
@@ -89,7 +91,7 @@ try {
   assert.equal(out.mode, 'walk')
   assert.equal(out.rate, 1)
   assert.equal(out.clear, true)
-  assert.equal(out.at, rail ? '滨江路' : '红旗街')
+  assert.equal(out.at, target)
   assert.deepEqual(issues, [])
   fs.writeFileSync(dir + 'transit.json', JSON.stringify({ seq, out }, null, 2))
 } finally {

@@ -8,11 +8,21 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，小馆商号、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 从胜利街吃到东方广场三楼
+
+从[早禾醅糕铺](https://sadlywo.github.io/changshan-explorer/?spot=steam)开局。穿过绿雨棚，进门看热气从竹蒸笼里升起来。按 **E** 可以点咸味或香煎醅糕。接着去[江鲜鱼馆](https://sadlywo.github.io/changshan-explorer/?spot=riverPot)吃水煮鱼，或到[东口夹饼店](https://sadlywo.github.io/changshan-explorer/?spot=laneSnack)打包一份加料夹饼。[查阅三家的照片依据](docs/胜利街.md)
+
+[![胜利街三家小店和食物实机](docs/screens/shengli.jpg)](docs/screens/shengli.jpg)
+
+- [东方广场](https://sadlywo.github.io/changshan-explorer/?spot=mall)左侧商场可以走到三楼。沿二楼吊牌找到楼梯，穿过两盏绿色圆灯，靠近烤盘按 **E**，选择「桌边烤肉」。分别给牛肉、香肠翻面，装盘后打包。[楼梯路线和烤肉店](docs/东方广场详模.md)
+- 按 **J** 查看三条公交线的 16 个站位。坐 B2 到白马公园换 B3，能去西门大街、晴记小馆和文峰东路旅店。[换乘实机](docs/screens/bus-oldtown.jpg)
+- 按 **C** 切换镜头，试试走路急停、转身和小跑。留意脚跟落地、脚尖蹬离以及收步时的重心变化。[步行与跑步对照](docs/screens/portrait-walk.jpg)
+
 ## 穿过夹饼弄，去文峰东路住一晚
 
 [西门大街夹饼弄](https://sadlywo.github.io/changshan-explorer/?spot=ximen)　·　[龙门口知味馆](https://sadlywo.github.io/changshan-explorer/?spot=longmen)　·　[文峰东路晴记小馆](https://sadlywo.github.io/changshan-explorer/?spot=eastBites)　·　[栖光电竞旅店](https://sadlywo.github.io/changshan-explorer/?spot=eastStay)
 
-- 在橙色雨棚下按 **E** 买夹饼，往里走通向后巷。退回街边，进隔壁看烤饼出炉。知味馆的蓝柱和红窗后有清汤馄饨、麦香肉饼，晴记小馆卖贡面和菜粿。全城有九处可看菜点单，共十五种餐品，另有包子铺和早餐摊。
+- 在橙色雨棚下按 **E** 买夹饼，往里走通向后巷。退回街边，进隔壁看烤饼出炉。知味馆的蓝柱和红窗后有清汤馄饨、麦香肉饼，晴记小馆卖贡面和菜粿。全城有十二处可看菜点单，共十九种餐品，另有桌边烤肉、包子铺和早餐摊。
 - 进旅店，在前台左转，沿发光踏步上楼，到顶右转进双床房。按 **E** 能休息或开电脑玩[山路计时赛](docs/screens/hotel-race.jpg)。空格发车，左右换道避开锥桶。
 - 上公交后按 **X** 看选座图，按空格起身，沿过道走动。按 **E** 预约下车。[乘车操作与实机](docs/进城与乘车.md)　·　[人物近景与呼吸](docs/人物模型与动作.md)
 
@@ -31,7 +41,7 @@
 三家餐馆有原店实拍。面馆、桥头小炒和饰品铺的立面为推演。[逐店资料](docs/老城小馆与步行街.md)　·　[四道菜的近景](docs/screens/dish-menu.jpg)
 
 - 进[人民路老图书馆](https://sadlywo.github.io/changshan-explorer/?spot=library)，在借还台前右转，走到长廊尽头上楼。可在二楼阅览室翻书、看街景。[室内实机](docs/screens/library-upper.jpg)
-- 乘坐 B1 或 B2，按 **E** 从前门上车，角色会走到靠窗座位，到站再从后门下车。[乘降过程](docs/screens/bus-boarding.jpg)　·　[人物服装、握姿与鞋履对照](docs/screens/portrait-outfit.jpg)
+- 乘坐 B1、B2 或 B3，按 **E** 从前门上车，角色会走到靠窗座位，到站再从后门下车。[乘降过程](docs/screens/bus-boarding.jpg)　·　[人物服装、握姿与鞋履对照](docs/screens/portrait-outfit.jpg)
 
 ## 夜宿白马路，穿过书屋到后堂
 
@@ -168,7 +178,7 @@
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-公开版设有 43 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 46 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -233,6 +243,11 @@ node tests/city-portrait-life.mjs
 node tests/city-beimen.mjs
 node tests/city-transit.mjs
 node tests/city-transit-all.mjs
+node tests/city-bus-walk.mjs
+node tests/city-west.mjs
+node tests/city-shengli-views.mjs
+node tests/city-mall.mjs
+node tests/portrait-gait.mjs
 node tests/city-explore.mjs
 node tests/city-people.mjs
 node tests/portraits.mjs
@@ -248,7 +263,7 @@ npm run test:perf
 - 城区版的路径检查验证两套路网、三种碰撞范围和 102 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 42 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 33 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。导出器把窗格、招牌和瓦片对应的贴图位置写进每个面的 UV。重载时检查图块范围，防止编号被误读为颜色。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 45 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 36 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。导出器把窗格、招牌和瓦片对应的贴图位置写进每个面的 UV。重载时检查图块范围，防止编号被误读为颜色。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

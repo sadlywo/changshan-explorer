@@ -1,8 +1,9 @@
 import type { Batch } from '../world/batch'
-import { light, tile, wall } from '../world/materials'
+import { light, tile } from '../world/materials'
 import { rail, type Landmark } from './landmarkShapes'
 import { caption, curtain, facade, vestibule } from './mallMaterials'
 import { frontage, hotelEntry, arcade, plazaBoxes } from './mallForecourt'
+import { foodBoxes, mallDining } from './mallDining'
 import { mallEntrance, mallRooms, roomBoxes } from './mallRooms'
 
 const bronze = '#b19d82',
@@ -70,6 +71,7 @@ export const mall: Landmark = {
   h: 65,
   boxes: [
     ...roomBoxes,
+    ...foodBoxes,
     [0, 9.1, 19, 3.18, 14],
     [0, 11.31, 13.2, 1.59, 14],
     [16.28, 7.926, 10.838, 0.737, 4.32],
@@ -78,8 +80,7 @@ export const mall: Landmark = {
   build(b) {
     b.ground(0, 0.14, 0, 47.9, 30.9, tile)
     frontage(b)
-    // The remaining mass above the two-storey public arcade is closed.
-    b.box(0, 11.46, -3.51, 46.46, 4.76, 21.93, wall, 0, 0, 0, stone)
+    mallDining(b)
     mallRooms(b)
     b.box(0, 13.89, -3.51, 47.33, 0.32, 22.7, iron)
     for (const dir of [-1, 1]) {

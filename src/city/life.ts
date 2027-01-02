@@ -85,6 +85,7 @@ export function cityCrowd(
   let context: { player: Player; dusk: boolean; served: number } | undefined
   const draw: (() => void)[] = []
   const moving: TrafficBody[] = []
+  const cyclists: TrafficBody[] = []
   const owners = new Map<Disc, TrafficBody>()
   const backing = new Set<TrafficBody>()
   const stoppedFor = queueClock()
@@ -141,6 +142,7 @@ export function cityCrowd(
       steer = 0
     const body = { x: 1e6, z: 1e6, a: 0, half: car ? 1.95 : walk ? 0.246 : 0.895, width: radius }
     moving.push(body)
+    if (kind === 'bike') cyclists.push(body)
     if (!walk) for (const { point } of shape) owners.set(point, body)
     let reversing = 0,
       queued = 0
@@ -533,21 +535,29 @@ export function cityCrowd(
               Math.abs(z - b.z) < 7 &&
               touching(b.route.pose(b.m + 0.25), body, 0.2),
           )
-        // Give a car trying to clear the junction room too. A pedestrian
-        // facing its bonnet can stop a whole queue without touching the bus.
-        if (!crossing && blocked > 0.35)
-          for (const car of backing) {
+        // A cyclist beside a car trying to clear the bus lane may be
+        // waiting on the very same pedestrian. Let the pedestrian step
+        // around the leading wheel instead of trapping both vehicles.
+        if (!crossing && blocked > 0.35 && backing.size) {
+          const inFrontOf = (car: TrafficBody) => {
             const dx = x - car.x,
               dz = z - car.z
-            if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue
+            if (Math.abs(dx) > 3 || Math.abs(dz) > 3) return false
             const c = Math.cos(car.a),
               s = Math.sin(car.a)
             const ahead = dx * c - dz * s
-            if (ahead > 0 && ahead < car.half + 0.65 && Math.abs(dx * s + dz * c) < car.width + 0.32) {
-              crossing = car
-              break
-            }
+            return ahead > 0 && ahead < car.half + 0.65 && Math.abs(dx * s + dz * c) < car.width + 0.32
           }
+          for (const car of backing) {
+            crossing = inFrontOf(car)
+              ? car
+              : cyclists.find(
+                  (bike) =>
+                    inFrontOf(bike) && distance(car, bike) < 4.5 && Math.cos(car.a - bike.a) > 0.74,
+                )
+            if (crossing) break
+          }
+        }
         if (crossing) {
           const c = Math.cos(crossing.a),
             s = Math.sin(crossing.a)
@@ -591,7 +601,10 @@ export function cityCrowd(
             e.signal?.line ?? e.len,
           )
         : 0
-      if (reversing > 0 || crossing || pullAside) {
+      // When a cyclist is trapped between a stopped car and the kerb,
+      // the car must first open the gap sideways. Blending toward the
+      // next road can otherwise undo the steering input at a bend.
+      if (reversing > 0 || crossing || pullAside || (passingKerb && v < 0.15 && lateralStep < 0)) {
         tx = x + forward * e.dx + lateralStep * rightX
         tz = z + forward * e.dz + lateralStep * rightZ
       } else if (corner && rest < cut + 4.56) {

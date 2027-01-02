@@ -112,7 +112,7 @@ try {
     if (await page.evaluate(() => !!qa.stats().board)) await key('Escape')
   }
   await click('#busCity')
-  await click('[data-line="' + (line === 'B2' ? 1 : 0) + '"]')
+  await click('[data-line="' + (Number(line.slice(1)) - 1) + '"]')
   await click('[data-stop="0"]')
   await page.evaluate(() => {
     const { bus, s } = qa

@@ -1,3 +1,4 @@
+import { mallLights } from './mallFloor'
 import { eastLights } from './eastFloor'
 import * as T from 'three'
 import { departmentLayout } from './departmentFloor'
@@ -92,6 +93,13 @@ export function interiorLights(town: T.Group, net: Network) {
   add(beimen, 13.1, 3.16, -1.43, 11.5, 5.4)
   add(beimen, 17.42, 3.1, -1.77, 14, 5.9)
   add(beimen, 15.36, 2.89, 0.43, 7.3, 4.31)
+  for (const key of ['steam', 'riverPot', 'laneSnack']) {
+    const p = net.sites[key]
+    if (!p) continue
+    for (const z of [3.018, -1.698]) add(p, 0, 3.293, z, 14.406, 6.802)
+    if (key === 'riverPot')
+      for (const s of [-1, 1]) for (const z of [-0.275, 2.924]) add(p, s * 3.414, 2.85, z, 7.744, 5.198)
+  }
   if (net.sites.ximen) {
     add(net.sites.ximen, -0.431, 2.39, 3.757, 6.3, 4.971)
     add(net.sites.ximen, -5.55, 3.172, 2.239, 13, 6.85)
@@ -125,6 +133,7 @@ export function interiorLights(town: T.Group, net: Network) {
   for (const x of [-32, -21, -11, 0, 11, 21, 32]) {
     for (const z of [-5.8, 1.66]) add(station, x, 6.88, z, 44, 9)
   }
+  for (const [u, y, v, p, r] of mallLights) add(mall, u, y, v, p, r)
   add(mall, -16.28, 3.38, 3.13)
   add(mall, -16.28, 5.68, -3.96)
   for (let x = -16.28; x < 21; x += 7.8) for (const z of [-10.4, -2.02]) add(mall, x, 7.93, z, 21, 7.5)

@@ -52,7 +52,7 @@ function timetable(route: Route, i: number) {
       g.fillStyle = j ? route.color : '#d8793b'
       g.fill()
       write(s.name, 96, y, 36, j ? '#204548' : '#a54b23')
-      if (s.id === 'park') write('换乘', 369, y, 24, route.color)
+      if (s.id === 'park' || s.id === 'beimen') write('换乘', 369, y, 24, route.color)
     }
     write('环线运行     •     游戏示意线路', 29, 703, 27, '#596e70')
   })

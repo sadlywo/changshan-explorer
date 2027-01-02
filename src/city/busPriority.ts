@@ -143,12 +143,12 @@ export function conflictZones(routes: Route[]) {
 // the entry cannot reserve a junction against moving traffic.
 export function junctionLimits(routes: Route[], fleet: Coach[]) {
   const zones = conflictZones(routes)
+  const rows = new Map(routes.map((r) => [r, fleet.filter((b) => b.route === r)]))
   const limits = new Float64Array(fleet.length)
   function nearest(s: Span) {
     let best: Coach | undefined,
       d = 36
-    for (const bus of fleet) {
-      if (bus.route !== s.r) continue
+    for (const bus of rows.get(s.r)!) {
       const gap = s.r.wrap(s.end + 1 - bus.m) - (s.end - s.start + 2)
       if (gap < d) {
         best = bus

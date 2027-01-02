@@ -26,9 +26,31 @@
 }
 .transit nav button {
   flex: 1;
+  min-width: 0;
+  padding: 9px 2px;
   font-weight: 600;
 }
+.transit nav button span {
+  display: inline-block;
+  white-space: nowrap;
+  margin-inline: 0.26em;
+}
+@media (max-width: 440px), (max-height: 500px) {
+  .transit nav {
+    gap: 4px;
+  }
+  .transit nav button {
+    font-size: 13px;
+    padding: 5px 2px;
+  }
+  .transit nav button span {
+    display: block;
+    margin: 0;
+    font-size: 12px;
+  }
+}
 .transit nav button.active,
+.transit nav button[aria-pressed='true'],
 .transit .trStop b {
   background: var(--line);
   color: #fff;

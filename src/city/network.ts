@@ -3,6 +3,8 @@ import { academyAt, citrusAt } from './orchardFloor.ts'
 import { libraryAt } from './libraryFloor.ts'
 import { sedanAt, passage, setback } from './sedanFloor.ts'
 import { departmentAt } from './departmentFloor.ts'
+import { mallRecord } from './mallFloor.ts'
+import { shengliAt, shengliBlock } from './shengliFloor.ts'
 import { westBlock, westAt } from './westFloor.ts'
 import { eastBlock, eastAt, eastDiner } from './eastFloor.ts'
 import { diningUnits, diningBlock, diningAt } from './diningFloor.ts'
@@ -32,6 +34,9 @@ const titleRadius: Record<string, number> = {
   eastStay: 9,
   ximen: 15,
   longmen: 9,
+  steam: 10,
+  riverPot: 13,
+  laneSnack: 11,
   youxiang: 24,
   dazhong: 10,
   donglu: 10,
@@ -83,6 +88,8 @@ export class Network {
     return diningAt(this.eateries, x, z)
   }
   diningKey(x: number, z: number) {
+    const sh = shengliAt(this.sites, x, z)
+    if (sh) return sh.key
     const west = westAt(this.sites, x, z)
     if (west) return west.key
     if (eastAt(this.sites, x, z)?.record === eastDiner) return 'eastBites'
@@ -98,7 +105,7 @@ export class Network {
   constructor(data: CityData) {
     const block = dajieBlock(data)
     this.dajie = block.profiles
-    this.data = westBlock(eastBlock(diningBlock(baimaBlock(block.data))))
+    this.data = shengliBlock(westBlock(eastBlock(diningBlock(baimaBlock(block.data)))))
     // Replacing street lots must not reshuffle the procedural materials elsewhere.
     const ids = new Map(block.data.buildings.map((l, i) => [l, i]))
     this.facadeIds = this.data.buildings.map((l) => ids.get(l)!)
@@ -307,6 +314,8 @@ export class Network {
       return oldRecord(this, shop.lot)
     }
     return (
+      shengliAt(this.sites, x, z)?.record ??
+      mallRecord(this.sites.mall, x, z) ??
       westAt(this.sites, x, z)?.record ??
       eastAt(this.sites, x, z)?.record ??
       this.dinerAt(x, z)?.record ??
@@ -323,6 +332,7 @@ export class Network {
   indoors(x: number, z: number) {
     return (
       inHall(this.sites, x, z) ||
+      !!shengliAt(this.sites, x, z) ||
       !!westAt(this.sites, x, z)?.covered ||
       !!eastAt(this.sites, x, z)?.covered ||
       !!this.dinerAt(x, z) ||
@@ -338,7 +348,7 @@ export class Network {
     )
   }
   y(x: number, z: number) {
-    if (this.dinerAt(x, z)) return 0.174
+    if (this.dinerAt(x, z) || shengliAt(this.sites, x, z)) return 0.174
     const interior =
       westAt(this.sites, x, z) ??
       eastAt(this.sites, x, z) ??

@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import { boot, dir, issues } from './edge.mjs'
 
 const mobile = process.env.MOBILE === '1',
-  reverse = process.env.LINE === 'B2'
+  source = process.env.LINE || 'B1',
+  destination = process.env.TO || (source === 'B1' ? 'B2' : 'B1'),
+  via = process.env.VIA || 'park'
 const { browser, page, snap } = await boot(mobile)
 const click = (selector) => (mobile ? page.tap(selector) : page.click(selector))
 const key = (k) => page.keyboard.press(k)
@@ -25,6 +27,11 @@ const shot = async (name) => {
     })
     return {
       ride: bus.ride?.route.no,
+      nearby: bus.ride
+        ? bus.sim.fleet
+            .filter((b) => Math.hypot(b.x - bus.ride.x, b.z - bus.ride.z) < 36)
+            .map((b) => [b.index, b.route.no, b.x, b.z, b.speed, b.remain])
+        : [],
       at: bus.sim.platform(s.person)?.stop.id,
       rate: bus.rate,
       requested: bus.requested?.name,
@@ -39,10 +46,9 @@ const shot = async (name) => {
 }
 const advance = async (goal) => {
   const result = await page.evaluate((goal) => {
-    const { bus, s } = qa,
-      t = qa.stats().t
+    const { bus, s } = qa
     let elapsed = 0
-    while (elapsed < 1800) {
+    for (;;) {
       const here = bus.sim.platform(s.person),
         ride = bus.ride
       if (goal === 'ready' && here && !ride) {
@@ -51,7 +57,8 @@ const advance = async (goal) => {
       }
       if (goal === 'rolling' && ride && !ride.stop && ride.speed > 2) return { elapsed }
       if (goal === 'exit' && !ride) return { elapsed }
-      elapsed += bus.tick(t + elapsed, 1 / 60)
+      if (elapsed >= 1800) break
+      elapsed += qa.step()
     }
     return { failed: true, goal, elapsed }
   }, goal)
@@ -93,11 +100,21 @@ try {
       stops: r.stops.map((s) => ({ id: s.id, name: s.name })),
     })),
   )
-  const first = reverse ? 1 : 0,
-    second = 1 - first
-  const from = lines[first].stops.length - 1
-  const index = process.env.DEEP === '1' ? 3 : 1
-  const target = lines[second].stops[index]
+  const first = lines.findIndex((l) => l.line === source),
+    second = lines.findIndex((l) => l.line === destination)
+  const before = lines[first].stops,
+    after = lines[second].stops
+  const a = before.findIndex((s) => s.id === via),
+    b = after.findIndex((s) => s.id === via)
+  assert.ok(a >= 0 && b >= 0)
+  const from = (a + before.length - 1) % before.length
+  const last = process.env.DEST
+    ? after.findIndex((s) => s.id === process.env.DEST)
+    : (b + (process.env.DEEP === '1' ? 3 : 1)) % after.length
+  assert.ok(last >= 0 && last !== b)
+  const index = (last - b + after.length) % after.length
+  const target = after[last]
+  const option = '[data-to="' + destination + '"][data-via="' + via + '"]'
   const inventory = () => page.evaluate(() => [qa.s.car, qa.s.bike, qa.s.money])
   const original = await inventory()
   await menu()
@@ -159,16 +176,19 @@ try {
     return { eta, changed: JSON.stringify(before) !== JSON.stringify(state()) }
   })
   assert.equal(forecast.changed, false)
-  assert.equal(forecast.eta.at(-1), 0)
+  assert.equal(forecast.eta[from], 0)
   assert.ok(
     forecast.eta
-      .slice(0, -1)
+      .slice(from + 1)
+      .concat(forecast.eta.slice(0, from))
       .every((seconds, i, all) => Number.isFinite(seconds) && seconds > (i ? all[i - 1] + 12 : 0)),
     JSON.stringify(forecast),
   )
-  if (reverse) assert.ok(Math.max(...forecast.eta) > 239)
+  if (source === 'B2') assert.ok(Math.max(...forecast.eta) > 239)
   await shot('03-schedule')
   await click('#planChange')
+  await click(option)
+  assert.equal(await page.locator(option).getAttribute('aria-pressed'), 'true')
   await shot('04-connection')
   const visible = await page.locator('[data-connect]').evaluateAll((nodes) =>
     nodes.every((node) => {
@@ -180,19 +200,20 @@ try {
   assert.equal(visible, true)
   const connect = '[data-connect="' + (index - 1) + '"]'
   await click(connect)
-  assert.equal(await page.evaluate(() => qa.bus.requested.id), 'park')
+  assert.equal(await page.evaluate(() => qa.bus.requested.id), via)
   await click('#rideGuide [data-plan]')
   assert.equal(await page.locator(connect).getAttribute('aria-pressed'), 'true')
   await click(connect)
   assert.ok(await page.evaluate(() => !qa.bus.requested && !qa.bus.transfer))
   await click('#rideGuide [data-plan]')
+  await click(option)
   await click(connect)
   await advance('rolling')
   const rolling = await shot('05-in-motion')
   assert.equal(rolling.transfer, target.name)
   assert.ok(
     rolling.screens.some(
-      ([n, v]) => n === firstLine + ' · 车内报站屏' && v.includes('下一站 白马公园'),
+      ([n, v]) => n === firstLine + ' · 车内报站屏' && v.includes('下一站 ' + before[a].name),
     ),
   )
   await click('#nav')
@@ -200,7 +221,7 @@ try {
   await advance('exit')
   await page.waitForFunction(() => document.body.classList.contains('bus-change'))
   const change = await shot('06-transfer')
-  assert.equal(change.at, 'park')
+  assert.equal(change.at, via)
   assert.equal(change.ride, undefined)
   assert.equal(change.transfer, target.name)
   assert.equal(change.rate, 1)
@@ -228,6 +249,9 @@ try {
   await shot('failure').catch(() => {})
   throw error
 } finally {
-  fs.writeFileSync(dir + 'journey.json', JSON.stringify({ mobile, reverse, log, issues }, null, 2))
+  fs.writeFileSync(
+    dir + 'journey.json',
+    JSON.stringify({ mobile, source, destination, via, log, issues }, null, 2),
+  )
   await browser.close()
 }

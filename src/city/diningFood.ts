@@ -4,6 +4,7 @@ import { rng } from '../world/materials'
 import { rail } from './landmarkShapes'
 import { mealNames } from '../save/game'
 
+import { prepared } from './shengliFood'
 import { streetDish } from './westFood'
 type Dish = (typeof mealNames)[number]
 function ceramic(profile: number[][]) {
@@ -78,7 +79,7 @@ export function serve(b: Batch, name: Dish) {
     0,
     new T.Color(noodles ? '#5b3920' : '#20538a'),
   )
-  if (streetDish(b, name)) return
+  if (prepared(b, name) || streetDish(b, name)) return
   b.add(
     disk,
     0,

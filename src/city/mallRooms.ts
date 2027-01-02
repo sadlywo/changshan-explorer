@@ -15,6 +15,9 @@ import {
   galleryY,
   galleryX,
   galleryZ,
+  upperX,
+  foodZ,
+  foodHalf,
 } from './mallFloor'
 
 const cream = '#f1e7ce',
@@ -61,7 +64,8 @@ for (const s of [-1, 1]) {
 }
 
 for (const x of shops) {
-  for (const d of [-1, 1])
+  const wings = x === shops[2] ? [-1] : [-1, 1]
+  for (const d of wings)
     roomBoxes.push([
       x + (d * (shopWidth / 2 + entry)) / 2,
       storefront,
@@ -70,8 +74,9 @@ for (const x of shops) {
       8.98,
     ])
   roomBoxes.push([x - shopWidth / 2, (storefront + 7.49) / 2, 0.224, 7.49 - storefront, 8.98])
-  roomBoxes.push([x, 6.674, 10.878, 1.135, 7.14])
-  for (const s of [-1, 1]) {
+  const end = x === shops[2] ? upperX : x + shopWidth / 2
+  roomBoxes.push([(end + x - shopWidth / 2) / 2, 6.674, end - x + shopWidth / 2, 1.135, 7.14])
+  for (const s of wings) {
     roomBoxes.push([x + s * 2.94, 0.73, 2.14, 1.423, 5.83])
     roomBoxes.push([x + s * 3.72, 4.58, 2.54, 1.364, 5.79])
     roomBoxes.push([x + s * 3.49, -3.51, 2.84, 0.984, 5.73])
@@ -170,11 +175,20 @@ export function mallRooms(b: Batch) {
   b.ground((galleryX + 22.924) / 2, galleryY + 0.005, -0.742, 22.924 - galleryX, 16.34, tile, 6.19)
   b.ground(0, galleryY + 0.005, (galleryZ - 14.254) / 2, 45.857, 14.254 + galleryZ, tile, 6.19)
   b.box(6.33, 6.83, 7.355, 33.39, 4.499, 0.23, cream)
-  b.box(0, 9.052, -3.519, 46.06, 0.11, 21.867, '#dbc8a6')
+  // Break the slab and beams at the second stairwell, retaining the
+  // original room ceiling on each side of the cut.
+  for (const [start, end] of [
+    [-14.459, foodZ - foodHalf],
+    [foodZ + foodHalf, 7.417],
+  ])
+    b.box(0, 9.052, (start + end) / 2, 46.06, 0.11, end - start, '#dbc8a6')
+  b.box(-7.16, 9.052, foodZ, 31.74, 0.11, foodHalf * 2, '#dbc8a6')
   for (let j = -8; j <= 8; j++) {
     const x = 2.625 * j
-    b.box(x, 8.983, -3.519, 0.121, 0.096, 21.721, walnut)
-    for (let i = -2; i <= 2; i++) b.box(x, 8.917, -3.519 + i * 4.198, 0.092, 0.043, 2.93, light)
+    if (x < 8.9) b.box(x, 8.983, -3.519, 0.121, 0.096, 21.721, walnut)
+    else b.box(x, 8.983, -0.928, 0.121, 0.096, 16.385, walnut)
+    for (let i = x < 8.9 ? -2 : -1; i <= 2; i++)
+      b.box(x, 8.917, -3.519 + i * 4.198, 0.092, 0.043, 2.93, light)
   }
   stairs(b)
   shopsAndGallery(b)
@@ -188,6 +202,7 @@ function shopsAndGallery(b: Batch) {
   b.panel(0, 6.801, -13.932, 44.87, 3.446, print)
   b.box(0, 8.587, -13.895, 44.76, 0.051, 0.109, light)
   for (const s of [-1, 1]) {
+    if (s > 0) continue
     b.box(22.788 * s, 6.817, -9.159, 0.13, 4.286, 9.886, green)
     for (let j = -14; j <= 14; j++) b.box(22.69 * s, 6.821, -9.159 + j * 0.334, 0.094, 4.25, 0.055, oak)
     b.panel(
@@ -230,10 +245,11 @@ function shopsAndGallery(b: Batch) {
   for (const [i, x] of shops.entries()) {
     const active = [green, darkRed, ink][i]
     b.box(x - shopWidth / 2, 6.823, (storefront + 7.49) / 2, 0.224, 4.485, 7.49 - storefront, cream)
+    const header = i === 2 ? 15.113 : x
     b.box(x, 8.443, storefront, shopWidth, 1.114, 0.315, active)
     b.box(x, 7.86, storefront, shopWidth, 0.063, 0.346, gold)
     b.panel(
-      x,
+      header,
       8.437,
       storefront - 0.169,
       4.58,
@@ -248,7 +264,7 @@ function shopsAndGallery(b: Batch) {
       ),
       Math.PI,
     )
-    for (const d of [-1, 1]) {
+    for (const d of i === 2 ? [-1] : [-1, 1]) {
       const width = shopWidth / 2 - entry,
         u = x + d * (entry + width / 2)
       b.panel(u, 6.232, storefront, width, 3.246, glazing, Math.PI)
@@ -421,7 +437,7 @@ function retailRoom(b: Batch, x: number, kind: number, accent: string, r: () => 
   const name = ['常山文史　·　风物', '茶歇　·　品茗', '城市　·　远行'][kind]
   b.box(x, 5.916, 7.061, 10.663, 2.631, 0.189, walnut)
   b.box(x, 4.797, 6.672, 10.657, 0.388, 0.978, oak)
-  b.panel(x, 7.936, 7.216, 4.78, 0.995, sign(name, accent, cream, 4.8), Math.PI)
+  b.panel(kind === 2 ? 15.142 : x, 7.936, 7.216, 4.78, 0.995, sign(name, accent, cream, 4.8), Math.PI)
   for (let i = -5; i <= 5; i++) b.box(x + 1.022 * i, 6.031, 6.643, 0.071, 2.148, 0.861, oak)
   for (let row = 0; row < 5; row++) {
     const y = 5.013 + row * 0.542
@@ -434,7 +450,7 @@ function retailRoom(b: Batch, x: number, kind: number, accent: string, r: () => 
     }
   }
   for (const s of [-1, 1]) {
-    const side = x + s * 5.38
+    const side = kind === 2 && s === 1 ? upperX - 0.241 : x + s * 5.38
     b.box(side, 5.193, 1.482, 0.106, 1.183, 11.233, oak)
     for (const h of [4.684, 5.747, 8.006])
       b.box(side - s * 0.056, h, 1.482, 0.144, 0.072, 11.233, walnut)
@@ -447,6 +463,7 @@ function retailRoom(b: Batch, x: number, kind: number, accent: string, r: () => 
       for (let j = 0; j < 6; j++)
         b.box(side - s * 0.121, 6.373 + 0.054 * j, z, 0.024, 0.026, 1.13 - j * 0.132, accent)
     }
+    if (kind === 2 && s === 1) continue
     for (const [u, z, w, d, h] of [
       [x + s * 2.94, 0.73, 2.14, 1.423, 0.861],
       [x + s * 3.72, 4.58, 2.54, 1.364, 0.862],

@@ -77,11 +77,34 @@ export function lines(net: Network) {
     at('station', '常山站', demo ? '站前路' : '', -1),
     at('pavilion', '滨江路', '滨江路', -1),
   ]
-  return [old, rail].map((list, k) => ({
-    no: k ? 'B2' : 'B1',
-    name: k ? '跨江专线' : '老城环线',
-    color: k ? '#1d5588' : '#127469',
-    legs: list.map((s, i) => ({ ...s, edges: path(s.e, list[(i + 1) % list.length].e) })),
+  // The two editions place the inn and restaurant on different sides of
+  // the avenue. Choose the direction that puts each door on the pavement.
+  const shop = (id: string, name: string, street: string) => {
+    const p = net.sites[id]
+    return at(id, name, street, -Math.cos(p.a), Math.sin(p.a))
+  }
+  const west = shop('ximen', '西门大街', '大街')
+  const bites = shop('eastBites', '晴记小馆', '文峰东路')
+  const inn = shop('eastStay', '文峰东路旅店', '文峰东路')
+  const market = demo ? [old[0], old[2], west, bites, inn] : [rail[0], inn, bites, old[2], west]
+  // On the illustrated grid give the B2 turn from 星月巷 some space.
+  // Travel one street south of B1 and rejoin west of the junction.
+  const via = demo
+    ? graph.edges
+        .flatMap((e) => [e, e.back])
+        .find((e) => e.road.n === '人民路' && e.dx < -0.9 && e.x > -355.5 && e.x < -354.5)
+    : undefined
+  return [old, rail, market].map((list, k) => ({
+    no: ['B1', 'B2', 'B3'][k],
+    name: ['老城环线', '跨江专线', '老街专线'][k],
+    color: ['#127469', '#1d5588', '#a74828'][k],
+    legs: list.map((s, i) => {
+      const end = list[(i + 1) % list.length].e
+      return {
+        ...s,
+        edges: k === 2 && !i && via ? path(s.e, via).concat(path(via, end)) : path(s.e, end),
+      }
+    }),
   }))
 }
 const along = (e: Edge, p: Point) => clamp((p.x - e.x) * e.dx + (p.z - e.z) * e.dz, 16, e.len - 16)
@@ -153,12 +176,32 @@ export function trace(
         // Keep the entire shelter and the boarding radius off the walking
         // axes of the post box, studio, food stall and hill entrance.
         const shift =
-          id === 'post' || id === 'tashanGate' ? 22 : id === 'oldtown' || id === 'pie' ? -24 : 0
+          line.no === 'B3'
+            ? id === 'park'
+              ? 26
+              : id === 'beimen'
+                ? net.data.edition === 'illustration'
+                  ? -21
+                  : 17
+                : id === 'eastStay' || id === 'ximen'
+                  ? -15
+                  : 11
+            : id === 'post' || id === 'tashanGate'
+              ? 22
+              : id === 'oldtown' || id === 'pie'
+                ? -24
+                : 0
         const aim = id === 'park' ? local(0, 0, net.sites.bun.a, -101, 0) : p
         const initial = clamp(along(e, aim) + shift, 16, e.len - 16)
         let u = initial
         for (let k = 0; k < 60; k++) {
           const j = initial + Math.ceil(k / 2) * (k % 2 ? -1 : 1)
+          if (
+            line.no === 'B3' &&
+            (id === 'park' || id === 'beimen') &&
+            Math.abs(j - along(e, aim)) < 14
+          )
+            continue
           if (j < 15 || j > e.len - 16 || (shift && Math.abs(j + 3 - along(e, p)) < 12)) continue
           const a = point(e, j + 2.54, w + 1.1),
             b = point(e, j + 4.3, w + 0.79)

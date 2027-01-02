@@ -2,7 +2,12 @@ import type { Pose, Restaurant } from '../save/game.ts'
 import type { CityData, Feature, Lot } from './types.ts'
 import type { RecordCard } from './oldRecord.ts'
 
-export type Shop = Exclude<Restaurant, 'eastBites' | 'kiln' | 'longmen' | 'ximen'> | 'duoyuan'
+export type Shop =
+  | Exclude<
+      Restaurant,
+      'grill' | 'steam' | 'riverPot' | 'laneSnack' | 'eastBites' | 'kiln' | 'longmen' | 'ximen'
+    >
+  | 'duoyuan'
 type Unit = { key: Shop; site: string; u: number; v: number; a: number }
 export const units: Unit[] = [
   { key: 'dazhong', site: 'dazhong', u: 0, v: 0, a: 0 },

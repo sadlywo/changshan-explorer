@@ -37,6 +37,7 @@ test('短距离挪车保留排队时间，驶离、提速和正常停站会清�
 const names = {
   B1: ['白马公园', '红旗街', '北门老街', '邮政钟楼', '塔山公园', '白马路东'],
   B2: ['白马公园', '紫港体育馆', '东方广场', '常山站', '滨江路'],
+  B3: ['白马公园', '北门老街', '西门大街', '晴记小馆', '文峰东路旅店'],
 }
 const dt = 1 / 60
 const clear = () => true
@@ -91,14 +92,14 @@ test('已进入安全余量的车辆可向外让行，转向时车角仍需避�
   assert.equal(touching(bus, { ...car, z: 2.35 }), false)
 })
 
-test('两条环线共有 11 个独立站台，车身靠右侧路缘，站牌和前门同侧', () => {
+test('三条线路共有 16 个独立站台，车身靠右侧路缘，站牌和前门同侧', () => {
   const { net, sim } = fixture()
   const specs = lines(net)
   assert.deepEqual(
     sim.routes.map((r) => r.no),
-    ['B1', 'B2'],
+    ['B1', 'B2', 'B3'],
   )
-  assert.equal(sim.routes.flatMap((r) => r.stops).length, 11)
+  assert.equal(sim.routes.flatMap((r) => r.stops).length, 16)
   for (const spec of specs) {
     const route = sim.routes.find((r) => r.no === spec.no)
     assert.deepEqual(
@@ -144,6 +145,21 @@ test('两条环线共有 11 个独立站台，车身靠右侧路缘，站牌和�
   }
   const [a, b] = sim.routes.map((r) => r.stops[0])
   assert.ok(distance(a.pos, b.pos) > 9.4, '白马公园两侧候车范围不应重叠')
+  for (const st of sim.routes[2].stops) {
+    const p = net.sites[st.id]
+    if (st.id === 'park' || st.id === 'beimen') {
+      for (const r of sim.routes.slice(0, 2)) {
+        const other = r.stops.find((s) => s.id === st.id)
+        if (other) {
+          const gap = distance(st.pos, other.pos)
+          assert.ok(gap > 9.4 && gap < 50, st.name + ' 换乘距离 ' + gap)
+        }
+      }
+    } else {
+      const forward = (st.pos.x - p.x) * Math.sin(p.a) + (st.pos.z - p.z) * Math.cos(p.a)
+      assert.ok(forward > 7 && distance(st.pos, p) < 22, st.name + ' 应靠店门这一侧设站')
+    }
+  }
   assert.equal(sim.platform({ x: 0, z: 0, a: 0 }), undefined)
 })
 
@@ -168,7 +184,7 @@ test('站台原位有障碍时，重新沿路搜索，前门与候车点一起�
   )
 })
 
-test('站牌预报使用即将抵达的班车，11 站首次到站误差小于一秒，预报不会改动车辆', () => {
+test('站牌预报使用即将抵达的班车，16 站首次到站误差小于一秒，预报不会改动车辆', () => {
   const { sim } = fixture()
   const before = sim.fleet.map((b) => ({ ...b }))
   const pending = new Map()
@@ -251,7 +267,7 @@ test('各跑完一圈并再次停靠白马公园，每站停 12 秒，B2 往返�
     close(visits.at(-1).travel - visits[0].travel, r.length, 1e-4, r.no + ' 完整行程')
     assert.deepEqual(
       crossings,
-      r.no === 'B1'
+      r.no !== 'B2'
         ? []
         : [
             { from: 'park', direction: -1 },
@@ -291,6 +307,13 @@ test('行人挡道时刹停，后车保持车距，侧方行人和车后障碍�
   const { sim } = fixture()
   const coach = sim.fleet[0]
   const following = sim.fleet.filter((b) => b.route === coach.route).at(-1)
+  // B3 now shares this stretch and can get in between the two B1 coaches.
+  // Start close behind the leader to exercise the direct following limit.
+  const m = coach.route.wrap(coach.m - 52)
+  Object.assign(following, coach.route.pose(m), {
+    m,
+    next: coach.route.knots.findIndex((k) => k.at > m),
+  })
   const person = { ...coach.route.pose(coach.m + 18), r: 0.34 }
   const gap = () => coach.route.wrap(coach.m - following.m)
   for (let frame = 0; frame < 120 / dt; frame++) {

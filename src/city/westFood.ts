@@ -158,7 +158,22 @@ export function streetDish(b: Batch, name: string) {
           j % 4 ? '#afad6c' : '#899159',
         )
     }
-  } else if (name === '油炸粿夹饼') {
+  } else if (name === '油炸粿夹饼' || name === '加料臭豆腐夹饼') {
+    const extra = name === '加料臭豆腐夹饼'
+    if (extra)
+      for (let j = 0; j < 3; j++)
+        b.box(
+          -0.049 + j * 0.046,
+          0.107,
+          0.043,
+          0.043,
+          0.036,
+          0.101,
+          '#e09442',
+          0.13,
+          0.19 * j - 0.23,
+          0.036,
+        )
     b.add(food, 0, 0.04, 0, 0.194, 0.048, 0.187, '#e9b76e')
     for (let j = 0; j < 3; j++)
       b.box(-0.048 + 0.049 * j, 0.075, 0.008, 0.048, 0.044, 0.095, '#b36519', 0.01, j * 0.14, 0.02)
@@ -178,13 +193,13 @@ export function streetDish(b: Batch, name: string) {
         a,
       )
     }
-    for (let i = 0; i < 85; i++) {
+    for (let i = 0; i < (extra ? 197 : 85); i++) {
       const x = 0.122 * r() - 0.061,
-        z = 0.05 + 0.024 * r()
+        z = extra ? 0.034 + 0.054 * r() : 0.05 + 0.024 * r()
       b.add(
         food,
         x,
-        0.112 + 0.008 * r(),
+        (extra ? 0.124 : 0.112) + 0.008 * r(),
         z,
         0.012,
         0.009,

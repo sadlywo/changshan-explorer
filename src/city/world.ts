@@ -1,3 +1,4 @@
+import { steamVents } from './steamVents'
 import * as T from 'three'
 import { Batch, barriers, block } from '../world/batch'
 import { rng, canvas } from '../world/materials'
@@ -131,6 +132,7 @@ export function buildWorld(net: Network) {
   })
   town.add(markings)
   const clock = features(net, town)
+  const vents = steamVents(town, net)
   const hallLife = hallStaff(town, net.sites)
   const merchants = shopLife(town, net)
   const insideLight = interiorLights(town, net)
@@ -232,6 +234,9 @@ export function buildWorld(net: Network) {
             'eastStay',
             'ximen',
             'longmen',
+            'steam',
+            'riverPot',
+            'laneSnack',
             'youxiang',
             'dazhong',
             'donglu',
@@ -245,6 +250,8 @@ export function buildWorld(net: Network) {
             const side = dx * Math.cos(place.a) - dz * Math.sin(place.a)
             const forward = dx * Math.sin(place.a) + dz * Math.cos(place.a)
             if (key === 'youxiang') return Math.abs(side) < 22 && Math.abs(forward) < 22
+            if (key === 'steam' || key === 'riverPot' || key === 'laneSnack')
+              return Math.abs(side) < (key === 'steam' ? 9.5 : 14.5) && Math.abs(forward) < 9.5
             if (key === 'ximen' || key === 'longmen')
               return Math.abs(side) < (key === 'ximen' ? 19.6 : 8.6) && Math.abs(forward) < 9
             if (key === 'eastStay' || key === 'eastBites')
@@ -415,6 +422,7 @@ export function buildWorld(net: Network) {
           (hour > 19 ? 115 : 66) * (1 - T.MathUtils.smoothstep(distance, 18 ** 2, 32 ** 2))
       }
       clock?.(hour)
+      vents(t, px, pz)
       updateBaima(t, !rain && hour < 19.5)
       updateLanding(t)
       hallLife(t, px, pz)

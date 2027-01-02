@@ -21,8 +21,10 @@ try {
   )
   await page.goto(home + 'traffic-test.html')
   const results = []
+  const lines = ['B1', 'B2', 'B3']
+  if (process.env.LINE) assert.ok(lines.includes(process.env.LINE))
   for (const data of districts)
-    for (const line of ['B1', 'B2']) {
+    for (const line of process.env.LINE ? [process.env.LINE] : lines) {
       const result = await page.evaluate(
         async ({ data, line, fleetIndex }) => {
           const { Network } = await import('/src/city/network.ts')

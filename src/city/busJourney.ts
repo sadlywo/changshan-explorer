@@ -46,12 +46,16 @@ export type Transfer = {
   platform: Platform
   end: Platform
 }
-export function connection(sim: Service, b: Coach) {
-  const via = b.route.stops.find((s) => s.id === 'park')
-  const line = sim.routes.find((r) => r !== b.route)
-  const platform = line?.stops.find((s) => s.id === 'park')
-  if (!via || !line || !platform) return
-  const i = line.stops.indexOf(platform)
-  const targets = line.stops.slice(i + 1).concat(line.stops.slice(0, i))
-  return { via, line, platform, targets }
+export function connections(sim: Service, b: Coach) {
+  return sim.routes
+    .filter((r) => r !== b.route)
+    .flatMap((line) =>
+      b.route.stops.flatMap((via) => {
+        const platform = line.stops.find((s) => s.id === via.id)
+        if (!platform) return []
+        const i = line.stops.indexOf(platform)
+        const targets = line.stops.slice(i + 1).concat(line.stops.slice(0, i))
+        return [{ via, line, platform, targets }]
+      }),
+    )
 }

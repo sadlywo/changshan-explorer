@@ -85,10 +85,10 @@ async function stationAt(line, i) {
 async function advance(until, limit = 800) {
   const result = await page.evaluate(
     ({ until, limit }) => {
-      const start = qa.stats().t,
-        { bus, s } = qa
+      const { bus, s } = qa
       let elapsed = 0
-      while (elapsed < limit) {
+      // Step the whole game clock so signals never jump back after a fast-forward.
+      for (;;) {
         const ride = bus.ride,
           stop = bus.sim.platform(s.person)
         if (until === 'wait' && stop) {
@@ -99,9 +99,14 @@ async function advance(until, limit = 800) {
         if (until === 'alight' && !ride) return { elapsed }
         if (until === 'dock' && ride?.stop) return { elapsed }
         if ((until === 'depart' && !ride) || (until === 'dock' && !ride)) break
-        elapsed += bus.tick(start + elapsed, 1 / 60)
+        if (elapsed >= limit) break
+        elapsed += qa.step()
       }
-      return { elapsed, failed: true }
+      const here = bus.sim.platform(s.person)
+      const fleet = bus.sim.fleet
+        .filter((b) => b.route === here?.route)
+        .map((b) => ({ id: b.index, m: b.m, speed: b.speed, eta: bus.sim.estimate(b, here.stop) }))
+      return { elapsed, failed: true, fleet }
     },
     { until, limit },
   )
@@ -111,7 +116,7 @@ async function advance(until, limit = 800) {
         ' timed out after ' +
         Math.round(result.elapsed) +
         ' simulated seconds ' +
-        JSON.stringify(await state()),
+        JSON.stringify({ ...(await state()), fleet: result.fleet }),
     )
   return result.elapsed
 }
@@ -231,7 +236,7 @@ try {
   )
   console.log(JSON.stringify(report.lines))
   const all = report.lines.flatMap((r) => r.stops)
-  assert.equal(all.length, 11)
+  assert.equal(all.length, 16)
   assert.ok(all.every((s) => s.allowed && s.clear))
   const local = report.lines[0].stops.some((s) => s.id === 'citrus')
   assert.deepEqual(
@@ -248,6 +253,12 @@ try {
     report.lines[1].stops.map((s) => s.name),
     ['白马公园', '紫港体育馆', '东方广场', '常山站', '滨江路'],
   )
+  assert.deepEqual(
+    report.lines[2].stops.map((s) => s.name),
+    local
+      ? ['白马公园', '文峰东路旅店', '晴记小馆', '北门老街', '西门大街']
+      : ['白马公园', '北门老街', '西门大街', '晴记小馆', '文峰东路旅店'],
+  )
   await key('m')
   assert.equal((await state()).atlas, true)
   await frozen('city map')
@@ -257,7 +268,7 @@ try {
   await frozen('timetable')
   await key('Escape')
   assert.equal((await state()).board, '')
-  record('11 处站台无遮挡，地图和站牌暂停正常')
+  record('16 处站台无遮挡，地图和站牌暂停正常')
   // Choose a stop with a long enough ETA to cancel accelerated waiting.
   await openTimetable(0)
   await click(stopButton(3))
@@ -291,10 +302,12 @@ try {
   report.exit = { stop: report.lines[0].stops[3].name, keys: local ? 'Shift+A+S' : 'Shift+A', moved }
   record('沿人行道走离站台自动停止候车加速')
   await roundTrip(0)
+  await roundTrip(2)
+  // Finish at B2's platform for the reset test below.
   await roundTrip(1)
-  assert.equal(report.rides.length, 11)
+  assert.equal(report.rides.length, 16)
   assert.deepEqual(await possessions(), initial)
-  record('两条线路闭环及白马公园换乘，私家车、自行车与余额保留')
+  record('三条线路闭环及白马公园换乘，私家车、自行车与余额保留')
   await board(1, 0)
   await advance('depart', 24)
   await key('e')
