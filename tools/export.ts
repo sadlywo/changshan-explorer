@@ -33,6 +33,7 @@ export async function exportModel(name: string) {
       'mall',
       'huayan',
       'cheng',
+      'sedan',
       'wugu',
     ].includes(name)
   )

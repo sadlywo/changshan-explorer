@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { departmentLayout } from './departmentFloor'
 import { local, type Network } from './network'
 // Pool a pair of task lights for the nearby interior, independent of how
 // many shop shells are loaded. Coordinates are fixed to beams and counters.
@@ -17,11 +18,25 @@ export function interiorLights(town: T.Group, net: Network) {
   for (const [l, slot] of net.shopRooms) {
     const [x, z, a, w, d] = l,
       o = { x, z, a }
+    const upper = slot === 8 && departmentLayout(w, d, l[5])
+    if (upper) {
+      for (const u of [-5.72, -1.96, 2.05, 5.47]) add(o, u, upper.top + 2.17, -4.05, 10.2, 5.3)
+      add(o, upper.side + 1.18, 4.77, 0.47, 9)
+    }
     for (const s of [-1, 1])
       add(o, s * w * 0.207, slot === -29 ? 2.24 : 2.72, d * 0.06, slot === -29 ? 5.6 : 12)
   }
   const { beimen, station, mall, post, heritage } = net.sites
-  const { dechuan } = net.sites
+  const { sedan, dechuan } = net.sites
+  if (sedan) {
+    for (const k of [-1, 1]) {
+      add(sedan, k * 2.537, 2.866, -2.874, 14, 6.337)
+      add(sedan, k * 1.752, 2.764, 3.483, 5.4)
+      add(sedan, -12.37 + k * 2.37, 2.429, -1.18, 13.62, 6.7)
+      add(sedan, 12.13 + k * 2.63, 2.832, 1.385, 10.45, 6.75)
+    }
+    add(sedan, 13.131, 2.868, -3.812, 11.5, 6.633)
+  }
   if (dechuan) {
     for (const s of [-1, 1]) {
       add(dechuan, 4.54 * s, 2.496, 1.135, 12, 5.75)

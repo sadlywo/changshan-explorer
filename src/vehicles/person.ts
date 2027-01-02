@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { umbrella } from './umbrella'
 import { portrait, eyes, blink } from './portrait'
+import { faceAnimation, lookAround } from './expression'
 import { jacket, footwear } from './wardrobe'
 import { Batch, contact, matte, type V } from './geometry'
 import { finishCharacter, handModel, sleeve } from './tailoring'
@@ -42,9 +43,9 @@ export function rig(seed: number, role: string, riding = false) {
   const torso = b.bone('spine')
   jacket(b, s, role, coat, trouser, skin, riding)
   const head = b.bone('head')
-  portrait(b, s, role, skin, riding)
+  const span = portrait(b, s, role, skin, riding)
   const gaze = b.bone('eyelids')
-  eyes(b, s, role)
+  const pupils = eyes(b, s, role)
   function segment(name: string, side: number, c: number, length: number, r: number, r2: number) {
     const bone = b.bone(name + side)
     sleeve(b, c, length, r, r2, side)
@@ -95,6 +96,7 @@ export function rig(seed: number, role: string, riding = false) {
     return { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom }
   })
   const mesh = finishCharacter(b.mesh(root, matte, role + '·骨架'))
+  const express = faceAnimation(mesh, pupils, s, span)
   const a = new T.Vector3(),
     d = new T.Vector3(),
     pole = new T.Vector3(),
@@ -144,7 +146,10 @@ export function rig(seed: number, role: string, riding = false) {
     head.rotation.set(-lean * 0.18, yaw + twist * 0.2, -twist * 0.066)
     gaze.position.set(0, 0.072, 0).applyQuaternion(head.quaternion).add(head.position)
     gaze.quaternion.copy(head.quaternion)
-    gaze.scale.y = blink(clock, s)
+    express(clock)
+    gaze.scale.y =
+      blink(clock, s) *
+      (1 - 0.061 * Math.abs(yaw) - 0.1 * Math.max(0, lookAround(clock, s) * (s % 2 ? -1 : 1)))
     for (const { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom } of sides) {
       const [ankle, palm, angle, grip] = motion(i)
       thigh.position.set(0.087 * i, 0, 0).add(torso.position)
@@ -199,7 +204,7 @@ export function makePerson(seed: number, role = 'resident') {
     const idle = 1 - walk,
       sway = Math.sin(phase),
       y = 0.878 - walk * (0.043 + 0.052 * run) * sway * sway + idle * 0.004 * Math.sin(t * 2.1 + seed)
-    const nod = Math.sin(t * 0.98 + seed) * (0.032 + 0.22 * idle)
+    const nod = 0.019 * Math.sin(t * 1.26 + seed) + lookAround(t, seed) * (0.031 + 0.236 * idle)
     pose(
       [0.018 * Math.cos(phase) * walk, y, 0],
       (elder ? 0.156 : 0.022) + (0.055 + 0.124 * run) * walk + 0.006 * idle * Math.sin(t * 2.1 + seed),

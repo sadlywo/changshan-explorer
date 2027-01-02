@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Batch } from '../world/batch'
 import { canvas, night, rng } from '../world/materials'
+import { studioScenery } from './studioScenery'
 
 // Fictional traders. Storefront printing, product boards and the department
 // store hoarding share a single material and a single geometry per city cell.
@@ -27,6 +28,7 @@ const signs = [
 export function fascia(id: number) {
   return signs[id < 9 ? id : id - 11][2]
 }
+let backdrop: T.MeshStandardMaterial | undefined
 let atlas: T.MeshStandardMaterial | undefined
 const quad = new T.PlaneGeometry()
 function makePrint() {
@@ -82,8 +84,8 @@ function makePrint() {
         sky.addColorStop(1, '#ccb99e')
         g.fillStyle = sky
         g.fillRect(0, 0, 512, 256)
-        label('常 山 新 貌', 141, 38, 43, '#ffefd2', 231)
-        label('CHANGSHAN', 136, 72, 15, '#fff8e4')
+        label('常 山 新 貌', 137, 32, 35, '#e9ddc7', 201)
+        label('CHANGSHAN', 127, 57, 12, '#efe6d0')
         for (let j = 0; j < 2; j++)
           for (let k = 0; k < 42; k++) {
             const h = 25 + Math.sin(k * 0.4) * 13 + Math.sin(k * 0.23) * 21 + r() * 27
@@ -105,7 +107,7 @@ function makePrint() {
           g.fill()
         }
         rect(0, 193, 512, 3, '#b56a48')
-        label('天 马 镇    ·    十 字 街', 255, 222, 35, '#97432e')
+        label('天 马 镇    ·    十 字 街', 255, 214, 19, '#92533e')
       } else if (id === 10) {
         rect(0, 0, 512, 256, '#271c19')
         // L08 describes old wedding portraits and colour family groups.
@@ -207,37 +209,9 @@ function makePrint() {
         g.scale(1, 2)
         label(name, 256, 68, 88, ink)
       } else if (id === 16) {
-        // A painted photographic backdrop, with folded rain curtains, river
-        // mist, bamboo hills and the silhouette of a pagoda.
-        rect(0, 0, 512, 256, '#dfd5bb')
-        for (let row = 0; row < 4; row++) {
-          g.fillStyle = ['#cac5ad', '#9fa999', '#788d80', '#576b5c'][row]
-          g.beginPath()
-          g.moveTo(0, 180)
-          for (let x = 0; x <= 512; x += 2) {
-            const contour =
-              75 +
-              row * 30 +
-              21 * Math.sin(x * 0.023 + row) -
-              18 * Math.cos(x * 0.009) +
-              6 * Math.sin(x * 0.09) +
-              7 * r()
-            g.lineTo(x, Math.min(180, contour))
-          }
-          g.lineTo(512, 180)
-          g.fill()
-        }
-        rect(361, 36, 3, 79, '#4d5041')
-        for (let floor = 0; floor < 7; floor++) {
-          const w = 7 + floor * 1.3,
-            y = 53 + floor * 10
-          rect(362 - w, y, w * 2, 12, '#625e4a')
-          rect(356 - w, y, w * 2 + 12, 3, '#4a493b')
-          for (const j of [-1, 0, 1]) rect(361 + w * 0.61 * j, y + 3, 2, 5, '#c1b596')
-        }
-        rect(0, 180, 512, 76, '#b4b7a3')
-        for (let i = 0; i < 200; i++) rect(512 * r(), 180 + r() * 75, r() * 49, 1, '#f3efda97')
-        for (let i = 0; i < 44; i++) rect(i * 12, 0, 3, 256, '#30261808')
+        // The studio print now uses its own cloth. Advance by the original
+        // landscape's sample count so later shop tiles keep their patina.
+        for (let j = 0; j < 4 * 257 + 3 * 200; j++) r()
       } else if (id === 17) {
         rect(0, 0, 512, 256, '#243725')
         for (let i = 0; i < 225; i++) {
@@ -364,6 +338,37 @@ export function print(
   h: number,
   angle = 0,
 ) {
+  if (id === 16) {
+    backdrop ??= studioScenery()
+    b.add(quad, x, y, z, w, h, 1, backdrop, 0, angle, 0, undefined, false)
+    return
+  }
   atlas ??= makePrint()
   b.add(quad, x, y, z, w, h, 1, atlas, 0, angle, 0, new T.Color(id, 0, 0), false)
+}
+
+// L09 shows air between the four character shapes. Relief is a visual
+// interpretation of the dark contours, not a tracing of the original font.
+let shopLetters: T.MeshStandardMaterial | undefined
+export function raisedLetters(b: Batch, width: number, y: number, height: number) {
+  shopLetters ??= new T.MeshStandardMaterial({
+    map: canvas(1536, 240, (g) => {
+      g.font = 'bold 198px KaiTi, STKaiti, SimSun, serif'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillStyle = '#fff'
+      for (let i = 0; i < 4; i++) {
+        g.save()
+        g.translate(768 + (i - 1.5) * 447, 121)
+        g.transform(1, 0.015 * (1.5 - i), -0.133, 1, 0, 0)
+        g.fillText('百货大楼'[i], 0, 0, 222)
+        g.restore()
+      }
+    }),
+    alphaTest: 0.38,
+    roughness: 0.75,
+  })
+  b.panel(0.033, y - 0.022, 0.354, width, height, shopLetters, 0, 0, '#b0a391')
+  for (let j = 0; j < 5; j++)
+    b.panel(0, y, 0.366 + j * 0.014, width, height, shopLetters, 0, 0, j === 4 ? '#85342a' : '#512a24')
 }

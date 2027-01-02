@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { rig } from '../vehicles/person'
 import { block } from '../world/batch'
+import { departmentLayout } from './departmentFloor'
 import { trader } from './oldRecord'
 import { local, type Network } from './network'
 type Activity = 'tea' | 'repair' | 'client' | 'cut' | 'serve' | 'browse'
@@ -8,7 +9,7 @@ type Spot = [number, number, number, Activity]
 const half = Math.PI / 2
 // Coordinates match the installed furniture. Aisles and entrance photography
 // positions stay clear of standing people. The stools have their own colliders.
-function places(shop: number, w: number, d: number): Spot[] {
+function places(shop: number, w: number, d: number, h: number): Spot[] {
   switch (shop) {
     case 0:
       return [[w / 2 - 0.81, -0.53, half, 'client']]
@@ -34,6 +35,7 @@ function places(shop: number, w: number, d: number): Spot[] {
     case 23:
       return [[w * 0.22, -d / 2 + 1.25, 0, 'browse']]
     case 8:
+      if (departmentLayout(w, d, h)) return [[w * 0.214, -1.48, Math.PI, 'serve']]
       return [[w * 0.214, -d * 0.243 - 0.775, Math.PI, 'serve']]
     case 2:
       return [[-w * 0.271, -1.915, Math.PI, 'serve']]
@@ -100,9 +102,9 @@ export function shopLife(town: T.Group, net: Network) {
   const jobs: ((x: number, z: number, t: number) => void)[] = []
   let index = 0
   for (const [lot, slot] of net.shopRooms) {
-    const [x, z, a, w, d, , , street] = lot,
+    const [x, z, a, w, d, h, , street] = lot,
       shop = trader(slot, w, street)
-    for (const [u, v, heading, activity] of places(shop, w, d)) {
+    for (const [u, v, heading, activity] of places(shop, w, d, h)) {
       const p = local(x, z, a, u, v),
         seed = 49 + index++ * 13
       if (['serve', 'cut', 'browse'].includes(activity)) block(p.x, p.z, 0.459, 0.42, 1.71, a + heading)

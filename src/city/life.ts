@@ -7,7 +7,7 @@ import { groundHeight } from '../world/layout'
 import type { Road } from './types'
 import { type Edge, type Kind, paired, usable, graphFor } from './trafficGraph'
 import type { Coach, Service } from './busService'
-import { touching, type TrafficBody } from './busPriority'
+import { queueClock, separation, touching, type TrafficBody } from './busPriority'
 type Disc = { x: number; z: number; r: number }
 type Player = { x: number; z: number; r?: number; parked?: Disc[]; hour?: number; rain?: boolean }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -42,19 +42,46 @@ function lane(e: Edge, kind: Kind, side: number) {
 export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: number) => boolean) {
   const nearby = graphFor(roads).closest,
     random = rng(124816)
+  // Some divided roads are stored as two separate, nearly parallel ways.
+  // Their inner "sidewalks" can run through the other carriageway. Keep
+  // pedestrians on the outside edge, in both directions of travel.
+  const sidewalks = new WeakMap<Edge, number>()
+  function sidewalk(e: Edge, preferred: number) {
+    if (paired(e)) return e.reverse ? -1 : 1
+    const f = e.reverse ? e.back : e
+    const { n, w, s } = f.road
+    if (!n || !s) return preferred
+    let outer = sidewalks.get(f)
+    if (outer === undefined) {
+      outer = 0
+      const x = f.x + f.dx * f.len * 0.5,
+        z = f.z + f.dz * f.len * 0.5
+      for (const { edge: g, dist } of nearby({ x, z })) {
+        if (g.road === f.road || g.road.n !== n || f.dx * g.dx + f.dz * g.dz > -0.92) continue
+        const lateral = (g.z - z) * f.dx - (g.x - x) * f.dz
+        if (Math.abs(lateral) < Math.max(w, g.road.w) * 0.9 || dist > w + s * 0.65 + g.road.w) continue
+        outer = -Math.sign(lateral)
+        break
+      }
+      sidewalks.set(f, outer)
+    }
+    return outer ? (e.reverse ? -outer : outer) : preferred
+  }
   const obstacles: Disc[] = [],
     customers: Disc[] = []
   // The render pass also puts distant bus silhouettes in obstacles for the
   // player's collision queries. Traffic uses live positions at simulation time.
   let occupied = obstacles
-  const projected: (Disc & { dx: number; dz: number })[] = []
+  const projected: (Disc & { dx: number; dz: number; bus: Coach })[] = []
   let network: Service | undefined
   let focus: (() => Coach | undefined) | undefined
   let trafficTime = -Infinity
   let context: { player: Player; dusk: boolean; served: number } | undefined
   const draw: (() => void)[] = []
   const moving: TrafficBody[] = []
-  const stoppedFor = new Map<Coach, number>()
+  const owners = new Map<Disc, TrafficBody>()
+  const backing = new Set<TrafficBody>()
+  const stoppedFor = queueClock()
   const group = new T.Group()
   group.name = '城区行人与靠右车流'
   town.add(group)
@@ -108,8 +135,13 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       steer = 0
     const body = { x: 1e6, z: 1e6, a: 0, half: car ? 1.95 : walk ? 0.246 : 0.895, width: radius }
     moving.push(body)
+    if (!walk) for (const { point } of shape) owners.set(point, body)
     let reversing = 0,
       queued = 0
+    const trail: Edge[] = []
+    let crossing: Coach | TrafficBody | undefined
+    let sideStep = 0
+    let clearJunction = 0
     let homeLane = 0,
       offset = 0,
       heading = 0,
@@ -125,6 +157,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
             : 1.06 + random() * 0.49
         : 3.14 + random() * 0.88
     function forget() {
+      backing.delete(body)
       edge = next = undefined
       root.visible = false
       body.x = body.z = 1e6
@@ -161,7 +194,8 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         }
         const path = continuation(e, kind)
         if (!walk && !path && e.len - s < 13) continue
-        const lateral = lane(e, kind, side)
+        const chosenSide = walk ? sidewalk(e, side) : side
+        const lateral = lane(e, kind, chosenSide)
         const x = e.x + s * e.dx - lateral * e.dz,
           z = e.z + s * e.dz + lateral * e.dx
         const range = Math.hypot(x - player.x, z - player.z)
@@ -189,6 +223,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
           Math.hypot(x - p.x, z - p.z) > axle + radius + p.r + (walk ? 1.27 : 4.42)
         if (!occupied.every(free) || (player.parked && !player.parked.every(free))) continue
         edge = e
+        side = chosenSide
         next = path
         at = s
         offset = homeLane = lateral
@@ -196,6 +231,10 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         v = cruise * 0.81
         wait = blocked = 0
         reversing = queued = 0
+        trail.length = 0
+        crossing = undefined
+        sideStep = 0
+        clearJunction = 0
         lastAnimation = -1
         root.visible = true
         transform(x, z)
@@ -262,6 +301,9 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         rightZ = e.dx
       let goal = homeLane
       let jam = false
+      let keepKerb = false
+      let pullAside = false
+      let yieldingTo: Coach | undefined
       const avoid = (p: Disc) => {
         const px = p.x - x,
           pz = p.z - z,
@@ -270,6 +312,16 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         const lateral = px * rightX + pz * rightZ,
           margin = radius + p.r + 0.124
         if (Math.abs(lateral) >= margin) return
+        if (!walk) {
+          const owner = owners.get(p)
+          if (owner && Math.cos(owner.a) * e.dx - Math.sin(owner.a) * e.dz > 0.74) {
+            // A bicycle beside a sedan can already be leading even while
+            // the front bumper is still level with it. Let the leader move.
+            if ((owner.x - x) * e.dx + (owner.z - z) * e.dz < 0) return
+            if (backing.has(owner) && ahead < axle + margin + 1.1 && v < 1.6)
+              reversing = Math.max(reversing, 1.2)
+          }
+        }
         const left = offset + lateral - margin,
           right = offset + lateral + margin
         let low: number, high: number
@@ -302,7 +354,64 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       if (!walk) {
         let nearest = Infinity
         let conflict = false
+        clearJunction = Math.max(0, clearJunction - dt)
+        for (const coach of network?.fleet ?? []) {
+          const dx = coach.x - x,
+            dz = coach.z - z
+          if (Math.abs(dx) > 11 || Math.abs(dz) > 11) continue
+          const across = dx * rightX + dz * rightZ
+          const along = dx * e.dx + dz * e.dz
+          // Keep right while a bus is still alongside. Its predicted nose
+          // has often passed by before the rear actually clears the car.
+          const parallel = Math.cos(coach.a) * e.dx - Math.sin(coach.a) * e.dz
+          if (
+            parallel > 0.74 &&
+            across < 0 &&
+            across > -4.1 &&
+            Math.abs(along) < 8 &&
+            offset > homeLane + 0.18
+          ) {
+            keepKerb = true
+            goal = Math.max(homeLane, e.road.w - radius - 0.1)
+          }
+          if (stoppedFor.get(coach) > 0.6 && touching(coach.route.pose(coach.m + 0.25), body)) {
+            if (stoppedFor.get(coach) > 3) yieldingTo = coach
+            // A car already beyond the stop line must clear the crossing.
+            // The waiting cross traffic must not repeatedly back it into
+            // the nose of the bus that has acquired right of way behind it.
+            if (
+              parallel > 0.74 &&
+              along < -4 &&
+              stoppedFor.get(coach) > 5 &&
+              network?.fleet.some(
+                (other) =>
+                  other !== coach &&
+                  stoppedFor.get(other) > 3 &&
+                  distance(other, body) < 9 &&
+                  Math.abs(Math.cos(other.a) * e.dx - Math.sin(other.a) * e.dz) < 0.5,
+              )
+            )
+              clearJunction = 2.4
+            if (along >= 0 || parallel < 0.74) conflict = true
+            // At a bend the smoothed position may still be closer to the
+            // centre than the requested lane offset. Use the actual distance
+            // to the edge before deciding that a stopped car has no room.
+            if (parallel > 0.74 && across < 0 && v < 0.15) {
+              const lateral = (x - e.x) * rightX + (z - e.z) * rightZ
+              if (lateral < e.road.w - radius - 0.04) {
+                pullAside = true
+                offset = lateral
+                goal = e.road.w - radius - 0.04
+              }
+            }
+          }
+        }
+        if (clearJunction > 0) {
+          reversing = 0
+          queued = 0
+        }
         for (const p of projected) {
+          if (clearJunction > 0 && p.bus.speed < 0.15) continue
           const px = p.x - x,
             pz = p.z - z
           if (Math.abs(px) > 26 || Math.abs(pz) > 26) continue
@@ -322,6 +431,14 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
             goal = Math.max(homeLane, e.road.w - radius - 0.1)
             continue
           }
+          // The bus following us may turn across this lane later on. The
+          // leading car must clear the corner, never reverse into that bus.
+          const coach = p.bus
+          if (
+            (coach.x - x) * e.dx + (coach.z - z) * e.dz < 0 &&
+            Math.cos(coach.a) * e.dx - Math.sin(coach.a) * e.dz > 0.74
+          )
+            continue
           if (Math.abs(head) < 5) conflict = true
           nearest = Math.min(nearest, head - axle - radius - p.r)
         }
@@ -329,7 +446,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
           desired = Math.min(desired, Math.sqrt(Math.max(0, nearest - 1.1) * (car ? 7.1 : 4)))
           if (nearest < 0.7) jam = true
         }
-        queued = conflict && v < 0.08 ? queued + dt : 0
+        queued = conflict && v < 0.08 && !clearJunction ? queued + dt : 0
         if (queued > 1.48 && reversing <= 0) {
           reversing = 2.2
           queued = 0
@@ -340,19 +457,75 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
           desired = 0
           jam = true
         }
+        // A car next to the nose of a turning coach has to wait for its
+        // follower to give it room before it can actually begin reversing.
+        if (reversing > 0 || (yieldingTo && v < 0.15)) backing.add(body)
+        else backing.delete(body)
+        if (pullAside) {
+          goal = e.road.w - radius - 0.04
+          jam = true
+        }
       }
       const braking = desired < v - 0.236 || desired < 0.05
       v += clamp(desired - v, -dt * (car ? 6.47 : 4.12), dt * (car ? 2.12 : 1.94))
       if (jam) v = 0
-      const lateralStep = clamp(goal - offset, -dt * 0.97, dt * 0.97)
-      const forward = reversing > 0 ? -Math.min(at, dt * 1.57) : v * dt
+      let lateralStep = clamp(goal - offset, -dt * 0.97, dt * 0.97)
+      let forward = reversing > 0 ? -Math.min(at, dt * 1.57) : v * dt
+      if (network && walk) {
+        if (!crossing)
+          crossing = network.fleet.find(
+            (b) =>
+              stoppedFor.get(b) > 0.55 &&
+              Math.abs(x - b.x) < 7 &&
+              Math.abs(z - b.z) < 7 &&
+              touching(b.route.pose(b.m + 0.25), body, 0.2),
+          )
+        // Give a car trying to clear the junction room too. A pedestrian
+        // facing its bonnet can stop a whole queue without touching the bus.
+        if (!crossing && blocked > 0.35)
+          for (const car of backing) {
+            const dx = x - car.x,
+              dz = z - car.z
+            if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue
+            const c = Math.cos(car.a),
+              s = Math.sin(car.a)
+            const ahead = dx * c - dz * s
+            if (ahead > 0 && ahead < car.half + 0.65 && Math.abs(dx * s + dz * c) < car.width + 0.32) {
+              crossing = car
+              break
+            }
+          }
+        if (crossing) {
+          const c = Math.cos(crossing.a),
+            s = Math.sin(crossing.a)
+          const lateral = (x - crossing.x) * s + (z - crossing.z) * c
+          if (Math.abs(lateral) > 2.15 || distance(body, crossing) > 7) {
+            crossing = undefined
+            sideStep = 0
+          } else {
+            if (!sideStep) sideStep = Math.sign(lateral) || 1
+            const move = dt * 1.47 * sideStep
+            forward = move * (s * e.dx + c * e.dz)
+            lateralStep = move * (s * rightX + c * rightZ)
+            v = 1.47
+            desired = v
+          }
+        }
+      }
       // Smooth convergence to the next segment's offset avoids lateral jumps
       // when the direction or width of a polyline changes at a junction.
       const aim = clamp(1 - rest / (walk ? 1.84 : 4.56), 0, 1)
       let tx = e.x + (at + forward) * e.dx + (offset + lateralStep) * rightX
       let tz = e.z + (at + forward) * e.dz + (offset + lateralStep) * rightZ
-      if (next && aim > 0) {
-        const entry = lane(next, kind, side)
+      const enter = (laneEdge: Edge) =>
+        keepKerb
+          ? Math.max(lane(laneEdge, kind, side), laneEdge.road.w - radius - 0.1)
+          : lane(laneEdge, kind, walk ? sidewalk(laneEdge, side) : side)
+      if (reversing > 0 || crossing || pullAside) {
+        tx = x + forward * e.dx + lateralStep * rightX
+        tz = z + forward * e.dz + lateralStep * rightZ
+      } else if (next && aim > 0) {
+        const entry = enter(next)
         tx += (next.x - next.dz * entry - (e.x + e.dx * e.len + rightX * offset)) * aim * 0.5
         tz += (next.z + next.dx * entry - (e.z + e.dz * e.len + rightZ * offset)) * aim * 0.5
       }
@@ -361,12 +534,12 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       let nx = x + (tx - x) * fraction,
         nz = z + (tz - z) * fraction
       let nextHeading = desired > 0 && len > 0.004 ? yaw(tx - x, tz - z) : yaw(e.dx, e.dz)
-      if (reversing > 0) nextHeading = heading
+      if (reversing > 0 || (!walk && jam)) nextHeading = yaw(e.dx, e.dz)
       if (walk && range < 1.95 && avatar.r < 0.5 && v < 0.08)
         nextHeading = yaw(player.x - x, player.z - z)
       let delta = Math.atan2(Math.sin(nextHeading - heading), Math.cos(nextHeading - heading))
       delta = clamp(delta, -dt * (walk ? 4.82 : 1.3), dt * (walk ? 4.82 : 1.3))
-      const a = heading + delta
+      let a = heading + delta
       const blockedBy = (p: Disc) => {
         if (Math.abs(nx - p.x) > axle + radius + p.r || Math.abs(nz - p.z) > axle + radius + p.r)
           return false
@@ -376,23 +549,88 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         }
         return false
       }
-      let hit = (walk && !allowed(nx, nz)) || blockedBy(avatar) || player.parked?.some(blockedBy)
-      if (network && !walk && !hit) {
-        const candidate = { x: nx, z: nz, a: a + Math.PI / 2, half: body.half, width: body.width }
-        for (const bus of network.fleet)
-          if (touching(bus, candidate, 0.052) && !touching(bus, body, 0.052)) {
-            hit = true
-            break
-          }
-      }
-      if (!hit)
+      const obstructed = () => {
+        if ((walk && !allowed(nx, nz)) || blockedBy(avatar) || player.parked?.some(blockedBy))
+          return true
+        if (network) {
+          const candidate = { x: nx, z: nz, a: a + Math.PI / 2, half: body.half, width: body.width }
+          for (const bus of network.fleet)
+            if (touching(bus, candidate) && separation(bus, candidate) < separation(bus, body))
+              return true
+        }
         for (const p of occupied) {
           if (p === shape[0].point || p === shape[1]?.point || p === shape[2]?.point) continue
-          if (blockedBy(p)) {
-            hit = true
-            break
-          }
+          if (blockedBy(p)) return true
         }
+        return false
+      }
+      let hit = obstructed()
+      // At a bus corner turning the pedestrian's shoulders can initially
+      // reduce clearance. Try a sidestep without turning, then angle around
+      // a bollard, a shop front or another pedestrian along the crossing.
+      if (hit && crossing) {
+        const c = Math.cos(crossing.a),
+          s = Math.sin(crossing.a),
+          along = Math.sign((x - crossing.x) * c - (z - crossing.z) * s) || 1
+        a = heading
+        delta = 0
+        for (const angle of [0, 0.5, 1, 1.5, -0.5, -1]) {
+          const lateral = Math.cos(angle) * sideStep * v * dt,
+            away = Math.sin(angle) * along * v * dt
+          const dx = s * lateral + c * away,
+            dz = c * lateral - s * away
+          nx = x + dx
+          nz = z + dz
+          if (obstructed()) continue
+          forward = dx * e.dx + dz * e.dz
+          lateralStep = dx * rightX + dz * rightZ
+          hit = false
+          break
+        }
+      }
+      // At a tight corner the turning rear can catch a bystander while
+      // the lane straight ahead (or behind) is free. Creep straight first.
+      if (hit && !walk && blocked > 0.8 && forward !== 0 && yieldingTo) {
+        lateralStep = 0
+        a = heading
+        delta = 0
+        nx = x - forward * Math.sin(heading)
+        nz = z - forward * Math.cos(heading)
+        hit = obstructed()
+      }
+      // A vehicle partway through a turn can be facing across both lanes.
+      // If the queue has stopped, try slow steering in either direction,
+      // measuring clearance at the nose and along the coach's turning arc.
+      if (yieldingTo && (hit || (v < 0.15 && !reversing))) {
+        const coach = yieldingTo
+        const nose = coach.route.pose(coach.m + 0.25),
+          ahead = coach.route.pose(coach.m + 2)
+        const clearance = (q: TrafficBody) =>
+          separation(coach, q) + separation(nose, q) + 0.6 * separation(ahead, q)
+        const start = clearance(body)
+        let best = 0
+        const original = { nx, nz, a, forward, lateralStep, delta, hit }
+        let choice = original
+        const speed = dt * (car ? 1.16 : 1.03)
+        for (const sign of [1, -1])
+          for (const turn of [0, 0.34, -0.34, 0.7, -0.7]) {
+            const dx = -Math.sin(heading + turn) * speed * sign,
+              dz = -Math.cos(heading + turn) * speed * sign
+            const longitudinal = dx * e.dx + dz * e.dz,
+              lateral = dx * rightX + dz * rightZ
+            if ((obeying && longitudinal > 0) || offset + lateral > e.road.w - radius + 0.1) continue
+            nx = x + dx
+            nz = z + dz
+            a = heading
+            if (obstructed()) continue
+            const gain = clearance({ ...body, x: nx, z: nz }) - start - speed * 0.3 * Math.abs(turn)
+            if (gain > best) {
+              best = gain
+              choice = { nx, nz, a, forward: longitudinal, lateralStep: lateral, delta: 0, hit: false }
+            }
+          }
+        ;({ nx, nz, a, forward, lateralStep, delta, hit } = choice)
+      }
       if (hit) {
         nx = x
         nz = z
@@ -405,34 +643,36 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       }
       steer = T.MathUtils.damp(steer, clamp((delta / Math.max(0.01, dt)) * 0.4, -0.39, 0.39), 8, dt)
       transform(nx, nz)
-      // A temporary queue should clear itself first. A background road user
-      // trapped across a blocked junction can exhaust all sidestep/retreat
-      // options. Only recycle that agent, never an occupied bus or player.
-      if (
-        network &&
-        !obeying &&
-        network.fleet.some(
-          (b) =>
-            (stoppedFor.get(b) ?? 0) > 7 &&
-            Math.abs(b.x - nx) < 9 &&
-            Math.abs(b.z - nz) < 9 &&
-            touching(b.route.pose(b.m + 0.25), body),
-        )
-      ) {
-        forget()
-        respawn = t + 2
-        return
-      }
       if (!obeying && wait <= 0 && v < 0.046) blocked += dt
       else blocked = 0
       if (next && at >= e.len) {
+        if (!walk) {
+          trail.push(e)
+          if (trail.length > 8) trail.shift()
+        }
         at -= e.len
         edge = next
+        if (walk) side = sidewalk(edge, side)
         homeLane = lane(edge, kind, side)
-        offset = homeLane
+        offset = enter(edge)
         next = continuation(edge, kind)
+      } else if (reversing > 0 && at <= 0) {
+        // A road can be split at a bend or at the mouth of a small alley.
+        // Walk back along the lane actually used to enter the junction.
+        const previous =
+          trail.pop() ??
+          e.back.next
+            .map((entry) => entry.back)
+            .find((entry) => usable(entry, kind) && entry.dx * e.dx + entry.dz * e.dz > 0.75)
+        if (previous) {
+          next = e
+          edge = previous
+          at = edge.len
+          homeLane = lane(edge, kind, side)
+          offset = Math.max(homeLane, edge.road.w - radius - 0.06)
+        }
       } else if (blocked > 1.31 && walk) retreat()
-      else if (blocked > 3.1 && !walk && range > 38) {
+      else if (blocked > 3.1 && !walk && range > 38 && distance(root.position, player) > 38) {
         forget()
         respawn = t + 1.12
         return
@@ -466,8 +706,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       projected.length = 0
       occupied.length = staticDiscs.length
       for (const bus of network.fleet) {
-        if (bus.speed < 0.15 && !bus.stop) stoppedFor.set(bus, (stoppedFor.get(bus) ?? 0) + dt)
-        else stoppedFor.delete(bus)
+        stoppedFor.tick(bus, dt)
         if (Math.abs(bus.x - player.x) > 151 || Math.abs(bus.z - player.z) > 151) continue
         const c = Math.cos(bus.a),
           s = Math.sin(bus.a)
@@ -477,7 +716,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         const horizon = 12 + Math.min(26, bus.speed * 2.34)
         for (let m = 3; m < horizon; m += 1.64) {
           const p = bus.route.pose(bus.m + m)
-          projected.push({ x: p.x, z: p.z, r: 1.38, dx: Math.cos(p.a), dz: -Math.sin(p.a) })
+          projected.push({ x: p.x, z: p.z, r: 1.38, dx: Math.cos(p.a), dz: -Math.sin(p.a), bus })
         }
       }
     }

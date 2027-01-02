@@ -1,6 +1,25 @@
 import type { Route } from './busRoute.ts'
 import type { Coach } from './busService.ts'
 
+// A stopped coach may creep a few centimetres each time a car adjusts its
+// steering. Keep that queue's age until it has actually cleared some ground.
+// travel is cumulative, so crossing the route origin does not restart it.
+export function queueClock() {
+  const delays = new WeakMap<Coach, { start: number; seconds: number }>()
+  return {
+    tick(bus: Coach, dt: number) {
+      const pending = delays.get(bus)
+      if (bus.stop || (pending && (bus.travel - pending.start >= 1.85 || bus.speed > 1.2))) {
+        delays.delete(bus)
+      } else if (pending) pending.seconds += dt
+      else if (bus.speed < 0.15) delays.set(bus, { start: bus.travel, seconds: dt })
+    },
+    get(bus: Coach) {
+      return delays.get(bus)?.seconds ?? 0
+    },
+  }
+}
+
 type Mark = { x: number; z: number; m: number; route: Route; c: number; s: number }
 type Span = { r: Route; start: number; end: number }
 type Zone = { a: Span; b: Span }
@@ -8,10 +27,10 @@ type Point = { x: number; z: number; a: number }
 
 // Traffic uses half-extents in metres with the same heading as route.pose.
 export type TrafficBody = Point & { half: number; width: number }
-export function touching(a: Point, b: TrafficBody, margin = 0.085) {
+export function separation(a: Point, b: TrafficBody, margin = 0) {
   const x = b.x - a.x,
     z = b.z - a.z
-  if (Math.abs(x) > 10 || Math.abs(z) > 10) return false
+  if (Math.abs(x) > 10 || Math.abs(z) > 10) return Infinity
   const ca = Math.cos(a.a),
     sa = Math.sin(a.a),
     cb = Math.cos(b.a),
@@ -20,12 +39,15 @@ export function touching(a: Point, b: TrafficBody, margin = 0.085) {
     cross = Math.abs(sa * cb - ca * sb)
   const l = 4.04 + margin,
     w = 1.219 + margin
-  return (
-    Math.abs(x * ca - z * sa) < l + b.half * dot + b.width * cross &&
-    Math.abs(x * sa + z * ca) < w + b.width * dot + b.half * cross &&
-    Math.abs(x * cb - z * sb) < b.half + l * dot + w * cross &&
-    Math.abs(x * sb + z * cb) < b.width + w * dot + l * cross
+  return Math.max(
+    Math.abs(x * ca - z * sa) - (l + b.half * dot + b.width * cross),
+    Math.abs(x * sa + z * ca) - (w + b.width * dot + b.half * cross),
+    Math.abs(x * cb - z * sb) - (b.half + l * dot + w * cross),
+    Math.abs(x * sb + z * cb) - (b.width + w * dot + l * cross),
   )
+}
+export function touching(a: Point, b: TrafficBody, margin = 0.085) {
+  return separation(a, b, margin) < 0
 }
 function crosses(
   x: number,

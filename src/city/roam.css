@@ -194,3 +194,23 @@
     display: none;
   }
 }
+
+#dialog.postcard.studio-print article {
+  width: min(96vw, max(62dvh, 354px), 580px);
+  padding: 10px;
+}
+#dialog.postcard.studio-print canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(92dvh - 74px);
+  margin: auto;
+}
+#dialog.postcard.studio-print article div:last-child {
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#dialog.postcard.studio-print button {
+  padding: 9px clamp(6px, 1.1vw, 16px);
+  font-size: clamp(12px, 3.4vw, 15px);
+}

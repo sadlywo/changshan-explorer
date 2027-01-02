@@ -1,3 +1,4 @@
+import { shopPrint, streetPanel } from './atlas-export'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   AnimationMixer,
@@ -18,9 +19,25 @@ export async function inspect(name: string) {
   const bounds = new Box3().setFromObject(scene)
   const size = bounds.getSize(new Vector3()).toArray()
   let nodes = 0
+  let panels = 0
   scene.traverse((o) => {
-    if ((o as any).isMesh) nodes++
+    const mesh = o as import('three').Mesh
+    if (!mesh.isMesh) return
+    nodes++
+    const mat = mesh.material
+    if (Array.isArray(mat) || ![shopPrint, streetPanel].includes(mat.name)) return
+    const { uv, color } = mesh.geometry.attributes
+    if (color || !uv || uv.count % 4) throw Error('贴图索引未转换为 UV ' + name)
+    for (let k = 0; k < uv.count; k += 4) {
+      const dx = Math.abs(uv.getX(k) - uv.getX(k + 3)),
+        dy = Math.abs(uv.getY(k) - uv.getY(k + 3))
+      if (!(dx > 0.11 && dx < 0.25 && dy > 0.05 && dy < 0.126))
+        throw Error('窗格或招牌超出图块 ' + name)
+      panels++
+    }
   })
+  if (['sedan', 'studio', 'department'].includes(name) && panels < 5)
+    throw Error('缺少老城窗格 ' + name)
   if (!nodes || !size.every((x) => Number.isFinite(x) && x > 0)) throw Error('无法读取 ' + name)
   if (name === 'walker' || name === 'elder') {
     const mesh = scene.getObjectByProperty('isSkinnedMesh', true)
@@ -101,6 +118,7 @@ export async function inspect(name: string) {
     gym: [-31, 45, 37, 7, 40],
     mall: [33, 16, 92, 30, 46],
     huayan: [4, 22, 67, 4, 46],
+    sedan: [-9, 7.15, 31, 3.3, 43],
     cheng: [9, 12, 41, 3.7, 42],
     wugu: [-6, 4, 16, 4, 43],
     academy: [-4, 3.1, 21, 3.3, 46],
@@ -139,5 +157,5 @@ export async function inspect(name: string) {
     preview = renderer.domElement.toDataURL('image/jpeg', 0.94)
     renderer.dispose()
   }
-  return { name, size, nodes, preview }
+  return { name, size, nodes, panels, preview }
 }

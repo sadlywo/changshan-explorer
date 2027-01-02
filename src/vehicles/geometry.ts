@@ -44,6 +44,11 @@ export class Batch {
   // Only character surfaces opt in to atlas coordinates. Primitive UVs on
   // wheels and trim should not be copied into a character's texture.
   private mapped: { start: number; source: T.BufferAttribute }[] = []
+  // A face patch records offsets before this batch is merged into its final mesh.
+  get vertexCount() {
+    return this.points.length / 3
+  }
+  afterMesh?: (mesh: T.Mesh) => void
   bones: T.Bone[] = []
   private id = -1
   bone(name: string) {
@@ -199,6 +204,7 @@ export class Batch {
     mesh.receiveShadow = true
     mesh.castShadow = true
     parent.add(mesh)
+    this.afterMesh?.(mesh)
     return mesh
   }
 }

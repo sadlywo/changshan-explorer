@@ -1,4 +1,5 @@
-import type { CityData, Lot } from './types.ts'
+import { setback } from './sedanFloor.ts'
+import type { CityData, Lot, Feature } from './types.ts'
 
 export const cornerRadius = 3.72
 export const floristDoor = 2.32
@@ -50,6 +51,8 @@ export function dajieBlock(data: CityData) {
   sites.forEach((site, i) => {
     const [floors, roof, tint, trim, bays, shop] = rows[i]
     const l: Lot = [...site]
+    // Leave a walkable entrance between D10 and D11 to the second row.
+    if (i === 9) l[0] = -814.73
     const rise = roof === 'pitched' ? l[4] * 0.199 : 1.319
     l[5] = 3.62 + (floors - 1) * (3.02 + (i % 3) * 0.08) + rise
     l[6] = roof === 'pitched' ? 'house' : 'shop'
@@ -57,5 +60,7 @@ export function dajieBlock(data: CityData) {
     profiles.set(l, { floors, roof, tint, trim, bays, shop, round: i === rows.length - 1 })
   })
   const buildings = data.buildings.map((l) => replacements.get(l) ?? l)
-  return { data: { ...data, buildings }, profiles }
+  const group: Feature = ['sedan', -802, -31 - setback, 0, 36.7, 12.6]
+  const places = data.places.some(([key]) => key === group[0]) ? data.places : [...data.places, group]
+  return { data: { ...data, buildings, places }, profiles }
 }

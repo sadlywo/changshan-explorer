@@ -1,3 +1,4 @@
+import { passage, setback } from './sedanFloor.ts'
 type Triple = [number, number, number]
 type Destination = {
   key: string
@@ -162,5 +163,15 @@ export const destinations: Destination[] = [
     look: [0, 3.8, 14],
     fov: 49,
     stamp: [0, 11.5, 4.6],
+  },
+  {
+    key: 'sedan',
+    name: '大街花轿行',
+    note: '走到巷底右转，进花轿行看喜轿，两侧民居也能进',
+    arrival: [passage, 25.12 + setback, 0.155],
+    eye: [-0.943, 1.774, 2.361],
+    look: [0.146, 1.58, -3.47],
+    fov: 53,
+    stamp: [0, 8.4, 1.76],
   },
 ]

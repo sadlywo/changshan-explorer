@@ -18,6 +18,7 @@ const captions: Record<string, string> = {
   huayan: '石崆古樟',
   wugu: '形制示意',
   cheng: '巷里双天井',
+  sedan: '大街深处的红妆',
   gym: '紫港弧顶',
   station: '山城站台',
   mall: '东方街角',

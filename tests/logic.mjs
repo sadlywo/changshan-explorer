@@ -4,6 +4,7 @@ import { terraceRise, stride, landing, stairFoot, stairHead, riser } from '../sr
 import { heritageAt, heritageHeight } from '../src/city/heritageFloor.ts'
 import { merchantAt, guestRoom } from '../src/city/dechuanFloor.ts'
 import { chengAt } from '../src/city/chengFloor.ts'
+import { sedanAt, houses, hallLevel, atrium } from '../src/city/sedanFloor.ts'
 import { dajieBlock } from '../src/city/dajie.ts'
 import { Network, local } from '../src/city/network.ts'
 import district from '../src/city/illustration.json' with { type: 'json' }
@@ -396,12 +397,13 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 34)
+  assert.equal(net.stops.length, 35)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
     [20, '邮政钟楼'],
     [21, '百货大楼'],
+    [34, '大街花轿行'],
   ]) {
     const q = net.stops[i]
     assert.equal(q.name, name)
@@ -418,7 +420,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
 
 test('精修地标可从街面抵达，明信片点位显示建筑名', () => {
   const net = new Network(district)
-  assert.equal(net.extraStops.size, 15)
+  assert.equal(net.extraStops.size, 16)
   assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
   for (const {
     key,
@@ -490,6 +492,34 @@ test('大街逐段楼层、屋面和花店只作用于示意城区，不覆盖�
   const local = dajieBlock(localData)
   assert.equal(local.data, localData)
   assert.equal(local.profiles.size, 0)
+  assert.ok(!local.data.places.some(([id]) => id === 'sedan'))
+  assert.equal(net.data.places.filter(([id]) => id === 'sedan').length, 1)
+  assert.equal(new Network(net.data).data.places.filter(([id]) => id === 'sedan').length, 1)
+  const { x: x0, z: z0 } = net.sites.sedan
+  assert.equal(net.title(x0 - 7.83, z0 + 22.6), '大街花轿行')
+})
+
+test('花轿行两翼、两侧民居与天井按地块朝向区分室内和室外', () => {
+  for (const a of [0, Math.PI / 2, -1.209, 2.992]) {
+    const p = { x: 28, z: -34, a }
+    const at = (u, v) => {
+      const { x, z } = local(p.x, p.z, a, u, v)
+      return sedanAt(p, x, z)
+    }
+    for (const house of houses) {
+      const q = at(house.center, house.front - 1.41)
+      assert.equal(q.record.name, house.record.name)
+      assert.equal(q.covered, true)
+      assert.equal(q.y, hallLevel)
+    }
+    assert.equal(at(0, 3.28).covered, false)
+    assert.equal(at(-1.946, 3.28).covered, true)
+    assert.equal(at(...atrium).covered, false)
+    assert.equal(at(12.66, -0.58).covered, true)
+    assert.equal(at(-7.83, 10.42), undefined)
+    assert.equal(at(0, -6.99), undefined)
+    assert.equal(sedanAt(undefined, 0, 0), undefined)
+  }
 })
 
 test('老宅转向后仍能识别两侧房间、天井、门槛和商客房', () => {

@@ -8,6 +8,16 @@
 
 **公开版采用原创虚构布局。** 地名、地标外观与早餐取材于浙江衢州常山。道路、河流、楼房和山体由程序生成，店名、价格与居民活动为游戏设计。请勿用作现实导航。支持 WebGL 2 的桌面浏览器可直接游玩，无需登录和地图密钥。触屏建议横屏。
 
+## 从花轿行走到红旗街
+
+- [大街花轿行](https://sadlywo.github.io/changshan-explorer/?spot=sedan)的门头藏在两家店之间。穿巷后向右转，走进院子看喜轿。西侧前进弄 3 号有制灯工位，东侧大街 22 号可以从天井仰望二层格窗。
+- 从[百货大楼](https://sadlywo.github.io/changshan-explorer/?spot=corner)斜角入口进门，走左侧楼梯上二楼，穿过布匹和钟表柜台到侧窗。
+- 走进[红旗街](https://sadlywo.github.io/changshan-explorer/?spot=oldtown)天马照相馆，按 **E** 选「拍张人像」。给游戏人物换姿势、选黑白或彩色，再把照片保存在设备上。拍照免费，不使用设备摄像头。
+
+[![花轿行与两侧民居、百货大楼楼梯和钟表柜台](docs/screens/dajie-alley.jpg)](docs/screens/dajie-alley.jpg)
+
+[花轿行规划依据](docs/大街花轿行.md)　·　[百货大楼旧照细节](docs/百货大楼详模.md)　·　[照相馆实机冲印](docs/screens/studio-prints.jpg)　·　[人物表情与动作](docs/人物模型与动作.md)
+
 ## 乘公交进老城
 
 点「进入常山」，按 **J** 选择 B1 老城环线，在白马公园一栏点「到站台」。按 **E** 加速候车，车到后再按 **E** 上车。想去百货大楼就按 **J** 预约红旗街，或乘到北门老街，穿过观澜门去看南孔书屋。公交线路、班次和站位为游戏设计。
@@ -111,7 +121,7 @@
 
 [![北门老街](docs/screens/city-gate.jpg)](docs/screens/city-gate.jpg)
 
-公开版设有 34 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
+公开版设有 35 个出行点，街道与三个跨江通道连续相连。活动范围以街道、巷子、广场和可进入的滨水区域为主。大部分建筑只做外景，暂不能登塔或进入阁内。邮政钟楼的原址、钟面数和存续情况待核，保留[独立样机](data/overrides/clock-tower.json)。旧版与新版的存档相互独立。
 
 ## 怎么玩
 
@@ -169,6 +179,10 @@ node tests/city-landmarks.mjs
 node tests/city-thresholds.mjs
 node tests/city-halls.mjs
 node tests/city-oldshops.mjs
+node tests/city-prints.mjs
+node tests/city-department.mjs
+node tests/city-sedan.mjs
+node tests/city-portrait-life.mjs
 node tests/city-beimen.mjs
 node tests/city-transit.mjs
 node tests/city-transit-all.mjs
@@ -187,7 +201,7 @@ npm run test:perf
 - 城区版的路径检查验证两套路网、三种碰撞范围和 102 种出发组合。长途测试用游戏物理模拟 7 段驾车和 6 段骑行。实时按键测试另行验证购物、换乘和刷新读档。
 - 浏览器测试会将截图和记录写入 `output/playwright/<RUN>/`。
 - `npm run portable` 生成单页离线试玩文件，并在断网环境中测试购买。
-- `npm run models:export` 导出 33 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 24 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
+- `npm run models:export` 导出 34 个 GLB 到 `output/models/`，可运行 `node tools/check-models.mjs` 重新读入验证。加上 `--landmarks` 可只导出或检查 25 个独立地标，例如 `npm run models:export -- --landmarks` 与 `node tools/check-models.mjs --landmarks`。导出和验证分别占用 5191 和 5193 端口。导出器把窗格、招牌和瓦片对应的贴图位置写进每个面的 UV。重载时检查图块范围，防止编号被误读为颜色。游戏中的人物动作、钟针、蒸汽与水面由运行时代码驱动。
 
 ### 布局与网站发布
 

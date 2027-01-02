@@ -5,7 +5,7 @@ import district from '../src/city/illustration.json' with { type: 'json' }
 
 // This test imports city modules from Vite directly. It does not need a
 // production build, a saved player or an animation frame per simulation step.
-const dir = 'output/playwright/traffic-next/'
+const dir = 'output/playwright/' + (process.env.RUN || 'traffic-yield') + '/'
 fs.mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.PW_BROWSER || 'msedge' })
 const districts = [district]
@@ -24,7 +24,7 @@ try {
   for (const data of districts)
     for (const line of ['B1', 'B2']) {
       const result = await page.evaluate(
-        async ({ data, line }) => {
+        async ({ data, line, fleetIndex }) => {
           const { Network } = await import('/src/city/network.ts')
           const { service } = await import('/src/city/busService.ts')
           const { cityCrowd } = await import('/src/city/life.ts')
@@ -37,7 +37,7 @@ try {
             }
           const net = new Network(data)
           const sim = service(net, () => true)
-          const ride = sim.fleet.find((b) => b.route.no === line)
+          const ride = sim.fleet.filter((b) => b.route.no === line)[fleetIndex]
           const scene = {
             add(group) {
               this.root = group
@@ -47,9 +47,10 @@ try {
           crowd.attachTransit(sim, () => ride)
           // A recycled actor can be reused within the same frame. Count
           // visibility transitions at the model, before the next placement.
-          // Only a stuck-bus recovery can remove an agent inside 38 metres.
+          // Measure this at simulation time, not just on a rendered frame.
           const counts = () => ({ appearances: 0, recycled: 0, near: 0 })
           const traffic = { walk: counts(), car: counts(), bike: counts() }
+          const recoveries = []
           for (const [i, actor] of scene.root.children.entries()) {
             const stats = traffic[i < 12 ? 'walk' : i < 16 ? 'car' : 'bike']
             let visible = actor.visible
@@ -60,8 +61,10 @@ try {
                 if (value) stats.appearances++
                 else {
                   stats.recycled++
-                  if (Math.hypot(actor.position.x - ride.x, actor.position.z - ride.z) <= 38)
+                  if (Math.hypot(actor.position.x - ride.x, actor.position.z - ride.z) <= 38) {
                     stats.near++
+                    recoveries.push({ actor: i, time, x: actor.position.x, z: actor.position.z })
+                  }
                 }
                 visible = value
               },
@@ -145,10 +148,15 @@ try {
             .filter((o) => o.visible)
             .map((o) => [o.position.x, o.position.z, o.rotation.y])
             .filter(([x, z]) => Math.hypot(ride.x - x, ride.z - z) < 12)
+          const sequence = ride.route.stops.map((s) => s.name)
+          const start = sequence.indexOf(stops[0])
           return {
             edition: data.edition,
             line,
+            coach: ride.index,
+            actors: scene.root.children.length,
             traffic,
+            recoveries,
             stops,
             time,
             nearPasses,
@@ -157,10 +165,12 @@ try {
             longest,
             examples,
             final: { progress: ride.m, x: ride.x, z: ride.z, a: ride.a, blocked },
-            completed: stops.length === ride.route.stops.length + 1,
+            completed:
+              stops.length === sequence.length + 1 &&
+              stops.every((stop, i) => stop === sequence[(i + start) % sequence.length]),
           }
         },
-        { data, line },
+        { data, line, fleetIndex: Number(process.env.FOLLOW || 0) },
       )
       results.push(result)
       const { edition, time, nearPasses, overlap, minGap, longest, completed } = result
@@ -186,6 +196,21 @@ try {
   assert.ok(
     results.every((r) => r.overlap === 0),
     'no bus should intersect another vehicle',
+  )
+  assert.ok(
+    results.every(
+      (r) =>
+        r.actors === 18 &&
+        r.traffic.walk.appearances >= 12 &&
+        r.traffic.car.appearances >= 4 &&
+        r.traffic.bike.appearances >= 2 &&
+        r.nearPasses > 0,
+    ),
+    'exercise all 12 pedestrians, 4 cars and 2 bikes with passing traffic',
+  )
+  assert.ok(
+    results.every((r) => r.recoveries.length === 0),
+    'no nearby actor should be recycled within 38 m of the passenger',
   )
 } finally {
   await browser.close()

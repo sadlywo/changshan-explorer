@@ -1,4 +1,6 @@
+import { studioAngle, cameraX, cameraZ } from './studioPrint'
 import { trader } from './oldRecord.ts'
+import { departmentLayout } from './departmentFloor'
 import * as T from 'three'
 import type { Lot } from './types'
 import { type Batch, block } from '../world/batch'
@@ -88,6 +90,7 @@ type Part =
   | 'stool'
   | 'cabinet'
   | 'display'
+  | 'rail'
 interface Fitting {
   kind: Part
   x: number
@@ -144,18 +147,35 @@ function plan(w: number, d: number, h: number, shop: number) {
   switch (shop) {
     case 0: // Photo gallery, tripod and twin studio lights.
       desk(-side + 1.01, 0, 2.65, half)
-      put('camera', -1.28, 0.14, 1, 0.94, 1.83)
+      put('camera', cameraX, cameraZ, 1, 0.94, 1.83)
       put('stool', 0, -end + 1.53, 0.52, 0.52, 0.62)
       for (const s of [-1, 1]) put('lamp', s * 2.26, -end + 2.03, 0.49, 0.49, 2.15)
       put('bench', side - 0.79, -0.55, 2.68, 0.52, 0.62, -half)
       break
-    case 8: // Shelving against continuous walls, two rows of free-standing islands.
+    case 8: {
+      // Illustrated department store, with stairs beside the two original islands.
+      const upper = departmentLayout(w, d, h)
+      if (upper) {
+        const { wall, divider, start, back, top } = upper
+        put('wall', (divider + side) / 2, wall, side - divider, 0.172, top)
+        // On plan the rail separates high steps from the ground floor. The
+        // upper showcases sit on the same rear line as their actual meshes.
+        put('rail', divider, (wall + start) / 2, 0.113, start - wall, h)
+        put('rail', 0.213, back + 0.663, 10.902, 0.906, top + 2.7)
+        rack(-2.589, wall + 0.326, 4.702)
+        rack(3.48, wall + 0.326, 6.283)
+        put('display', -w * 0.218, -0.707, w * 0.212, 1.161, 1.35)
+        put('display', -w * 0.218, d * 0.235, w * 0.212, 1.2, 1.35)
+        desk(w * 0.214, -0.705, w * 0.296)
+        break
+      }
       for (const s of [-1, 1]) rack(s * w * 0.224, y, w * 0.411)
       rack(-side + 0.46, -0.47, d * 0.696, half)
       put('display', -w * 0.224, -d * 0.11, w * 0.234, 1.2, 1.35)
       put('display', -w * 0.224, d * 0.235, w * 0.234, 1.2, 1.35)
       desk(w * 0.214, -d * 0.243, w * 0.296)
       break
+    }
     case 1:
     case 20:
     case 25:
@@ -558,6 +578,193 @@ function merchandise(b: Batch, w: number, d: number, h: number, shop: number) {
   }
 }
 
+// The left counter doubles as a small exhibition of analogue printing.
+// These fictional prints and equipment never enter the portrait camera's sight line.
+let proofs: ReturnType<typeof proofStrip> | undefined
+function proofStrip() {
+  const random = rng(137)
+  const map = canvas(768, 290, (g) => {
+    g.fillStyle = '#fff8e8'
+    g.fillRect(0, 0, 768, 290)
+    for (let i = 0; i < 3; i++) {
+      g.save()
+      g.translate(i * 256, 0)
+      const backdrop = g.createRadialGradient(105, 92, 10, 128, 146, 159)
+      backdrop.addColorStop(0, '#d4d2c8')
+      backdrop.addColorStop(1, '#737572')
+      g.fillStyle = backdrop
+      g.fillRect(11, 10, 234, 254)
+      g.beginPath()
+      g.rect(11, 10, 234, 254)
+      g.clip()
+      const oval = (x: number, y: number, w: number, h: number, c: string) => {
+        g.fillStyle = c
+        g.beginPath()
+        g.ellipse(x, y, w, h, 0, 0, Math.PI * 2)
+        g.fill()
+      }
+      if (i === 1) {
+        for (let j = 0; j < 3; j++) {
+          for (let x = 10; x < 246; x++) {
+            g.fillStyle = ['#9e9e95', '#777870', '#4f4d47'][j]
+            g.fillRect(x, 135 + 37 * j + 17 * Math.cos(x * 0.028 + j * 2) + random() * 6, 2, 195)
+          }
+        }
+        for (let k = 0; k < 5; k++) {
+          const w = 21 - k * 2,
+            y = 166 - k * 19
+          g.fillStyle = '#3a3531'
+          g.fillRect(95 - w, y, w * 2, 21)
+          g.beginPath()
+          g.moveTo(95 - w - 13, y + 3)
+          g.lineTo(95, y - 11)
+          g.lineTo(95 + w + 13, y + 3)
+          g.fill()
+          g.fillStyle = '#cdc9b7'
+          g.fillRect(92, y + 4, 6, 8)
+        }
+        g.fillStyle = '#413e36'
+        g.fillRect(94, 54, 3, 28)
+      } else {
+        for (const m of [-1, 1]) {
+          const x = 128 + 56 * m,
+            y = 119 + 9 * m
+          oval(x, y + 151, 76, 89, m < 0 ? '#30312f' : '#484946')
+          oval(x, y + 64, 25, 22, '#d9d3c4')
+          oval(x, y - 7, 48, 62, '#232323')
+          oval(x, y + 9, 39, 49, '#d1c8b9')
+          oval(x - m * 14, y - 34, 31, 13, '#2a2b28')
+          for (const s of [-1, 1]) oval(x + s * 16, y + 2, 6, 3, '#272724')
+          oval(x, y + 33, 11, 2, '#6b5852')
+          if (m < 0) {
+            g.strokeStyle = '#403c39'
+            g.lineWidth = 2.7
+            for (const s of [-1, 1]) {
+              g.beginPath()
+              g.arc(x + s * 16, y + 3, 13, 0, Math.PI * 2)
+              g.stroke()
+            }
+            g.fillStyle = '#403c39'
+            g.fillRect(x - 3, y, 6, 3)
+          } else {
+            oval(x + 17, y - 39, 24, 19, '#252525')
+            oval(x + 36, y - 11, 14, 32, '#252525')
+          }
+        }
+        if (i === 2) {
+          oval(128, 276, 57, 62, '#a19c8c')
+          oval(128, 189, 39, 42, '#2c2927')
+          oval(128, 197, 32, 33, '#d7cebf')
+          for (const s of [-1, 1]) oval(128 + s * 12, 197, 4, 3, '#282723')
+          oval(128, 214, 7, 2, '#75625a')
+        }
+      }
+      for (let j = 0; j < 4200; j++) {
+        g.fillStyle = j % 2 ? '#ffeed729' : '#2c211a1d'
+        g.fillRect(random() * 256, random() * 265, 2, 2)
+      }
+      g.restore()
+    }
+  })
+  const material = new T.MeshStandardMaterial({ map, roughness: 0.77, side: T.DoubleSide })
+  const prints = [0, 1, 2].map((i) => {
+    const geo = new T.PlaneGeometry()
+    const uv = geo.getAttribute('uv')
+    for (let j = 0; j < 4; j++) uv.setX(j, (i + uv.getX(j)) / 3)
+    return geo
+  })
+  return { material, prints }
+}
+function printingCounter(b: Batch, w: number, d: number, h: number) {
+  const { prints, material } = (proofs ??= proofStrip())
+  const black = '#242323',
+    grey = '#747974'
+  const x = w * 0.363,
+    z = 0.062
+  // Enlarger baseboard, movable carriage on the rack, negative stage,
+  // focusing bellows and downward-facing lens aligned over the easel.
+  b.box(x, h + 0.036, 0, 0.587, 0.057, d - 0.11, wood)
+  b.box(x, h + 0.071, 0, 0.566, 0.021, d - 0.132, ivory)
+  b.box(x, h + 0.684, -0.261, 0.062, 1.209, 0.071, grey)
+  b.box(x, h + 0.729, -0.218, 0.024, 1.041, 0.019, black)
+  for (let i = 0; i < 22; i++)
+    b.box(x - 0.013, h + 0.217 + i * 0.029, -0.207, i % 5 ? 0.012 : 0.026, 0.004, 0.005, ivory)
+  b.box(x, h + 0.91, -0.25, 0.119, 0.218, 0.132, black)
+  b.box(x, h + 0.969, -0.116, 0.109, 0.096, 0.234, metal)
+  b.pole(x + 0.101, h + 0.889, -0.249, 0.116, 0.097, brass, 0, half)
+  b.pole(x, h + 1.019, z, 0.254, 0.259, metal)
+  b.sphere(x, h + 1.141, z, 0.253, 0.147, 0.253, metal)
+  b.pole(x, h + 1.219, z, 0.068, 0.064, black)
+  for (const y of [0.887, 1.097, 1.122]) b.pole(x, h + y, z, 0.264, 0.016, black)
+  b.box(x, h + 0.864, z, 0.38, 0.043, 0.302, black)
+  b.box(x, h + 0.846, z, 0.443, 0.016, 0.173, '#995f3b')
+  for (let j = 0; j < 6; j++)
+    b.box(
+      x,
+      h + 0.823 - j * 0.027,
+      z,
+      0.195 - (j % 2) * 0.023,
+      0.028,
+      0.193 - (j % 2) * 0.023,
+      j % 2 ? metal : black,
+    )
+  b.pole(x, h + 0.603, z, 0.126, 0.142, black)
+  b.pole(x, h + 0.585, z, 0.139, 0.029, brass)
+  b.pole(x, h + 0.523, z, 0.085, 0.025, '#363e45')
+  // Hinged red safety filter parked beside the lens and a loop of flex.
+  b.pole(x + 0.098, h + 0.612, z, 0.017, 0.242, black)
+  b.box(x + 0.139, h + 0.495, z, 0.101, 0.014, 0.017, black)
+  b.pole(x + 0.192, h + 0.495, z, 0.109, 0.018, black)
+  b.pole(x + 0.192, h + 0.495, z, 0.094, 0.022, '#a81212')
+  const loop = (j: number): [number, number, number] => [
+    x + 0.062 * Math.sin(j * 0.263),
+    h + 1.249 + 0.146 * Math.sin((j * Math.PI) / 12) - (0.072 * j) / 12,
+    z - (0.33 * j) / 12,
+  ]
+  for (let j = 0; j < 12; j++) rail(b, loop(j), loop(j + 1), 0.013, black)
+  b.box(x, h + 1.031, z + 0.129, 0.139, 0.041, 0.013, black)
+  b.box(x, h + 1.031, z + 0.137, 0.092, 0.012, 0.005, brass)
+  b.pole(x - 0.124, h + 0.772, z, 0.063, 0.072, grey, 0, half)
+  b.box(x, h + 0.096, z, 0.401, 0.034, 0.423, metal)
+  b.add(prints[0], x, h + 0.115, z, 0.283, 0.323, 1, material, -half, 0, 0, undefined, false)
+  for (const s of [-1, 1]) b.box(x + s * 0.17, h + 0.12, z, 0.037, 0.014, 0.385, brass)
+  // The old cash box and albums stay in place beneath this hanging line.
+  const left = -w * 0.468,
+    right = x - 0.369,
+    back = -d * 0.396
+  const point = (i: number): [number, number, number] => [
+    left + ((right - left) * i) / 6,
+    h + 1.08 - 0.098 * Math.sin((Math.PI * i) / 6),
+    back,
+  ]
+  for (const post of [left, right]) {
+    b.pole(post, h + 0.55, back, 0.022, 1.09, metal)
+    b.pole(post, h + 0.034, back, 0.114, 0.049, metal)
+    b.sphere(post, h + 1.107, back, 0.055, 0.052, 0.055, brass)
+  }
+  for (let i = 0; i < 6; i++) rail(b, point(i), point(i + 1), 0.009, metal)
+  for (let i = 0; i < 3; i++) {
+    const [px, py] = point(2 * i + 1)
+    b.add(
+      prints[i],
+      px,
+      py - 0.24,
+      back + 0.024,
+      0.387,
+      0.439,
+      1,
+      material,
+      -0.058,
+      0,
+      (i - 1) * 0.061,
+      undefined,
+      false,
+    )
+    b.box(px, py - 0.009, back + 0.015, 0.034, 0.129, 0.033, '#c5915b', -0.096)
+    b.pole(px, py - 0.012, back + 0.018, 0.019, 0.041, brass, 0, half)
+  }
+}
+
 function table(b: Batch, w: number, d: number, h: number, shop: number, desk: boolean) {
   for (const k of [-1, 1])
     for (const s of [-1, 1])
@@ -654,6 +861,7 @@ function table(b: Batch, w: number, d: number, h: number, shop: number, desk: bo
       for (let i = -3; i <= 3; i++)
         b.pole(0.34 * i, h + 0.154, 0, 0.292, 0.745, goods[(i + 3) % 6], half)
     } else {
+      if (shop === 0) printingCounter(b, w, d, h)
       b.box(-w * 0.241, h + 0.107, -0.09, 0.485, 0.209, 0.337, '#524a42')
       b.box(-w * 0.241, h + 0.219, -0.176, 0.437, 0.173, 0.132, '#846953', -0.29)
       for (let i = 0; i < 3; i++)
@@ -865,6 +1073,7 @@ export function shopRoom(b: Batch, w: number, d: number, h: number, shop: number
   const trim = shop === 8 ? '#8a6350' : shop === 3 || shop === 22 ? '#57726c' : '#805239'
   let cabinets = 0
   for (const p of parts) {
+    if (p.kind === 'rail') continue
     transform(b, base, p.x, p.z, p.angle)
     if (p.kind === 'wall' || p.kind === 'jamb') {
       b.box(0, sill / 2, 0, p.w, sill, p.d, plaster(), 0, 0, 0, '#dfd4ba')
@@ -878,7 +1087,7 @@ export function shopRoom(b: Batch, w: number, d: number, h: number, shop: number
       else print(b, p.x < 0 ? 16 : 10, 0, 1.645, -0.992, p.w - 0.308, 2.082, Math.PI)
       b.box(-Math.sign(p.x) * p.w * 0.5, 1.58, 0, 0.092, 2.744, p.d, wood)
     } else {
-      if (p.kind === 'camera') transform(b, base, p.x, p.z, Math.PI - 0.269)
+      if (p.kind === 'camera') transform(b, base, p.x, p.z, studioAngle(d))
       if (p.kind === 'lamp') transform(b, base, p.x, p.z, -Math.sign(p.x) * 0.48)
       fit(b, p, shop, cabinets)
       if (p.kind === 'shelf') cabinets++
@@ -886,7 +1095,8 @@ export function shopRoom(b: Batch, w: number, d: number, h: number, shop: number
   }
   b.parent.copy(base)
   const cap = cut ? sill : sill - 0.26
-  if (cut) {
+  const upper = cut ? departmentLayout(w, d, h) : undefined
+  if (cut && !upper) {
     // Two surfaces follow the uncut sides. The diagonal slab is behind the entrance.
     b.box(-cut / 2, cap - 0.018, 0, w - cut, 0.052, d, ivory)
     b.box((w - cut) / 2, cap - 0.018, -cut / 2, cut, 0.052, d - cut, ivory)
@@ -894,21 +1104,23 @@ export function shopRoom(b: Batch, w: number, d: number, h: number, shop: number
     b.box(0, cap - 0.011, (-cut * Math.SQRT1_2) / 2, cut * Math.SQRT2, 0.051, cut * Math.SQRT1_2, ivory)
     b.parent.copy(base)
   }
-  for (const i of [-1, 0, 1]) {
-    const x = i * w * 0.241
-    const len = cut && i === 1 ? d - cut : d - 0.41
-    b.box(x, cap - 0.031, cut && i === 1 ? -cut / 2 : 0, 0.083, 0.099, len, trim)
-  }
-  for (const k of [-1, 1]) {
-    const z = k * d * 0.229 - 0.589
-    b.box(0, cap - 0.065, z, w - 0.3, 0.163, 0.226, trim)
-    for (const s of [-1, 1]) {
-      const x = s * w * 0.225
-      b.pole(x, cap - 0.197, z, 0.019, 0.354, metal)
-      b.pole(x, cap - 0.39, z, 0.318, 0.084, trim)
-      b.sphere(x, cap - 0.444, z, 0.233, 0.171, 0.233, light)
+  if (!upper)
+    for (const i of [-1, 0, 1]) {
+      const x = i * w * 0.241
+      const len = cut && i === 1 ? d - cut : d - 0.41
+      b.box(x, cap - 0.031, cut && i === 1 ? -cut / 2 : 0, 0.083, 0.099, len, trim)
     }
-  }
+  if (!upper)
+    for (const k of [-1, 1]) {
+      const z = k * d * 0.229 - 0.589
+      b.box(0, cap - 0.065, z, w - 0.3, 0.163, 0.226, trim)
+      for (const s of [-1, 1]) {
+        const x = s * w * 0.225
+        b.pole(x, cap - 0.197, z, 0.019, 0.354, metal)
+        b.pole(x, cap - 0.39, z, 0.318, 0.084, trim)
+        b.sphere(x, cap - 0.444, z, 0.233, 0.171, 0.233, light)
+      }
+    }
   if (shop === 5 || shop === 24) {
     for (const k of [-1, 1]) {
       transform(b, base, (k * w) / 2, -d * 0.255, -k * half)
@@ -960,7 +1172,7 @@ export function shopRoom(b: Batch, w: number, d: number, h: number, shop: number
     print(b, rear ? 10 : 16, 0, 2.029, 0.329, 3.33, 1.72)
     b.parent.copy(base)
   }
-  if (shop !== 0 && shop !== 3 && shop !== 22) {
+  if (!upper && shop !== 0 && shop !== 3 && shop !== 22) {
     b.box(0, 2.883, -end + 0.289, Math.min(4.36, w * 0.5), 0.729, 0.136, wood)
     print(b, shop, 0, 2.884, -end + 0.365, Math.min(4.23, w * 0.47), 0.652)
   }

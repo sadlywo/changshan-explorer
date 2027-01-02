@@ -5,6 +5,7 @@ import { gym } from './gym'
 import { mall } from './mall'
 import { station } from './station'
 import { huayan } from './huayan'
+import { sedan } from './sedan'
 import { cheng } from './cheng'
 import { wugu } from './wugu'
 import { wenchang } from './wenchang'
@@ -23,6 +24,7 @@ import { park, wenfeng } from './landmarkGreen'
 export const landmarks: Record<string, Landmark> = {
   huayan,
   cheng,
+  sedan,
   wugu,
   tangxi,
   lize,

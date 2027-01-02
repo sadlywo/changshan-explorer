@@ -5,7 +5,34 @@ import { Network } from '../src/city/network.ts'
 import { flag, signalColor } from '../src/city/intersection.ts'
 import { distance, lines, trace } from '../src/city/busRoute.ts'
 import { arrival, closest, nextStop, service } from '../src/city/busService.ts'
-import { junctionLimits, roadGap } from '../src/city/busPriority.ts'
+import { queueClock, junctionLimits, roadGap, separation, touching } from '../src/city/busPriority.ts'
+
+test('短距离挪车保留排队时间，驶离、提速和正常停站会清零', () => {
+  const queue = queueClock(),
+    bus = { travel: 0, speed: 0 },
+    other = { travel: 5, speed: 1.1 }
+  for (let k = 0; k < 120; k++) {
+    bus.speed = k % 5 === 1 ? 0.297 : 0
+    bus.travel += bus.speed * 0.05
+    queue.tick(bus, 0.05)
+    queue.tick(other, 0.05)
+  }
+  assert.ok(queue.get(bus) > 5.99)
+  assert.equal(queue.get(other), 0)
+  bus.travel += 2
+  queue.tick(bus, 0.05)
+  assert.equal(queue.get(bus), 0)
+  queue.tick(bus, 0.05)
+  assert.ok(queue.get(bus) > 0)
+  bus.speed = 2
+  queue.tick(bus, 0.05)
+  assert.equal(queue.get(bus), 0)
+  bus.speed = 0
+  queue.tick(bus, 0.05)
+  bus.stop = { id: 'post' }
+  queue.tick(bus, 0.05)
+  assert.equal(queue.get(bus), 0)
+})
 
 const names = {
   B1: ['白马公园', '红旗街', '北门老街', '邮政钟楼', '塔山公园', '白马路东'],
@@ -52,6 +79,16 @@ test('交叉路口同时到达时只有一辆公交先行，车尾离开后放�
   const sedan = { x: 0, z: 2.7, half: 1.95, width: 0.895, a: Math.PI / 2 }
   assert.ok(roadGap(coach, [sedan]) < 6)
   assert.equal(roadGap(coach, [{ ...sedan, a: 0 }]), Infinity)
+})
+
+test('已进入安全余量的车辆可向外让行，转向时车角仍需避让', () => {
+  const bus = { x: 0, z: 0, a: 0 }
+  const car = { x: 0, z: 2.15, half: 1.95, width: 0.895, a: 0 }
+  assert.ok(touching(bus, car))
+  assert.ok(separation(bus, car) > 0)
+  assert.ok(separation(bus, { ...car, z: 2.18 }) > separation(bus, car))
+  assert.ok(separation(bus, { ...car, a: 0.15 }) < 0)
+  assert.equal(touching(bus, { ...car, z: 2.35 }), false)
 })
 
 test('两条环线共有 11 个独立站台，车身靠右侧路缘，站牌和前门同侧', () => {

@@ -1,11 +1,13 @@
 import { trader, shopType } from './oldRecord.ts'
 import { studio, shopRoom } from './oldInteriors'
+import { departmentLayout } from './departmentFloor'
+import { departmentRooms } from './departmentRooms'
 import * as T from 'three'
 import type { Batch } from '../world/batch'
 import { rng, light, tile as streetTile } from '../world/materials'
 import { panel, plaster, runoff } from './facadeAtlas'
 import { lantern, rail, skin, surface } from './landmarkShapes'
-import { print, fascia } from './oldFrontPaint'
+import { print, fascia, raisedLetters } from './oldFrontPaint'
 import { cage, flowerBox, laundry } from './facadeLife'
 
 const cream = '#e7dac1',
@@ -47,15 +49,23 @@ function department(b: Batch, w: number, d: number, h: number) {
   b.ground(0.35, 0.123, 0.426, w + 0.96, d + 1.14, streetTile)
   const plasterTint = '#eadcca'
   const top = h * 0.29
-  wall(b, -cut / 2, (h + top) / 2, 0, w - cut, h - top, d, plasterTint)
-  wall(b, (w - cut) / 2, (h + top) / 2, -cut / 2, cut, h - top, d - cut, plasterTint)
+  const layout = departmentLayout(w, d, h)
+  if (layout) departmentRooms(b, layout, w, d, h, cut)
+  else {
+    wall(b, -cut / 2, (h + top) / 2, 0, w - cut, h - top, d, plasterTint)
+    wall(b, (w - cut) / 2, (h + top) / 2, -cut / 2, cut, h - top, d - cut, plasterTint)
+  }
   corner((w - cut) / 2, (d - cut) / 2, half / 2)
   // The two side walls already occupy the rear half of this rotated square.
   b.box(0, (h + top) / 2 - 0.008, -span / 4, span, h - top, span / 2, plasterTint)
-  const eave = h * 0.92,
+  const eave = h * 0.933,
     counter = h * 0.29,
     lettering = h * 0.62
-  b.box(0, (h + lettering) / 2, 0.03, span - 0.15, h - lettering, 0.16, '#cbbba3')
+  b.box(0, (h + lettering) / 2, 0.03, span - 0.15, h - lettering, 0.16, '#b4a697')
+  // The photograph has a dark, recessed band between the projecting piers
+  // and a thin shadow under the lip of the roof, not a second set of windows.
+  b.box(0, h * 0.951, 0.114, span - 0.863, h * 0.087, 0.125, '#766d61')
+  b.box(0, h * 0.981, 0.238, span + 0.143, 0.215, 0.571, '#958674')
   // L09 photo 4. The upper openings share a single transom line; a
   // small outdoor compressor sits below the leftmost bay, clear of the letters.
   aircon(b, -span * 0.324, h * 0.683, 0.32)
@@ -63,26 +73,32 @@ function department(b: Batch, w: number, d: number, h: number) {
   rail(b, [-span * 0.203, h * 0.683, 0.56], [-span * 0.21, h * 0.711, 0.163], 0.044, '#978770')
   for (const s of [-1, 0, 1]) {
     windowBay(b, s * span * 0.294, h * 0.795, 0.117, span * 0.266, h * 0.151, 44)
-    b.box(s * span * 0.294, h * 0.786, 0.193, span * 0.267, 0.077, 0.07, cream)
+    b.box(s * span * 0.294, h * 0.793, 0.193, span * 0.267, 0.077, 0.07, cream)
     for (const edge of [-1, 1])
       b.box((s * 0.294 + edge * 0.047) * span, h * 0.753, 0.196, 0.049, h * 0.066, 0.052, cream)
     b.box(s * span * 0.294, h * 0.902, 0.188, span * 0.286, 0.204, 0.214, cream)
     runoff(b, s * span * 0.294, h * 0.713, 0.127, span * 0.264, 0.644)
   }
   for (const j of [-1.5, -0.5, 0.5, 1.5]) {
-    b.box(j * span * 0.294, h * 0.83, 0.233, 0.36, h * 0.347, 0.46, cream)
-    b.box(j * span * 0.294, h * 0.662, 0.27, 0.397, 0.193, 0.51, '#d2c4af')
+    b.box(j * span * 0.294, h * 0.83, 0.294, 0.426, h * 0.347, 0.577, cream)
+    b.box(j * span * 0.294, h * 0.662, 0.31, 0.452, 0.193, 0.573, '#d2c4af')
   }
-  b.box(0, h, 0.02, span + 0.45, 0.21, 1.05, '#867c6b')
+  b.box(0, h, 0.107, span + 0.53, 0.173, 1.242, '#867c6b')
   b.box(0, h - 0.132, 0.011, span + 0.36, 0.116, 0.99, cream)
   b.box(0, lettering, 0.164, span + 0.08, h * 0.078, 0.36, '#ddcdb9')
-  print(b, 8, 0, lettering, 0.35, span, h * 0.078)
+  raisedLetters(b, span, lettering, h * 0.081)
   const billboardH = lettering - h * 0.043 - counter
   b.box(0, counter + billboardH / 2, 0.119, span + 0.12, billboardH, 0.28, iron)
   print(b, 9, 0, counter + billboardH / 2, 0.266, span - 0.029, billboardH - 0.11)
+  for (const s of [-1, 1]) {
+    b.box(s * span * 0.499, counter + billboardH * 0.5, 0.248, 0.076, billboardH, 0.112, '#746c5d')
+  }
   for (let i = -2; i <= 2; i++) {
-    b.box(i * span * 0.204, counter + 0.05, 0.359, 0.089, 0.12, 0.266, iron)
-    b.box(i * span * 0.204, counter + 0.121, 0.481, 0.282, 0.102, 0.088, light, 0.57)
+    const x = i * span * 0.202
+    rail(b, [x, counter + 0.089, 0.226], [x, counter + 0.231, 0.786], 0.048, iron)
+    rail(b, [x, counter + 0.401, 0.224], [x, counter + 0.223, 0.717], 0.034, iron)
+    b.box(x, counter + 0.28, 0.782, 0.318, 0.149, 0.168, iron, 0.65)
+    b.box(x, counter + 0.337, 0.714, 0.246, 0.103, 0.028, light, 0.65)
   }
   function arcade(width: number, front = false) {
     if (front) b.box(0, counter * 0.845, 0.026, width, counter * 0.31, 0.11, '#443731')
@@ -99,17 +115,30 @@ function department(b: Batch, w: number, d: number, h: number) {
       } else if (!door) {
         b.box(x, counter * 0.146, 0.092, face, counter * 0.239, 0.09, '#876d57')
         b.box(x, counter * 0.271, 0.116, face, 0.099, 0.215, '#b29978')
-        panel(b, front || i % 2 ? 61 : 62, x, counter * 0.483, 0.094, face, counter * 0.401)
+        if (front) {
+          print(b, i ? 31 : 29, x, counter * 0.483, 0.094, face, counter * 0.401)
+          b.box(x, counter * 0.689, 0.107, face + 0.019, 0.057, 0.093, iron)
+          for (const k of [-1, 1])
+            b.box(
+              x + k * face * 0.409,
+              counter * 0.467,
+              0.109,
+              0.035,
+              counter * 0.335,
+              0.043,
+              '#bc9357',
+            )
+        } else panel(b, i % 2 ? 61 : 62, x, counter * 0.483, 0.094, face, counter * 0.401)
         b.box(x, counter * 0.483, 0.161, 0.036, counter * 0.401, 0.053, '#c6a892')
       }
       b.box(x - width / n / 2, counter * 0.487, 0.143, 0.132, counter * 0.97, 0.24, '#927963')
       b.box(x, counter * 0.695, 0.163, width / n - 0.031, 0.086, 0.132, '#d8bca2')
     }
     b.box(0, counter - 0.01, 0.179, width + 0.17, 0.2, 0.645, '#c5b29a')
-    const canopy = front ? width * 0.705 : width,
+    const canopy = front ? width * 0.692 : width,
       off = front ? -width * 0.073 : 0
-    b.box(off, counter - 0.36, 0.343, canopy, 0.081, 0.879, '#a8372b', 0.41)
-    b.box(off, counter - 0.57, 0.73, canopy, 0.161, 0.05, '#933325')
+    b.box(off, counter - 0.36, 0.343, canopy, 0.081, 0.879, front ? '#b34336' : '#9a7555', 0.41)
+    b.box(off, counter - 0.57, 0.73, canopy, 0.161, 0.05, front ? '#983226' : '#89664f')
     if (front)
       for (let i = 0; i < 9; i++) {
         const x = off + (canopy * (i - 4)) / 9
@@ -124,10 +153,11 @@ function department(b: Batch, w: number, d: number, h: number) {
     corner(s ? w / 2 : -cut / 2, s ? -cut / 2 : d / 2, s * half)
     arcade(width)
     for (const floor of [0.46, 0.785])
-      for (const j of s ? [-1] : [-1, 1]) {
+      for (const j of s ? (layout && floor > 0.7 ? [-1.422, -0.508] : [-1]) : [-1, 1]) {
         const xx = (j * width) / 4
-        windowBay(b, xx, h * floor, 0, width * (s ? 0.294 : 0.264), h * 0.135, 45)
-        b.box(xx, h * floor + 0.229, 0.078, width * (s ? 0.298 : 0.27), 0.049, 0.052, cream)
+        const bay = width * (s ? (layout && floor > 0.7 ? 0.161 : 0.294) : 0.264)
+        windowBay(b, xx, h * floor, 0, bay, h * 0.135, 45)
+        b.box(xx, h * floor + 0.423, 0.078, bay, 0.059, 0.052, cream)
         runoff(b, xx, h * (floor - 0.07), 0.015, width * 0.276, 0.53)
       }
     b.box(0, eave, 0.085, width + 0.1, 0.156, 0.37, '#908575')
@@ -135,9 +165,24 @@ function department(b: Batch, w: number, d: number, h: number) {
     b.box(0, h - 0.059, 0.009, width + 0.15, 0.118, 0.25, '#aba28e')
     if (s) {
       const x = width * 0.26
-      wall(b, x, h * 0.684, 0.079, width * 0.455, h * 0.667, 0.32, plasterTint)
-      for (const floor of [0.46, 0.785]) windowBay(b, x, h * floor, 0.243, width * 0.306, h * 0.141, 45)
-      b.box(x, h * 1.016, 0.012, width * 0.486, 0.138, 0.774, cream)
+      if (layout) {
+        // Keep the actual second-storey window clear. The projecting
+        // third-storey fascia ends at its own pair of side windows.
+        wall(b, x, h * 0.795, 0.177, width * 0.49, h * 0.432, 0.578, plasterTint)
+        for (const k of [-1, 1]) {
+          const xx = x + k * width * 0.115
+          windowBay(b, xx, h * 0.782, 0.462, width * 0.148, h * 0.127, 45)
+          b.box(xx, h * 0.823, 0.539, width * 0.152, 0.067, 0.078, cream)
+        }
+        for (const y of [h * 0.576, h * 0.598]) b.box(x, y, 0.237, width * 0.537, 0.157, 0.813, cream)
+        b.box(x, h * 1.016, 0.141, width * 0.519, 0.128, 0.989, cream)
+        b.box(x, h * 1.025, 0.144, width * 0.532, 0.097, 1.045, '#928879')
+      } else {
+        wall(b, x, h * 0.684, 0.079, width * 0.455, h * 0.667, 0.32, plasterTint)
+        for (const floor of [0.46, 0.785])
+          windowBay(b, x, h * floor, 0.243, width * 0.306, h * 0.141, 45)
+        b.box(x, h * 1.016, 0.012, width * 0.486, 0.138, 0.774, cream)
+      }
     }
   }
   for (const s of [0, 1]) {

@@ -13,6 +13,16 @@ export function strand(u: number, v: number): [number, number] {
   return [(478 + 531 * u) / W, (251 + 243 * v) / H]
 }
 
+// The eye opening stays fixed. Translating these coordinates lets the iris
+// slide behind the lids and keeps the limbal ring and corneal glints together.
+const eyeX = 740,
+  eyeY = 166,
+  eyeScale = 6
+export const pupilScale = [eyeScale / W, eyeScale / H]
+export function eyeAtlas(x: number, y: number): [number, number] {
+  return [(eyeX + eyeScale * x) / W, (eyeY + eyeScale * y) / H]
+}
+
 export function characterMaterial() {
   const pixels = new Uint8ClampedArray(W * H * 4)
   let seed = 31846
@@ -49,17 +59,37 @@ export function characterMaterial() {
         const flush = 5 * freckle + 7 * soft((v - 36) / 14) * soft(u / 18)
         const shade = soft((v - 67) / 10) * soft((u - 31) / 22)
         light =
-          239 +
-          noise(0.04 * x, 0.04 * y) * 8 +
-          noise(0.16 * x, 0.16 * y) * 7 +
+          241 +
+          noise(0.04 * x, 0.04 * y) * 12 +
+          noise(0.16 * x, 0.16 * y) * 9 +
           noise(x * 0.63, y * 0.59) * 12 +
           (rand() - 0.5) * 7 -
           31 * soft((v - 110) / 45) * soft((u - 75) / 14) -
-          19 * shade
+          15 * shade
         red = flush + shade * 4 + noise(0.096 * x, 0.096 * y) * 10
         blue = -flush * 0.76 + noise(0.037 * x, 0.037 * y) * 7
         if (rand() < 0.02 * freckle) light -= 18 + rand() * 24
-      } else if (y < 238) {
+      } else if (y >= 104 && y < 238) {
+        const a = (x + 0.5 - eyeX) / eyeScale
+        const b = (y + 0.5 - eyeY) / eyeScale
+        const r = Math.hypot(a, b)
+        if (r < 5.92) {
+          const angle = Math.atan2(a, b)
+          const fibers = noise(71 * angle, r * 0.78) * 34 + noise(39 * angle, r * 0.44) * 25
+          const brown =
+            T.MathUtils.smoothstep(r, 2.32, 2.75) * (1 - T.MathUtils.smoothstep(r, 4.95, 5.88))
+          light = 21 + brown * (47 + fibers - 4.4 * b)
+          red = 5 + brown * 22
+          blue = 2 - brown * 20
+        } else {
+          light = 208 + noise(a * 0.55, b * 0.58) * 12
+          red = 11
+          blue = -1
+        }
+        const reflection = 296 * soft((a + 1.71) / 0.72) * soft((b - 1.5) / 0.72)
+        const bounce = 104 * soft((a - 1.54) / 0.87) * soft((b + 1.92) / 0.35)
+        light += reflection + bounce
+      } else if (y < 104) {
         const weave = (x + 2 * y) % 4
         light =
           218 +
@@ -74,9 +104,9 @@ export function characterMaterial() {
         const along = x + Math.sin(x * 0.089 + v * 6) * 1.3 + Math.sin(v * 4) * 5
         const sheen = soft((v - 0.66 - 0.12 * Math.sin(x * 0.067)) / 0.19)
         light =
-          187 +
-          66 * noise(along * 0.22, v * 2) +
-          99 * noise(along * 1.21, v * 4) +
+          195 +
+          89 * noise(along * 0.22, v * 2) +
+          129 * noise(along * 1.21, v * 4) +
           67 * noise(along * 2.81, v * 8) +
           17 * noise(x * 0.1, v * 9) +
           sheen * 25 +
@@ -113,7 +143,8 @@ export function characterMaterial() {
     for (let x = 0; x < 64; x++) {
       const u = (16 * x + 8 - 228) / 2.46,
         v = (16 * y + 8 - 108) / 2.38
-      const value = x < 29 ? 177 - 41 * soft(u / 19) * soft((v - 49) / 33) : y < 15 ? 218 : 164
+      const value =
+        x < 29 ? 208 - 37 * soft(u / 19) * soft((v - 49) / 33) : y < 7 ? 227 : y < 15 ? 112 : 194
       rough.set([255, value, 0, 255], (64 * y + x) * 4)
     }
   const roughnessMap = new T.DataTexture(rough, 64, 32)
@@ -146,7 +177,7 @@ export function finishCharacter(mesh: T.Mesh, skinOnly = false) {
       coords.setXY(i, clamp(228 + u * 1666, 12, 439) / W, clamp(47 + (y + 0.34 * z) * 170, 5, 94) / H)
       continue
     }
-    coords.setXY(i, clamp(742 + u * 604, 475, 1004) / W, clamp(52 + (y + 0.26 * z) * 245, 8, 223) / H)
+    coords.setXY(i, clamp(742 + u * 604, 475, 1004) / W, clamp(30 + (y + 0.26 * z) * 86, 8, 88) / H)
   }
   if (!uv) mesh.geometry.setAttribute('uv', coords)
   mesh.material = textile

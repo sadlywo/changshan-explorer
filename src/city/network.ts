@@ -1,4 +1,6 @@
 import { dajieBlock, floristLot } from './dajie.ts'
+import { sedanAt, passage, setback } from './sedanFloor.ts'
+import { departmentAt } from './departmentFloor.ts'
 import { northAt } from './northFloor.ts'
 import { oldRecord } from './oldRecord.ts'
 import { stationHeight, inHall, mallHeight } from './stationFloor.ts'
@@ -19,6 +21,7 @@ export function local(x: number, z: number, a: number, u: number, v: number) {
   return { x: x + u * Math.cos(a) + v * Math.sin(a), z: z - u * Math.sin(a) + v * Math.cos(a), a }
 }
 const titleRadius: Record<string, number> = {
+  sedan: 10.6,
   huayan: 26,
   cheng: 20,
   wugu: 14,
@@ -116,7 +119,7 @@ export class Network {
           this.water.get(j)!.push([p, q])
         }
       }
-    for (const [id, x, z, a] of data.places) this.sites[id] = { x, z, a }
+    for (const [id, x, z, a] of this.data.places) this.sites[id] = { x, z, a }
     const a = this.sites.bun.a
     const atCar = local(0, 0, a, -49.6, 0)
     const width = this.nearest(atCar.x, atCar.z)?.seg.r.w ?? 5.85
@@ -164,7 +167,7 @@ export class Network {
     if (studio) {
       const lane = this.nearest(studio.x, studio.z)
       const distance = lane ? lane.d + lane.seg.r.w + lane.seg.r.s * 0.44 : 12.8
-      mark('oldtown', '红旗街', '走进照相馆制作明信片，沿街逛到百货大楼', distance)
+      mark('oldtown', '红旗街', '进照相馆拍黑白或彩色人像，沿街逛到百货大楼', distance)
     }
     const post = this.sites.post
     if (post)
@@ -176,7 +179,7 @@ export class Network {
     const corner = this.sites.corner
     if (corner && data.edition === 'illustration') {
       const spot = local(corner.x, corner.z, corner.a, 20.1, 13.27)
-      add('百货大楼', '从十字街看削角橱窗，右转去红旗街', { ...spot, a: corner.a + 0.798 })
+      add('百货大楼', '进店后从左侧上楼，去布匹和钟表柜台', { ...spot, a: corner.a + 0.798 })
     }
     for (const {
       key,
@@ -260,8 +263,15 @@ export class Network {
   }
   recordAt(x: number, z: number) {
     const shop = this.shopAt(x, z)
-    if (shop) return oldRecord(this, shop.lot)
+    if (shop) {
+      if (shop.id === 8) {
+        const floor = departmentAt(shop.lot, shop.u, shop.v)
+        if (floor) return floor.record
+      }
+      return oldRecord(this, shop.lot)
+    }
     return (
+      sedanAt(this.sites.sedan, x, z)?.record ??
       northAt(this.sites.beimen, x, z) ??
       chengAt(this.sites.cheng, x, z)?.record ??
       heritageAt(this.sites.heritage, x, z)?.record ??
@@ -272,6 +282,7 @@ export class Network {
     return (
       inHall(this.sites, x, z) ||
       !!this.shopAt(x, z) ||
+      !!sedanAt(this.sites.sedan, x, z)?.covered ||
       !!northAt(this.sites.beimen, x, z) ||
       !!chengAt(this.sites.cheng, x, z)?.covered ||
       !!heritageAt(this.sites.heritage, x, z)?.covered ||
@@ -279,13 +290,16 @@ export class Network {
     )
   }
   y(x: number, z: number) {
+    const house = sedanAt(this.sites.sedan, x, z)
+    if (house) return house.y
     const ch = chengAt(this.sites.cheng, x, z)
     if (ch) return ch.y
     const landing = stationHeight(this.sites.station, x, z) ?? mallHeight(this.sites.mall, x, z)
     if (landing !== undefined) return landing
     const room = northAt(this.sites.beimen, x, z)
     if (room) return room.side === 1 ? 0.26 : 0.236
-    if (this.shopAt(x, z)) return 0.12
+    const shop = this.shopAt(x, z)
+    if (shop) return shop.id === 8 ? (departmentAt(shop.lot, shop.u, shop.v)?.y ?? 0.12) : 0.12
     const floor = templeAt(this.sites.huayan, x, z)
     if (floor !== undefined) return floor
     const hill = this.sites.tashanGate && onHill(this.sites.pagoda, x, z)
@@ -314,6 +328,9 @@ export class Network {
   title(x: number, z: number) {
     const shop = this.recordAt(x, z)
     if (shop) return shop.name
+    const row = this.sites.sedan
+    if (row && Math.abs(x - row.x - passage) < 1.28 && z - row.z > 9 && z - row.z < 26 + setback)
+      return '大街花轿行'
     if (this.expoAt(x, z)) return '文化博览中心'
     if (this.sites.tashanGate) {
       const p = onHill(this.sites.pagoda, x, z)

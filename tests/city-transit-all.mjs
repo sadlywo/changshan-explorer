@@ -31,6 +31,12 @@ const state = () =>
       coach: ride?.index,
       docked: ride?.stop?.id,
       speed: ride?.speed,
+      position: ride && [ride.x, ride.z, ride.m],
+      nearby:
+        ride &&
+        bus.sim.fleet
+          .filter((b) => b !== ride && Math.hypot(b.x - ride.x, b.z - ride.z) < 18)
+          .map(({ index, x, z, speed }) => ({ index, x, z, speed })),
       first: qa.v.first,
       near: qa.stats().near,
       clear: qa.drive.clear(s.person, 'walk', false),
@@ -227,6 +233,21 @@ try {
   const all = report.lines.flatMap((r) => r.stops)
   assert.equal(all.length, 11)
   assert.ok(all.every((s) => s.allowed && s.clear))
+  const local = report.lines[0].stops.some((s) => s.id === 'citrus')
+  assert.deepEqual(
+    report.lines[0].stops.map((s) => s.name),
+    [
+      '白马公园',
+      '红旗街',
+      '北门老街',
+      ...(local ? ['塔山公园', '柑橘市场'] : ['邮政钟楼', '塔山公园']),
+      '白马路东',
+    ],
+  )
+  assert.deepEqual(
+    report.lines[1].stops.map((s) => s.name),
+    ['白马公园', '紫港体育馆', '东方广场', '常山站', '滨江路'],
+  )
   await key('m')
   assert.equal((await state()).atlas, true)
   await frozen('city map')
@@ -248,8 +269,11 @@ try {
   record('按 E 取消加速候车')
   await key('e')
   assert.equal((await state()).rate, 16)
+  const start = await page.evaluate(() => ({ ...qa.s.person }))
   await page.keyboard.down('Shift')
-  // The route placard stands immediately to the right of the boarding point.
+  // At Tashan Park a fixture cuts across the sidewalk about 2 m to
+  // the left. Walk diagonally away from the kerb to pass behind it.
+  if (local) await page.keyboard.down('s')
   await page.keyboard.down('a')
   try {
     await page.waitForFunction(() => !qa.bus.sim.platform(qa.s.person) && qa.bus.rate === 1, null, {
@@ -257,9 +281,14 @@ try {
     })
   } finally {
     await page.keyboard.up('a')
+    if (local) await page.keyboard.up('s')
     await page.keyboard.up('Shift')
   }
   assert.equal((await state()).ride, undefined)
+  assert.equal((await state()).mode, 'walk')
+  const moved = await page.evaluate((p) => Math.hypot(qa.s.person.x - p.x, qa.s.person.z - p.z), start)
+  assert.ok(moved > 4.4, 'must walk out of the boarding area')
+  report.exit = { stop: report.lines[0].stops[3].name, keys: local ? 'Shift+A+S' : 'Shift+A', moved }
   record('沿人行道走离站台自动停止候车加速')
   await roundTrip(0)
   await roundTrip(1)

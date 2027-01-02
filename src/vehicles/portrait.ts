@@ -38,7 +38,7 @@ export function loft(b: Batch, c: number, rows: Ring[], n = 16) {
   b.surface(shape, c)
 }
 export function portrait(b: Batch, seed: number, role: string, skin: number, helmet = false) {
-  const { elder, long, width, profile } = features(b, seed, role, skin)
+  const { elder, long, width, profile, span } = features(b, seed, role, skin)
   const bun = role === 'steamer',
     baker = role === 'baker',
     cleaner = role === 'cleaner'
@@ -48,6 +48,8 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
   const hair = elder ? 0x8d8680 : silver ? 0x675754 : long ? 0x392b29 : seed % 2 ? 0x312d2b : 0x372b29
   const highlights = elder ? 0x9a938f : silver ? 0x887675 : 0x46332d
   const part = seed % 2 ? 1 : -1
+  const parting = part * (long ? (seed % 2 ? 0.24 : 0.58) : 0.62)
+  const cropped = !long && !elder && seed % 2 !== 0
   // Sweep hair up and back from a receding hairline, tapering the sideburns
   // just in front of the ears. The same surface guides the fine strands.
   const hairPoint = (angle: number, t: number, offset = 0) => {
@@ -55,24 +57,28 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     const sides = 1 - Math.abs(f)
     const base =
       f > 0
-        ? (long ? 138 : elder ? 149 : 130) +
+        ? (long ? 141 : elder ? 152 : cropped ? 139 : 132) +
           4.7 * Math.sin(angle * 5 + seed * 0.4) -
           38 * sides ** 3 +
           3 * Math.cos(angle * 2.4)
         : Math.max(17, 88 + 94 * f)
     const temple = 55 * Math.exp(-(((f - 0.39) / 0.22) ** 2))
-    const fringe = cap ? 0 : Math.max(f, 0) ** 3 * (elder ? 3 : long ? 12 : 8)
+    const fringe = cap ? 0 : Math.max(f, 0) ** 2 * (elder ? 2 : long ? 9 : cropped ? 2 : 14)
+    const fringeShape =
+      long && !cap ? (seed % 2 ? 24 : 15) * Math.exp(-(((angle + 0.31 * part) / 0.65) ** 2)) : 0
     const y0 =
       base -
+      fringeShape -
       temple * (0.64 + sides * 0.48) -
       1.75 * Math.cos(angle * 16.8) -
       fringe * (0.88 + 0.31 * Math.cos(angle * 5.3))
     const y = y0 + (192 - y0) * t
     const { w, r, z, flat } = profile(y)
-    const split = Math.tanh((angle + 0.53 * part) * 4.8)
-    const a = angle + split * (long ? 0.81 : 0.98) * Math.sin(t * 1.98) * (1 + f) * 0.5
-    const bulge = (cap ? 3 : long ? 6 : 11) * Math.sin(t * 2.86)
-    const lift = (cap ? 4 : long ? 9 : 15) * Math.sin(t * 1.94) * (0.73 + f * 0.27)
+    const split = Math.tanh((angle + parting) * 4.8)
+    const a =
+      angle + (cropped ? 0.18 : split * (long ? 0.79 : 0.88)) * Math.sin(t * 1.98) * (1 + f) * 0.5
+    const bulge = (cap ? 3 : cropped ? 4 : long ? 8 : 10) * Math.sin(t * 2.86)
+    const lift = (cap ? 4 : cropped ? 5 : long ? 10 : 13) * Math.sin(t * 1.94) * (0.73 + f * 0.27)
     const wave = Math.sin(18 * angle + 1.2 * Math.cos(7 * angle) + t * 3)
     const extra = 0.66 + bulge + (0.47 + 1.52 * t) * wave + offset + Math.sin(t * 3.2) * f * 1.8
     const c = Math.cos(a)
@@ -90,7 +96,7 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     (u, t, tint) => {
       const angle = (2 * u - 1) * Math.PI
       const highlight = 0.26 * Math.sin(16 * angle + 0.48 * Math.cos(3 * angle) + 1.5 * t)
-      const splitShade = 0.63 * Math.exp(-(((angle + 0.53 * part) / 0.077) ** 2))
+      const splitShade = (cropped ? 0 : 0.63) * Math.exp(-(((angle + parting) / 0.077) ** 2))
       tint.multiplyScalar(
         1.04 +
           highlight -
@@ -103,7 +109,7 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     hair,
     strand,
   )
-  b.oval(hair, mm(0, 183 + (cap ? 0 : long ? 5 : 10), 12), mm(32, 11.3, 47), undefined, 12)
+  b.oval(hair, mm(0, 183 + (cap || cropped ? 0 : long ? 5 : 9), 12), mm(32, 11.3, 47), undefined, 12)
   // Fine baby hairs cast a dappled edge. The longitudinal atlas carries
   // the density of the hair without drawing hundreds of individual rods.
   for (let k = 0; k < (cap ? 14 : 39); k++) {
@@ -116,7 +122,7 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
   if (!cap)
     for (let k = 0; k < 32; k++) {
       const a = -1.44 + k * 0.092 + 0.03 * Math.cos(k * 7)
-      const dir = Math.tanh((a + 0.53 * part) * 5.2)
+      const dir = Math.tanh((a + parting) * 5.2)
       const points = [0.26, 0.146, 0.037, 0.006, -0.02 - 0.046 * Math.sin(k * 4) ** 2].map((t, j) => {
         const p = hairPoint(a + 0.03 * dir * (1 - t / 0.26), t, 0.74 + Math.cos(k + t * 2) * 0.38)
         const d = (1 - t / 0.26) ** 3
@@ -127,7 +133,64 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
       })
       sweep(b, k % 5 ? hair : highlights, points, [0.064, 0.76, 0.68, 0.43, 0.045], 4)
     }
+  // Curved, tapered locks frame the temples. Each strip starts in the hair
+  // surface and follows the forehead in profile until it becomes a wisp.
+  if (!cap && !elder) {
+    const count = long ? 29 : 17
+    for (let k = 0; k < count; k++) {
+      const angle = -1.12 + (2.24 * k) / (count - 1) + 0.032 * Math.cos(3 * k)
+      const sweepSide = Math.tanh((angle + parting) * 7)
+      const drop = (long ? 8 : cropped ? 3 : 6) * (0.14 + 0.83 * Math.sin(seed + k * 1.43) ** 4)
+      const size = long ? 0.011 + 0.013 * Math.sin(k) ** 2 : 0.021
+      patch(
+        b,
+        3,
+        7,
+        false,
+        (u, v, tint) => {
+          const spread = size * (2 * u - 1) * (1 - v ** 2.4)
+          const lock = angle + spread
+          const ridge = Math.sin(u * Math.PI)
+          const h = 0.31 + ridge * 1.13 + 0.51 * Math.cos(seed + k) - 0.99 * Math.exp(-v * v * 36)
+          tint.multiplyScalar(0.69 + ridge * 0.73 + 0.34 * Math.cos(seed + 7 * k))
+          if (v < 0.58) return hairPoint(lock, (0.58 - v) * 0.57, h)
+          const t = (v - 0.58) / 0.42
+          const y = hairPoint(lock, 0)[1] * 1000 - t * drop
+          const { w, r, z, flat } = profile(y)
+          const a = lock - (cropped ? -0.021 : 0.076 * sweepSide) * Math.sin(t * 1.68)
+          const sin = Math.sin(a),
+            cos = Math.cos(a)
+          const depth = h + 0.67 + 0.53 * Math.sin(t * 2.61)
+          return mm((w + depth) * sin, y, z - (r + depth) * cos * (1 + flat * (1 - cos)))
+        },
+        k % 5 ? hair : highlights,
+        (u, v) => strand(0.36 + 0.016 * u + 0.009 * k, 0.72 - 0.61 * v),
+      )
+    }
+  }
   if (long) {
+    if (!cap)
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 5; j++) {
+          const a = side * (1.04 + 0.018 * j)
+          const end = 37 + 6.75 * j + 6 * Math.cos(seed + j * 2)
+          const strands = [hairPoint(a, 0.31, 0.48), hairPoint(a, 0.12, 0.93)]
+          for (let i = 0; i <= 4; i++) {
+            const t = i / 4
+            const y = 101 * (1 - t) + end * t
+            const { w, r, z } = profile(y)
+            const angle = a + (0.16 * t + 0.04 * Math.sin(5 * t + seed)) * side
+            strands.push(
+              mm(
+                side * (w + 2.76 + 4.6 * t) * Math.sin(Math.abs(angle)),
+                y,
+                z - r * (0.11 + Math.cos(angle)),
+              ),
+            )
+          }
+          sweep(b, j % 3 ? hair : highlights, strands, [0.12, 0.63, 0.99, 0.79, 0.53, 0.34, 0.06], 4)
+        }
+      }
     if (bun || seed % 2 === 0 || role === 'clerk') {
       b.oval(hair, mm(0, 122, 110), mm(53, 49, 54), undefined, 14)
       b.ring(0x814932, mm(0, 116, 109), 0.049, 0.004, [0, 0, 0], 16, 5)
@@ -170,7 +233,7 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
         }
       }
   }
-  if (!cap) return
+  if (!cap) return span
   const color = bun
     ? 0xf5eed5
     : baker
@@ -234,8 +297,12 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     b.oval(0xbd3d28, mm(0, 151, -104), mm(10, 10, 3), undefined, 10)
     for (const i of [-1, 1]) b.rod(0xf0d297, mm(i * 6, 154, -107), mm(0, 147, -107), 0.0016)
   }
+  return span
 }
 export function blink(t: number, seed: number) {
   const phase = (t + seed * 0.67) % (3.1 + (seed % 5) * 0.39)
-  return 1 - 0.92 * Math.max(0, 1 - Math.abs(phase - 0.114) / 0.095)
+  return (
+    1 -
+    0.946 * (T.MathUtils.smoothstep(phase, 0.018, 0.103) - T.MathUtils.smoothstep(phase, 0.118, 0.253))
+  )
 }

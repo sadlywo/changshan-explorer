@@ -6,6 +6,7 @@ import { showers } from './city/showers'
 import { buildWorld } from './city/world'
 import { cityCrowd } from './city/life'
 import { atlas } from './city/atlas'
+import { expose, develop, visitorSeed } from './city/studioPrint'
 import { nearbyCard, postcard } from './city/postcard'
 import { scenicViews } from './city/vistas'
 import { arrive, decorate } from './city/roam'
@@ -109,7 +110,7 @@ async function run() {
     town.add(stores[k].root)
   })
   const vehicles = { car: makeVehicle('car'), bike: makeVehicle('bike') },
-    person = makePerson(94, 'commuter')
+    person = makePerson(visitorSeed, 'commuter')
   town.add(vehicles.car.root, vehicles.bike.root, person.root)
   const drive = await makeDrive(s, crowd.obstacles),
     v = drive.state,
@@ -427,6 +428,43 @@ async function run() {
     refresh()
     if (el('close')) click('close', close)
   }
+  function portraitSession() {
+    const place = net?.shopAt(s.person.x, s.person.z)
+    if (place?.id !== 0) return
+    const card = document.createElement('canvas')
+    let mono = true,
+      pose = 0
+    const moment = now()
+    const shoot = () => expose(place.lot, renderer, scene, person.root, pose)
+    let image = shoot()
+    panel(
+      'postcard',
+      '<div id="paper"></div><div><button id="close">离开</button><button id="retake">换姿势</button><button id="film">转彩色</button><button class="primary" id="saveCard">保存照片</button></div>',
+    )
+    dialog.classList.add('studio-print')
+    el('paper').append(card)
+    const print = () => {
+      develop(card, image, mono, moment)
+      el('film').textContent = mono ? '转彩色' : '转黑白'
+    }
+    print()
+    click('film', () => {
+      mono = !mono
+      print()
+    })
+    click('retake', () => {
+      pose = (pose + 1) % 3
+      image = shoot()
+      print()
+    })
+    click('saveCard', () => savePrint(card, '红旗街-' + (mono ? '黑白' : '彩色') + '纪念照'))
+  }
+  function savePrint(card: HTMLCanvasElement, title: string) {
+    const file = document.createElement('a')
+    file.href = card.toDataURL('image/jpeg', 0.96)
+    file.download = '常山漫游-' + title + '.jpg'
+    file.click()
+  }
   function souvenir(room?: string) {
     if (!net) return
     const item: Parameters<typeof postcard>[0] | undefined = room
@@ -442,17 +480,16 @@ async function run() {
       : nearbyCard(net, drive.pos())
     if (!item) return
     const card = postcard(item, net, renderer, scene, now(), room ? camera : undefined)
+    const inStudio = net.shopAt(s.person.x, s.person.z)?.id === 0
     panel(
       'postcard',
-      '<div id="paper"></div><div><button id="close">继续漫游</button><button class="primary" id="saveCard">保存明信片</button></div>',
+      '<div id="paper"></div><div><button id="close">继续漫游</button>' +
+        (inStudio ? '<button id="studioPrint">拍张人像</button>' : '') +
+        '<button class="primary" id="saveCard">保存明信片</button></div>',
     )
     el('paper').append(card)
-    click('saveCard', () => {
-      const file = document.createElement('a')
-      file.href = card.toDataURL('image/jpeg', 0.96)
-      file.download = '常山漫游-' + item.title + '.jpg'
-      file.click()
-    })
+    if (inStudio) click('studioPrint', portraitSession)
+    click('saveCard', () => savePrint(card, item.title))
   }
   function shop(k: Kind, choice = 0, qty = 1) {
     const o = { kind: k, choice, qty, ticket: s.served },
@@ -791,6 +828,7 @@ async function run() {
       else if (n === 'record' && net) {
         const q = net.recordAt(s.person.x, s.person.z)
         if (!q) return
+        const studio = net.shopAt(s.person.x, s.person.z)?.id === 0
         panel(
           'record',
           '<h2>' +
@@ -802,11 +840,13 @@ async function run() {
             '</p><p>参考　' +
             q.source +
             '</p><div>' +
+            (studio ? '<button id="studioPrint">拍张人像</button>' : '') +
             (q === guestRoom
               ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
               : '') +
             '<button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
         )
+        if (studio) click('studioPrint', portraitSession)
         if (q === guestRoom)
           click('innRest', () => {
             close()

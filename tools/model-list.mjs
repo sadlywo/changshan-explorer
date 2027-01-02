@@ -22,6 +22,7 @@ export const monuments = [
   'mall',
   'huayan',
   'cheng',
+  'sedan',
   'wugu',
 ]
 export const models = process.argv.includes('--landmarks')

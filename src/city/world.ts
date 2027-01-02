@@ -225,6 +225,7 @@ export function buildWorld(net: Network) {
             'tangxi',
             'lize',
             'dechuan',
+            'sedan',
             'library',
             'citrus',
             'expo',
