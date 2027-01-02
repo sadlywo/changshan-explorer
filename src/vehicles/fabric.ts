@@ -6,7 +6,7 @@ import type { V } from './geometry'
 const W = 1024,
   H = 512
 const clamp = T.MathUtils.clamp
-const tones = [0xcf9878, 0xe6b18e, 0xdca484]
+const tones = [0xcd977d, 0xe5b198, 0xdaa58d]
 export function skinTone(seed: number, role: string) {
   return role === 'steamer' ? 0xe4af88 : role === 'baker' ? 0xc99067 : tones[seed % tones.length]
 }
@@ -25,10 +25,17 @@ export function cloth(u: number, _v: number, p: V): [number, number] {
   return [clamp(537 + 809 * p[1], 470, 1009) / W, (8 + 83 * across) / H]
 }
 export function strand(u: number, v: number): [number, number] {
-  return [(478 + 531 * u) / W, (251 + 243 * v) / H]
+  return [(478 + 531 * u) / W, (290 + 204 * v) / H]
 }
 
-// The eye opening stays fixed. Translating these coordinates lets the iris
+// The alpha gradient at the foot of the hair tile represents very fine
+// strands. The opaque section also supplies the bun and swept-back hair.
+export function roots(u: number, t: number): [number, number] {
+  const y = t < 0.125 ? 245 + 304 * t : 283 + 240 * (t - 0.125)
+  return [(478 + 531 * Math.abs(2 * ((2 * u) % 1) - 1)) / W, y / H]
+}
+
+// Translating these coordinates lets the iris
 // slide behind the lids and keeps the limbal ring and corneal glints together.
 const eyeX = 740,
   eyeY = 166,
@@ -56,7 +63,7 @@ function surfaceNormals(pixels: Uint8ClampedArray) {
       const x = i * 2,
         y = j * 2
       let s = 0
-      if (x > 4 && x < 454 && y > 4 && y < 508) s = 0.0062
+      if (x > 4 && x < 454 && y > 4 && y < 508) s = 0.0101
       if (x > 466 && x < 1020) {
         if (y > 244 && y < 508) s = 0.0034
         if (y > 4 && y < 100) s = 0.006
@@ -104,6 +111,7 @@ export function characterMaterial() {
   for (let y = 0, n = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       let light: number,
+        coverage = 255,
         red = 0,
         blue = 0
       if (x < 458) {
@@ -112,7 +120,7 @@ export function characterMaterial() {
         const u = Math.abs(x - 228) / 2.46,
           v = (y - 108) / 2.38
         const freckle = soft((v - 49) / 15) * soft((u - 35) / 25)
-        const flush = 5 * freckle + 4 * soft((v - 36) / 14) * soft(u / 18)
+        const flush = 6.3 * freckle + 5.2 * soft((v - 36) / 14) * soft(u / 18)
         const shade = soft((v - 67) / 10) * soft((u - 31) / 22)
         light =
           244 +
@@ -123,7 +131,7 @@ export function characterMaterial() {
           31 * soft((v - 110) / 45) * soft((u - 75) / 14) -
           11 * shade
         red = flush + shade * 4 + noise(0.096 * x, 0.096 * y) * 10
-        blue = -flush * 0.76 + noise(0.037 * x, 0.037 * y) * 7
+        blue = 4.7 * shade - flush * 0.47 + noise(0.037 * x, 0.037 * y) * 7
         if (rand() < 0.015 * freckle) light -= 14 + rand() * 21
       } else if (y >= 104 && y < 238 && x < 598) {
         // Loop pairs in the exposed rib knit at the top of the zipper.
@@ -148,8 +156,8 @@ export function characterMaterial() {
           const fibers = noise(71 * angle, r * 0.78) * 34 + noise(39 * angle, r * 0.44) * 25
           const brown =
             T.MathUtils.smoothstep(r, 2.28, 2.68) * (1 - T.MathUtils.smoothstep(r, 4.98, 5.84))
-          light = 16 + brown * (51 + fibers - 7.2 * b)
-          red = 5 + brown * 22
+          light = 12 + brown * (42 + fibers - 6.4 * b)
+          red = 2 + brown * 17
           blue = 2 - brown * 20
         } else {
           light = 197 + noise(a * 0.55, b * 0.58) * 13 - 38 * soft((r - 5.92) / 0.72)
@@ -157,7 +165,7 @@ export function characterMaterial() {
           blue = -1
         }
         const reflection =
-          308 * soft((a + 1.72) / 0.8) * soft((b - 1.2) / 0.76) +
+          347 * soft((a + 1.72) / 0.82) * soft((b - 1.2) / 0.77) +
           131 * soft((a + 2.79) / 0.34) * soft((b - 0.89) / 0.3)
         const bounce = 85 * soft((a - 1.54) / 0.81) * soft((b + 1.92) / 0.37)
         light += reflection + bounce
@@ -172,23 +180,32 @@ export function characterMaterial() {
       } else {
         // Comb from the hairline toward the crown. Thin, irregular groups
         // cross one another, with a long highlight on the curved locks.
-        const v = (y - 250) / 243
+        const v = (y - 247) / 247
         const along = x + Math.sin(x * 0.089 + v * 6) * 1.3 + Math.sin(v * 4) * 5
-        const sheen = soft((v - 0.66 - 0.12 * Math.sin(x * 0.067)) / 0.19)
+        const sheen = soft((v - 0.56 - 0.11 * Math.sin(x * 0.087)) / 0.17)
+        if (y >= 241 && y < 285) {
+          const hair = along + 0.51 * Math.sin(x * 0.046 + v * 16)
+          const length =
+            262 +
+            10 * noise(hair * 0.112, 0.5) +
+            15 * noise(hair * 0.56, 1.3) +
+            24 * noise(hair * 0.988, 0.86)
+          coverage = 255 * T.MathUtils.smoothstep(y, length - 2.3, length + 2.6)
+        }
         light =
-          195 +
-          89 * noise(along * 0.22, v * 2) +
-          129 * noise(along * 1.21, v * 4) +
-          67 * noise(along * 2.81, v * 8) +
-          17 * noise(x * 0.1, v * 9) +
-          sheen * 25 +
+          177 +
+          99 * noise(along * 0.133, v * 1.5) +
+          134 * noise(along * 0.67, v * 3) +
+          116 * noise(along * 1.47, v * 6) +
+          28 * noise(x * 0.1, v * 9) +
+          sheen * 39 +
           (rand() - 0.5) * 13
         blue = 4 * sheen
       }
       pixels[n++] = light + red
       pixels[n++] = light
       pixels[n++] = light + blue
-      pixels[n++] = 255
+      pixels[n++] = coverage
     }
   // Freckles are distributed over the cheeks instead of speckling the eyes.
   for (let k = 0; k < 102; k++) {
@@ -200,8 +217,8 @@ export function characterMaterial() {
         const falloff = soft(Math.hypot(x - a, y - b) / r)
         const index = (y * W + x) * 4
         pixels[index] -= 16 * falloff
-        pixels[index + 1] -= 33 * falloff
-        pixels[index + 2] -= 39 * falloff
+        pixels[index + 1] -= 27 * falloff
+        pixels[index + 2] -= 33 * falloff
       }
   }
   const map = new T.DataTexture(new Uint8Array(pixels.buffer), W, H)
@@ -217,14 +234,17 @@ export function characterMaterial() {
         v = (16 * y + 8 - 108) / 2.38
       const value =
         x < 29
-          ? 199 - 38 * soft(u / 19) * soft((v - 49) / 33)
+          ? 186 -
+            44 * soft(u / 19) * soft((v - 49) / 33) -
+            27 * soft(u / 51) * soft((v - 111) / 20) -
+            15 * soft((Math.abs(u) - 42) / 18) * soft((v - 54) / 16)
           : y < 7 || (x < 38 && y < 15)
             ? 227
             : y < 15
               ? x >= 55
                 ? 176
-                : 147
-              : 173
+                : 128
+              : 161
       rough.set([255, value, 0, 255], (64 * y + x) * 4)
     }
   const roughnessMap = new T.DataTexture(rough, 64, 32)
@@ -234,6 +254,7 @@ export function characterMaterial() {
   // on both slots so the exporter can consume its raw byte data.
   return new T.MeshStandardMaterial({
     map,
+    alphaTest: 0.46,
     roughnessMap,
     normalMap: surfaceNormals(pixels),
     // Derivative tangents in Three.js use the opposite bitangent to glTF.

@@ -147,6 +147,192 @@
 .on-bus #touch {
   display: none;
 }
+#cabinTools {
+  position: absolute;
+  right: 32px;
+  top: 84px;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 18px;
+  border: 1px solid #fffbeb42;
+  background: #102822df;
+  backdrop-filter: blur(12px);
+}
+#cabinTools button {
+  font-size: 13px;
+  padding: 10px 14px;
+  background: transparent;
+  border-radius: 13px;
+  color: #fff8e5;
+}
+#cabinTools #cabinPlan {
+  background: #e6f2db;
+  color: #214236;
+  font-weight: 600;
+}
+#cabinTools button:enabled:hover {
+  background: #ffe4a6;
+  color: #472f1b;
+}
+#cabinTools button:disabled {
+  color: #cfdbc7;
+}
+.cabin article {
+  width: min(504px, 95vw);
+}
+.cabin header,
+.cabin .cabinAisle,
+.cabinKey {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cabin h2,
+.cabin p {
+  margin: 0;
+}
+.cabin p {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.cabinMap {
+  padding: 16px 20px 16px 14px;
+  border-radius: 14px 31px 31px 14px;
+  border: 2px solid #c2d3c6;
+  border-right: 7px solid #668d84;
+  background: #f0f0de;
+}
+.cabinMap div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+}
+.cabinMap button {
+  grid-row: 1;
+  border-radius: 7px;
+  border: 1px solid #82b598;
+  border-left-width: 4px;
+  height: 46px;
+  padding: 0;
+  font: 600 14px system-ui;
+}
+.cabinMap button,
+.cabinKey span:first-child::before {
+  background: #dcf0dd;
+  color: #194e40;
+}
+.cabinMap button:disabled,
+.cabinKey span:nth-child(2)::before {
+  background: #d6d9cf;
+  color: #6f776e;
+  border-color: #b2b9b0;
+}
+.cabinMap button[aria-pressed='true'],
+.cabinKey span:last-child::before {
+  background: #f7bd64;
+  color: #583813;
+  border-color: #bb7e35;
+}
+.cabinMap button:enabled:hover {
+  background: #25634e;
+  color: white;
+}
+.cabinMap .cabinAisle {
+  padding: 10px 1px;
+  font-size: 12px;
+  color: #557165;
+}
+.cabinMap small {
+  grid-area: 1 / 4;
+  place-self: center;
+  font-size: 12px;
+}
+.cabinKey {
+  margin: 15px 0;
+  font-size: 13px;
+  justify-content: center;
+  gap: 18px;
+}
+.cabinKey span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  margin-right: 5px;
+  border: 1px solid #0002;
+  vertical-align: middle;
+}
+#aisleStand {
+  width: 100%;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .on-bus.cabin-ready #touch:not([hidden]) {
+    display: block;
+  }
+  .on-bus #touch button {
+    display: none;
+  }
+  #cabinTools {
+    right: 12px;
+    top: 112px;
+  }
+  #cabinTools button {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .cabinMap {
+    padding: 12px 10px;
+  }
+  .cabinMap div {
+    gap: 3px;
+  }
+  .cabinMap button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) {
+  #cabinTools {
+    top: 175px;
+  }
+  .on-bus.cabin-ready #stick {
+    bottom: 78px;
+  }
+  .on-bus.cabin-ready #prompt {
+    bottom: 91px;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+}
+@media (max-height: 500px) {
+  .cabin article {
+    padding: 12px 18px;
+  }
+  .cabin h2 {
+    font-size: 21px;
+  }
+  .cabin p,
+  .cabinKey {
+    margin: 8px 0;
+  }
+  .cabinMap {
+    padding: 10px 12px;
+  }
+  .cabinMap .cabinAisle {
+    padding: 6px 0;
+  }
+  .cabinMap button {
+    height: 38px;
+  }
+  .on-bus.cabin-ready #toast {
+    bottom: 82px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
 #rideGuide {
   position: absolute;
   left: 28px;

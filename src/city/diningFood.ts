@@ -4,6 +4,7 @@ import { rng } from '../world/materials'
 import { rail } from './landmarkShapes'
 import { mealNames } from '../save/game'
 
+import { streetDish } from './westFood'
 type Dish = (typeof mealNames)[number]
 function ceramic(profile: number[][]) {
   return new T.LatheGeometry(
@@ -46,7 +47,7 @@ const mint = '#338438',
 // The dish in the picker and the one on the table use the same metre-scale model.
 export function serve(b: Batch, name: Dish) {
   const r = rng(98 + mealNames.indexOf(name) * 32),
-    noodles = name === '黑鱼面',
+    noodles = name === '黑鱼面' || name === '常山贡面' || name === '清汤馄饨',
     fish = name === '剁椒蒸海鲈鱼'
   b.add(
     noodles ? bowl : plate,
@@ -60,7 +61,7 @@ export function serve(b: Batch, name: Dish) {
     0,
     0,
     0,
-    new T.Color(noodles ? '#c29451' : '#fff9ec'),
+    new T.Color(noodles && name === '黑鱼面' ? '#c29451' : '#fff9ec'),
   )
   const m = noodles ? 0.213 : 0.272
   b.add(
@@ -77,6 +78,7 @@ export function serve(b: Batch, name: Dish) {
     0,
     new T.Color(noodles ? '#5b3920' : '#20538a'),
   )
+  if (streetDish(b, name)) return
   b.add(
     disk,
     0,

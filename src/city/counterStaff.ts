@@ -5,6 +5,8 @@ import { contact } from '../vehicles/geometry'
 import { local, type Network } from './network'
 
 const hatShape = new T.CylinderGeometry(0.104, 0.101, 0.124, 24)
+const vermilion = new T.MeshStandardMaterial({ color: '#b52412', roughness: 0.91 })
+const bill = new T.SphereGeometry(1, 20, 8)
 const cotton = new T.MeshStandardMaterial({ color: '#f4eee0', roughness: 0.98 })
 // Standing characters have fixed foot contacts. Only their attention, hands and
 // upper bodies follow the player, so the solid footprint stays behind the desk.
@@ -22,6 +24,7 @@ export function counterStaff(town: T.Group, net: Network) {
       yaw = p.a + turn
     const c = Math.cos(yaw),
       s = Math.sin(yaw)
+    const seated = site === net.sites.ximen && u > -2
     const fruit = id === 'citrus'
     let person: ReturnType<typeof rig> | undefined
     let focus = 0,
@@ -37,12 +40,30 @@ export function counterStaff(town: T.Group, net: Network) {
         return
       }
       if (!person) {
-        person = rig(seed, fruit || id === 'aifei' || id === 'kitchen' ? 'clerk' : 'resident')
+        person = rig(
+          seed,
+          seated
+            ? 'commuter'
+            : site === net.sites.longmen
+              ? 'resident'
+              : fruit || id === 'aifei' || id === 'kitchen'
+                ? 'clerk'
+                : 'resident',
+        )
         if (id === 'kitchen' && site === net.eateries.find((e) => e.key === 'dazhong')) {
           const cap = new T.Mesh(hatShape, cotton)
           cap.scale.z = 1.17
           cap.position.set(0, 0.191, 0.012)
           person.root.getObjectByName('head')?.add(cap)
+        }
+        if (seated) {
+          const brim = new T.Mesh(bill, vermilion),
+            cap = new T.Mesh(bill, vermilion)
+          cap.scale.set(0.114, 0.081, 0.13)
+          cap.position.set(0, 0.129, 0.007)
+          brim.scale.set(0.103, 0.012, 0.103)
+          brim.position.set(0, 0.107, -0.098)
+          person.root.getObjectByName('head')?.add(cap, brim)
         }
         person.root.position.set(p.x, net.y(p.x, p.z), p.z)
         person.root.rotation.y = yaw
@@ -62,14 +83,14 @@ export function counterStaff(town: T.Group, net: Network) {
       const wave = Math.sin(Math.PI * T.MathUtils.clamp((t - greeted) / 1.45, 0, 1)) ** 2
       const motion = 0.5 + 0.5 * Math.sin(t * 1.744 + seed)
       person.pose(
-        [0, 0.875 + 0.003 * Math.sin(t * 2.126), 0],
+        [0, (seated ? 0.598 : 0.875) + 0.003 * Math.sin(t * 2.126), 0],
         0.054 - 0.039 * wave,
         focus,
         (i) => {
           const raise = i === 1 ? wave : 0
-          const y = 1.041 + 0.058 * motion + 0.371 * raise
+          const y = (seated ? 0.959 : 1.041) + 0.058 * motion + 0.371 * raise
           return [
-            [i * 0.104, 0.08, i * 0.029],
+            [i * 0.104, 0.08, (seated ? -0.415 : 0) + i * 0.029],
             [i * (0.167 + 0.03 * motion + 0.072 * raise), y, -0.369 - 0.051 * motion + 0.153 * raise],
             0,
           ]
@@ -81,6 +102,11 @@ export function counterStaff(town: T.Group, net: Network) {
   }
   const tables = diners(town, net)
   const buyers = [
+    station('kitchen', -0.881, 2.316, Math.PI + 0.412, 175, net.sites.ximen),
+    station('kitchen', -5.55, -2.466, Math.PI, 143, net.sites.ximen),
+    station('kitchen', -0.413, -2.927, Math.PI, 218, net.sites.longmen),
+    station('kitchen', 1.016, -3.561, Math.PI, 231, net.sites.eastBites),
+    station('market', 0.198, 1.611, Math.PI, 236, net.sites.eastStay),
     station('market', -2.924, 4.48, Math.PI / 2, 85, net.sites.youxiang),
     station('market', 2.924, 9.018, -Math.PI / 2, 116, net.sites.youxiang),
     station('market', -2.989, 3.24, Math.PI / 2 + 0.28, 72, net.sites.youxiang),

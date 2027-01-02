@@ -2,6 +2,14 @@ import * as T from 'three'
 import { irisCenter, pupilScale } from './fabric'
 
 export type Span = { start: number; end: number }
+type FaceSpan = Span & {
+  lower: number
+  upper: number
+  inside: number
+  columns: number
+  rings: number
+  halfWidth: number
+}
 
 // Pause on a fixation, then look away. The fast eye target and the slower
 // head follow the same timed path. Velocities vanish at both ends of a turn.
@@ -19,7 +27,7 @@ export function lookAround(t: number, seed: number) {
 // Only cache mobile vertices, only when a face first gets close to a camera.
 // Skin, eyebrow hairs and lip margins deform together, excluding spectacles.
 // Geometry stays in bind space with exactly the same skeleton and draw count.
-function muscles(position: T.BufferAttribute, span: Span) {
+function muscles(position: T.BufferAttribute, span: FaceSpan) {
   const deltas: number[] = []
   const soft = (x: number) => Math.exp(-x * x)
   for (let i = span.start; i < span.end; i++) {
@@ -28,31 +36,51 @@ function muscles(position: T.BufferAttribute, span: Span) {
       z = position.getZ(i)
     const u = Math.abs(x * 1000),
       v = y * 1000
-    if (z > -0.046 || u > 62 || v < -6 || v > 111) continue
-    const corner = soft((u - 23) / 12) * soft((v - 12) / 13)
+    if (z > -0.022 || u > 62 || v < -35 || v > 111) continue
+    const corner = soft((u - 23) / 15.5) * soft((v - 12) / 13)
     const cheek = soft((u - 36) / 17) * soft((v - 43) / 18)
     const brow = soft((u - 29) / 24) * soft((v - 90) / 9)
-    if (corner + cheek + brow < 0.058) continue
+    // Weight the chin and lower lip separately. The skin below the
+    // vermilion moves with the mandible, fading toward the jaw hinge.
     const side = Math.sign(x)
+    const full = Math.max(0, 1 - (u / span.halfWidth) ** 2) ** 2.14
+    const ala = soft((u - 11) / 6.1) * soft((v - 36) / 6.9)
+    const chin = soft(u / 39) * (1 - T.MathUtils.smoothstep(v, -6, 12))
+    let release = -1.62 * chin
+    if (i >= span.lower) {
+      const origin = i >= span.inside ? span.inside : i >= span.upper ? span.upper : span.lower
+      const ring = Math.floor((i - origin) / (span.columns + 1))
+      if (i >= span.inside) release = (-2.18 + ring * 0.65) * full
+      else
+        release = T.MathUtils.lerp(
+          (i >= span.upper ? 0.42 : -2.18) * full,
+          release,
+          (ring / span.rings) ** 1.42,
+        )
+    }
+    if (corner + cheek + brow + Math.abs(release) + ala < 0.046) continue
     deltas.push(
       i,
       x,
       y,
       z,
       side * corner * 0.00152,
-      (corner * 0.00247 + cheek * 0.00151) * (1 + side * 0.104),
+      (corner * 0.00234 + cheek * 0.00151) * (1 + side * 0.104),
       corner * 0.00082 - cheek * 0.00094,
       brow * (0.00174 + side * 0.00056),
+      release * 0.001,
+      chin * 0.00029,
+      side * ala * 0.00046,
     )
   }
   const weights = new Float32Array(deltas)
-  return (smile: number, arch: number) => {
-    for (let j = 0; j < weights.length; j += 8) {
+  return (smile: number, arch: number, breath: number) => {
+    for (let j = 0; j < weights.length; j += 11) {
       position.setXYZ(
         weights[j],
-        weights[j + 1] + weights[j + 4] * smile,
-        weights[j + 2] + weights[j + 5] * smile + weights[j + 7] * arch,
-        weights[j + 3] + weights[j + 6] * smile,
+        weights[j + 1] + weights[j + 4] * smile + weights[j + 10] * breath,
+        weights[j + 2] + weights[j + 5] * smile + weights[j + 7] * arch + weights[j + 8] * breath,
+        weights[j + 3] + weights[j + 6] * smile + weights[j + 9] * breath,
       )
     }
     position.addUpdateRange(span.start * 3, (span.end - span.start) * 3)
@@ -60,7 +88,7 @@ function muscles(position: T.BufferAttribute, span: Span) {
   }
 }
 
-export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?: Span) {
+export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?: FaceSpan) {
   const { uv, position } = mesh.geometry.attributes
   if (!(uv instanceof T.BufferAttribute && position instanceof T.BufferAttribute))
     throw new Error('Missing face attributes')
@@ -70,9 +98,11 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
     last = -1,
     lastSmile = -1,
     lastBrow = -1,
+    lastBreath = -1,
     lastX = 0,
     lastY = 0,
     aperture = 1,
+    lidOffset = 0,
     previousAperture = 1
   const from = new T.Vector3(),
     to = new T.Vector3()
@@ -95,9 +125,17 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
       y = 0.4 * Math.sin(clock * 1.31 + seed) + 0.59 * aim
       const smile = T.MathUtils.smoothstep(turn * (seed % 2 ? -1 : 1), -0.14, 0.99)
       const arch = 0.8 * Math.abs(aim) + 0.14 * Math.cos(clock * 1.49 + seed)
-      if (Math.abs(smile - lastSmile) + Math.abs(arch - lastBrow) > 0.042) {
+      // Follow the torso's breathing phase. The lower lip relaxes on
+      // exhalation with a wider release at the peak of a smile.
+      const exhale = T.MathUtils.smoothstep(-Math.cos(clock * 2.1 + seed), -0.72, 0.92)
+      const breath = exhale * (0.46 + 0.54 * smile)
+      if (
+        Math.abs(smile - lastSmile) + Math.abs(arch - lastBrow) > 0.042 ||
+        Math.abs(breath - lastBreath) > 0.022
+      ) {
         move ??= muscles(position, span)
-        move(smile, arch)
+        move(smile, arch, breath)
+        lastBreath = breath
         lastSmile = smile
         lastBrow = arch
       }
@@ -119,7 +157,7 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
     previousAperture = open
     // Close from the top, clipping the iris at a constant physical radius.
     // The skin carries a curved lash shadow for full closure.
-    const dy = (y - (span ? 1.96 : 0) * (1 - open)) * pupilScale[1]
+    const dy = (y + lidOffset) * pupilScale[1]
     lastX = x
     lastY = y
     for (const { start, rest } of eyes) {
@@ -133,7 +171,8 @@ export function faceAnimation(mesh: T.Mesh, pupils: Span[], seed: number, span?:
     }
     uv.needsUpdate = true
   }
-  return (t: number, opening = 1) => {
+  return (t: number, opening = 1, offset = 0) => {
+    lidOffset = offset
     clock = t
     aperture = opening
   }

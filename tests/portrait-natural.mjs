@@ -79,7 +79,28 @@ await checkPortraits(async (page) => {
     const loaded = await new GLTFLoader().parseAsync(binary, '')
     const skin = loaded.scene.getObjectByProperty('isSkinnedMesh', true)
     const normal = skin.material.normalMap
+    const colour = skin.material.map.image
+    const canvas = document.createElement('canvas')
+    canvas.width = colour.width
+    canvas.height = colour.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(colour, 0, 0)
+    // Check the decoded alpha channel, not just the glTF material flag.
+    // The mask may affect a narrow strip inside the hair tile only.
+    const alpha = ctx.getImageData(0, 0, colour.width, colour.height).data
+    let coverage = 0,
+      leaks = 0
+    for (let p = 3; p < alpha.length; p += 4) {
+      if (alpha[p] >= 255 * skin.material.alphaTest) continue
+      const x = (p >> 2) % colour.width,
+        y = Math.floor(p / (4 * colour.width))
+      if (x >= 458 && y >= 241 && y < 285) coverage++
+      else leaks++
+    }
     const material = {
+      cutoff: skin.material.alphaTest,
+      coverage,
+      leaks,
       shared: avatar.getObjectByProperty('isSkinnedMesh', true).material.normalMap === normalMap,
       width: normal.image.width,
       height: normal.image.height,
@@ -102,6 +123,9 @@ await checkPortraits(async (page) => {
   for (const i of [1, 3]) assert.ok(info[i].opening > 0.32 && info[i].opening < 0.72)
   assert.ok(material.shared && material.width === 512 && material.height === 256)
   assert.deepEqual(material.loadedScale, material.scale)
+  assert.ok(
+    material.cutoff > 0 && material.cutoff < 1 && material.coverage > 512 && material.leaks === 0,
+  )
   const ranges = motion[0].map((_, axis) => {
     const values = motion.map((p) => p[axis])
     const min = Math.min(...values),

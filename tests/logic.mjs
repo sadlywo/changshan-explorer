@@ -401,7 +401,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
   assert.equal(net.fronts.size, 18)
   assert.equal(new Set(net.fronts.values()).size, 9)
   assert.equal(tower.world_position_m, null)
-  assert.equal(net.stops.length, 39)
+  assert.equal(net.stops.length, 43)
   for (const [i, name] of [
     [6, '文峰广场'],
     [19, '红旗街'],
@@ -425,7 +425,7 @@ test('演示街区的独立地标、门面和步行落点', () => {
 
 test('精修地标可从街面抵达，明信片点位显示建筑名', () => {
   const net = new Network(district)
-  assert.equal(net.extraStops.size, 20)
+  assert.equal(net.extraStops.size, 24)
   assert.equal(new Set(net.stops.map((s) => s.name)).size, net.stops.length)
   for (const {
     key,
@@ -572,7 +572,7 @@ test('胡柚过秤与早餐共用余额，拒绝重复付款，旧档和新档�
 test('白马路街面替换不改变其他建筑的贴图种子，旅店楼梯逐级连通', () => {
   const before = dajieBlock(district).data,
     net = new Network(district)
-  assert.equal(before.buildings.length - net.data.buildings.length, 12)
+  assert.equal(before.buildings.length - net.data.buildings.length, 18)
   net.data.buildings.forEach((lot, i) => assert.deepEqual(lot, before.buildings[net.facadeIds[i]]))
   assert.equal(new Network(net.data).data.places.filter(([id]) => id === 'aifei').length, 1)
   const { x, z, a } = net.sites.aifei
@@ -596,9 +596,9 @@ test('白马路街面替换不改变其他建筑的贴图种子，旅店楼梯�
 })
 
 test('小馆订单只收一次款，菜品可读档，非法菜号不扣钱', () => {
-  assert.equal(new Set(mealNames).size, 9)
+  assert.equal(new Set(mealNames).size, 15)
   const s = fresh()
-  s.money = 180
+  s.money = 300
   for (const key of Object.keys(kitchen))
     for (const [j, [name, cost]] of kitchen[key].entries()) {
       const { money, served } = s
@@ -642,6 +642,43 @@ test('六间店铺独立识别，朝向门内外可区分，重复初始化不�
       if (expected) {
         assert.equal(net.indoors(q.x, q.z), true)
         assert.equal(net.y(q.x, q.z), 0.174)
+      }
+    }
+  }
+})
+
+test('西门两头可走，雨棚和露天段分开判定，文峰东路平台连通客房', () => {
+  const net = new Network(district)
+  for (const id of ['ximen', 'longmen', 'eastBites', 'eastStay']) {
+    const { x, z, a } = net.sites[id]
+    const point = (u, v) => local(x, z, a, u, v)
+    const related = new Network(net.data)
+    assert.equal(related.data.places.filter(([k]) => k === id).length, 1)
+    assert.equal(related.data.buildings.length, net.data.buildings.length)
+    const { x: X, z: Z } = point(0, 6)
+    assert.equal(net.diningKey(X, Z), undefined)
+    if (id === 'eastStay') {
+      let prev = 0.156
+      for (let i = 0; i <= 960; i++) {
+        const { x, z } = point(-4.15, 4.8 - i * 0.01)
+        const y = net.y(x, z)
+        assert.ok(y >= prev && y - prev < 0.008)
+        assert.ok(net.indoors(x, z))
+        prev = y
+      }
+      assert.equal(prev, 4.984)
+      const { x, z } = point(0.13, -2.1)
+      assert.ok(net.recordAt(x, z).name.includes('双床房'))
+      assert.equal(net.diningKey(x, z), undefined)
+    } else {
+      const { x, z } = point(0, 3.45)
+      assert.equal(net.diningKey(x, z), id)
+      if (id === 'ximen') {
+        assert.ok(net.indoors(x, z))
+        const rear = point(0, -3),
+          oven = point(-5.55, 2)
+        assert.equal(net.indoors(rear.x, rear.z), false)
+        assert.equal(net.diningKey(oven.x, oven.z), 'kiln')
       }
     }
   }

@@ -1,0 +1,37 @@
+#dialog.arcade article {
+  background: #152831;
+  color: #ffebbf;
+  width: min(820px, 96vw);
+  text-align: center;
+  padding: 12px;
+}
+#dialog.arcade canvas {
+  display: block;
+  width: 100%;
+  max-height: 54dvh;
+  object-fit: contain;
+  margin: 8px auto;
+}
+#dialog.arcade div {
+  gap: 8px;
+  justify-content: center;
+  margin: 8px auto 0;
+}
+#dialog.arcade button {
+  touch-action: manipulation;
+  padding: 10px clamp(6px, 2vw, 22px);
+}
+#dialog.arcade button:disabled {
+  opacity: 0.67;
+}
+#dialog.arcade small {
+  color: #fff0d2;
+}
+@media (max-height: 450px) {
+  #dialog.arcade header {
+    display: none;
+  }
+  #dialog.arcade canvas {
+    margin-top: 0;
+  }
+}

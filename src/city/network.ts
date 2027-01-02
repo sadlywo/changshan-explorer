@@ -3,6 +3,8 @@ import { academyAt, citrusAt } from './orchardFloor.ts'
 import { libraryAt } from './libraryFloor.ts'
 import { sedanAt, passage, setback } from './sedanFloor.ts'
 import { departmentAt } from './departmentFloor.ts'
+import { westBlock, westAt } from './westFloor.ts'
+import { eastBlock, eastAt, eastDiner } from './eastFloor.ts'
 import { diningUnits, diningBlock, diningAt } from './diningFloor.ts'
 import { baimaBlock, baimaAt } from './baimaFloor.ts'
 import { northAt, northHeight } from './northFloor.ts'
@@ -26,6 +28,10 @@ export function local(x: number, z: number, a: number, u: number, v: number) {
 }
 const titleRadius: Record<string, number> = {
   aifei: 12,
+  eastBites: 9,
+  eastStay: 9,
+  ximen: 15,
+  longmen: 9,
   youxiang: 24,
   dazhong: 10,
   donglu: 10,
@@ -76,6 +82,13 @@ export class Network {
   dinerAt(x: number, z: number) {
     return diningAt(this.eateries, x, z)
   }
+  diningKey(x: number, z: number) {
+    const west = westAt(this.sites, x, z)
+    if (west) return west.key
+    if (eastAt(this.sites, x, z)?.record === eastDiner) return 'eastBites'
+    const key = this.dinerAt(x, z)?.key
+    return key === 'duoyuan' ? undefined : key
+  }
   spawn!: { person: Pose; bike: Pose; car: Pose }
   data: CityData
   fronts: ReturnType<typeof coreFronts>
@@ -85,7 +98,7 @@ export class Network {
   constructor(data: CityData) {
     const block = dajieBlock(data)
     this.dajie = block.profiles
-    this.data = diningBlock(baimaBlock(block.data))
+    this.data = westBlock(eastBlock(diningBlock(baimaBlock(block.data))))
     // Replacing street lots must not reshuffle the procedural materials elsewhere.
     const ids = new Map(block.data.buildings.map((l, i) => [l, i]))
     this.facadeIds = this.data.buildings.map((l) => ids.get(l)!)
@@ -294,6 +307,8 @@ export class Network {
       return oldRecord(this, shop.lot)
     }
     return (
+      westAt(this.sites, x, z)?.record ??
+      eastAt(this.sites, x, z)?.record ??
       this.dinerAt(x, z)?.record ??
       baimaAt(this.sites.aifei, x, z)?.record ??
       this.workshopAt(x, z)?.record ??
@@ -308,6 +323,8 @@ export class Network {
   indoors(x: number, z: number) {
     return (
       inHall(this.sites, x, z) ||
+      !!westAt(this.sites, x, z)?.covered ||
+      !!eastAt(this.sites, x, z)?.covered ||
       !!this.dinerAt(x, z) ||
       !!baimaAt(this.sites.aifei, x, z) ||
       !!this.shopAt(x, z) ||
@@ -323,7 +340,11 @@ export class Network {
   y(x: number, z: number) {
     if (this.dinerAt(x, z)) return 0.174
     const interior =
-      baimaAt(this.sites.aifei, x, z) ?? this.workshopAt(x, z) ?? libraryAt(this.sites.library, x, z)
+      westAt(this.sites, x, z) ??
+      eastAt(this.sites, x, z) ??
+      baimaAt(this.sites.aifei, x, z) ??
+      this.workshopAt(x, z) ??
+      libraryAt(this.sites.library, x, z)
     if (interior) return interior.y
     const house = sedanAt(this.sites.sedan, x, z)
     if (house) return house.y

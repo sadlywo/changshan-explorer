@@ -2,7 +2,9 @@ import * as T from 'three'
 import { rig } from '../vehicles/person'
 import { contact } from '../vehicles/geometry'
 import { visitorSeed } from './studioPrint'
-import { posePassenger, lastCrossing, type Mark } from './busPassengers'
+import { aisleClearAt, posePassenger, lastCrossing, type Mark } from './busPassengers'
+import { aisle, busCabin, fromWindow, type Origin } from './busCabin'
+import { firstSeat, floor } from './busSeats'
 import { dwell, type Coach, type Service } from './busService'
 import { local, type Network } from './network'
 import { distance } from './busRoute'
@@ -12,15 +14,12 @@ import type { makeDrive } from '../player/move'
 
 type Drive = Awaited<ReturnType<typeof makeDrive>>['state']
 type Camera = ReturnType<typeof follow>
-const floor = 0.7285,
-  right = Math.PI / 2,
+const right = Math.PI / 2,
   front = 3.185,
   rear = -0.85
 // Right window seat immediately in front of the rear doors. The adjacent
 // seat is reserved for the rotating NPC, not shared with the player.
-const seatX = -3.48 + 4 * 0.916,
-  seatZ = 0.828
-const sit: Mark = [seatX + 0.1, seatZ, -right, floor]
+const sit: Mark = [firstSeat.x + 0.1, firstSeat.z, -right, floor]
 const approach: Mark[] = [
   [front, 1.844, 0],
   [front, 1.446, 0, 0.283],
@@ -107,8 +106,10 @@ type Trip = {
   stride: number
   look: number
   pitch: number
+  origin?: Origin
 }
 export function busTraveller(net: Network, sim: Service, state: State, v: Drive) {
+  const cabin = busCabin()
   const rider = rig(visitorSeed, 'commuter')
   const root = rider.root
   root.name = '乘车玩家'
@@ -121,19 +122,30 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
   function reset() {
     if (trip?.bus.doorHold) trip.bus.doorHold = 0
     trip = undefined
+    cabin.reset()
     document.body.classList.remove('bus-alighting')
     root.visible = false
     view = undefined
   }
-  function begin(bus: Coach, point: Pose, look: number, pitch: number, out: boolean) {
+  function begin(bus: Coach, point: Pose, look: number, pitch: number, out: boolean, origin?: Origin) {
     document.body.classList.toggle('bus-alighting', out)
     const footway = pavement(point, bus, out)
-    const marks = out ? exit.concat(footway) : footway.concat(approach)
-    const door = out ? 8 : footway.length + 2
+    let route = exit
+    if (origin) {
+      route = fromWindow(origin)
+      aisle(route, rear)
+      route.push(...exit.slice(5))
+    }
+    const marks = out ? route.concat(footway) : footway.concat(approach)
+    const door = out ? route.length - 3 : footway.length + 2
     const stride = 0.314
-    const protect = out ? 2 : 0
+    const protect = out ? Math.max(2 * (origin?.sit ?? 1), origin?.rail?.amount ?? 0) : 0
     const earliest = lastCrossing(bus, out) + 1.23 - (dwell - bus.remain)
-    const delay = Math.max(0, earliest - (door + protect + 0.34) * stride)
+    const delay = Math.max(
+      0,
+      earliest - (door + protect + 0.34) * stride,
+      origin ? aisleClearAt(bus) - (dwell - bus.remain) : 0,
+    )
     // Keep the doors interlocked even when E is pressed in the final
     // second of dwell. Only the time needed to clear the steps is added.
     const reserve = delay + (door + protect + 3.3) * stride + 0.61
@@ -148,10 +160,17 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
       start: sim.elapsed + delay + protect * stride,
       began: sim.elapsed,
       out,
+      origin,
       look,
       pitch,
     }
     update()
+  }
+  function ready() {
+    return !!trip && !trip.out && (sim.elapsed - trip.start) / trip.stride >= trip.marks.length + 1.96
+  }
+  function advance() {
+    if (trip && ready()) cabin.advance(trip.bus, sim.elapsed)
   }
   function update() {
     const t = trip
@@ -166,9 +185,28 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
       return
     }
     const frame = out ? t.frame : bus
-    const seated = !out && q >= marks.length + 1.96
-    const phase = seated ? 'seated' : out ? 'alighting' : q < 0 ? 'waiting' : 'boarding'
-    const body = posePassenger(rider, net, frame, 0, q, out, sim.elapsed, phase, marks)
+    advance()
+    const position = ready() ? cabin.pose(sim.elapsed) : undefined
+    const phase = position?.phase ?? (out ? 'alighting' : q < 0 ? 'waiting' : 'boarding')
+    const departing = t.origin && {
+      sit: t.origin.sit * ease(-q / Math.max(0.01, 2 * t.origin.sit)),
+      rail:
+        t.origin.rail && q < 0
+          ? { ...t.origin.rail, amount: t.origin.rail.amount * ease(-q) }
+          : undefined,
+    }
+    const body = posePassenger(
+      rider,
+      net,
+      frame,
+      0,
+      position?.step ?? q,
+      out,
+      sim.elapsed,
+      phase,
+      position?.marks ?? marks,
+      position?.body ?? departing,
+    )
     const { x, z, sit, y } = body
     const third = !v.first
     root.visible = true
@@ -177,13 +215,34 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
     const size = third ? 1 : 0.0001
     head.scale.setScalar(size)
     gaze.scale.set(size, size * gaze.scale.y, size)
-    root.userData = { coach: bus.index, phase, step: q, door, sit, x, z, y, seed: visitorSeed }
+    const offsetLook = 0.418 * sit * Math.sign(z)
+    root.userData = {
+      coach: bus.index,
+      phase,
+      step: q,
+      door,
+      sit,
+      x,
+      z,
+      y,
+      seed: visitorSeed,
+      heading: body.heading,
+      look: offsetLook,
+      seat: phase === 'seated' ? cabin.seat?.id : undefined,
+      holding: position?.body.rail?.amount,
+    }
     if (third) {
-      if (seated) {
+      if (phase === 'seated') {
         view = undefined
         return
       }
       const inside = out ? q < door - 2.9 : q > door + 3.8
+      if (position || (inside && t.origin)) {
+        const eye = local(frame.x, frame.z, frame.a, Math.max(-3.81, x - 2.15), 0.03)
+        const focus = local(frame.x, frame.z, frame.a, x + 0.29, z)
+        view = { eye: [eye.x, 2.61, eye.z], focus: [focus.x, y + 1.079, focus.z], fov: 77 }
+        return
+      }
       const focus = local(frame.x, frame.z, frame.a, x, z)
       // Once through the door use an aisle view, so the side panels of
       // the bus never hide the walk to the seat or the start of the exit.
@@ -199,10 +258,14 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
     }
     const onStreet = relative(frame, point).a
     const offset = out ? marks.length - 1 : door
-    const seatLook = t.look + 0.418
+    const seatLook = t.look + (t.origin?.look ?? 0.418)
     const pitch = out ? t.pitch : v.pitch
     let a, tilt, wide
-    if (!out) {
+    if (position) {
+      a = -right + offsetLook + v.look
+      tilt = pitch
+      wide = 78
+    } else if (!out) {
       const face = ease((q - door + 2.7) / 1.9)
       const turn = ease((q - door + 0.84) / 4.76)
       const window = ease((q - door - 6.12) / 5.94)
@@ -214,10 +277,10 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
       tilt = mix(tilt, -0.055, lower) + pitch + 0.055
       wide = mix(62, 78, ease((q + 1) / 4))
     } else {
-      const aisle = ease((q + 1.95) / 4.95),
-        doorway = ease((q - 2.15) / 4.9),
+      const aisle = ease((q + (t.origin ? 0 : 1.95)) / Math.min(4.95, door - 2)),
+        doorway = ease((q - door + 5.85) / 4.9),
         returning = ease((q - door - 1.36) / Math.max(1, offset - door - 0.75))
-      a = angle(-right + seatLook, 1.09, aisle)
+      a = angle(-right + seatLook, t.origin && t.origin.x < rear ? -right : 1.09, aisle)
       a = angle(a, Math.PI, doorway)
       a = angle(a, onStreet, returning) + (state.person.a - point.a)
       tilt = mix(pitch, -0.215, aisle)
@@ -227,7 +290,7 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
     }
     const lean = 0.145 * sit
     tilt = T.MathUtils.clamp(tilt, -1.16, 1.1)
-    const eye = local(frame.x, frame.z, frame.a, x + lean, z - 0.14 * sit)
+    const eye = local(frame.x, frame.z, frame.a, x + lean, z - 0.14 * sit * Math.sign(z))
     const bob = state.smooth ? 0 : body.walk * 0.023
     const h = y + 1.65 - 0.334 * sit - bob
     view = {
@@ -238,6 +301,21 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
   }
   return {
     root,
+    cabin,
+    ready,
+    advance,
+    holdUntilSeated() {
+      if (!trip || trip.out) return
+      const finish = trip.start + (trip.marks.length + 1.96) * trip.stride
+      trip.bus.doorHold = Math.max(trip.bus.doorHold ?? 0, finish - sim.elapsed + 0.66)
+    },
+    departure(): Origin | undefined {
+      advance()
+      if (!ready() || (cabin.seat === firstSeat && !cabin.moving)) return
+      update()
+      const { x, z, sit, heading, look } = root.userData
+      return { x, z, sit, heading, look, rail: cabin.pose(sim.elapsed).body.rail }
+    },
     reset,
     update,
     get exiting() {
@@ -256,7 +334,8 @@ export function busTraveller(net: Network, sim: Service, state: State, v: Drive)
       return !!trip && !trip.out && (sim.elapsed - trip.start) / trip.stride < trip.marks.length + 1.96
     },
     enter: (b: Coach, p: Pose, pitch: number) => begin(b, p, 0, pitch, false),
-    leave: (b: Coach, p: Pose, look: number, pitch: number) => begin(b, p, look, pitch, true),
+    leave: (b: Coach, p: Pose, look: number, pitch: number, origin?: Origin) =>
+      begin(b, p, look, pitch, true, origin),
     camera: (cam: Camera) => {
       if (!view) return false
       cam.set(view.eye, view.focus, view.fov)

@@ -139,18 +139,21 @@ export function rig(seed: number, role: string, riding = false) {
     torso.rotation.set(-lean, twist, -twist * 0.18)
     head.position.set(0, 0.644, -0.014).applyQuaternion(torso.quaternion).add(torso.position)
     head.rotation.set(pitch - lean * 0.18, yaw + twist * 0.2, roll - twist * 0.066)
-    gaze.scale.y =
-      blink(clock, s) *
-      (1 - 0.061 * Math.abs(yaw) - 0.1 * Math.max(0, lookAround(clock, s) * (s % 2 ? -1 : 1)))
+    // A smile raises the lower lid, a blink drops the upper one. Keep the
+    // two pivots distinct so the iris can stay fixed behind both margins.
+    const opening = blink(clock, s)
+    const smile = Math.max(0, lookAround(clock, s) * (s % 2 ? -1 : 1))
+    const offset = -1.96 * (1 - opening) + 0.56 * smile * opening
+    gaze.scale.y = opening * (1 - 0.061 * Math.abs(yaw) - 0.134 * smile)
     // On closure the curved lash shadow on the skin replaces the last
     // sliver of iris. Move the narrow aperture just behind the eyelid.
     const occlusion = 1 - T.MathUtils.smoothstep(gaze.scale.y, 0.077, 0.193)
     gaze.position
-      .set(0, 0.072 - 0.00196 * (1 - gaze.scale.y), 0.008 * occlusion)
+      .set(0, 0.072 + 0.001 * offset, 0.008 * occlusion)
       .applyQuaternion(head.quaternion)
       .add(head.position)
     gaze.quaternion.copy(head.quaternion)
-    express(clock, gaze.scale.y)
+    express(clock, gaze.scale.y, offset)
     for (const { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom } of sides) {
       const [ankle, palm, angle, grip] = motion(i)
       thigh.position.set(0.087 * i, 0, 0).add(torso.position)

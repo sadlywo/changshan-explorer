@@ -2,7 +2,7 @@ import type { Pose, Restaurant } from '../save/game.ts'
 import type { CityData, Feature, Lot } from './types.ts'
 import type { RecordCard } from './oldRecord.ts'
 
-export type Shop = Restaurant | 'duoyuan'
+export type Shop = Exclude<Restaurant, 'eastBites' | 'kiln' | 'longmen' | 'ximen'> | 'duoyuan'
 type Unit = { key: Shop; site: string; u: number; v: number; a: number }
 export const units: Unit[] = [
   { key: 'dazhong', site: 'dazhong', u: 0, v: 0, a: 0 },
@@ -74,17 +74,17 @@ export function diningAt(places: ReturnType<typeof diningUnits>, x: number, z: n
     if (Math.abs(u) < 5.28 && Math.abs(v) < 5.31) return q
   }
 }
-function overlaps(p: Pose, [x, z, a, w, d]: Lot) {
+export function overlaps(p: Pose, [x, z, a, w, d]: Lot, width = 41.4, depth = 40.4) {
   const dx = x - p.x,
     dz = z - p.z
-  if (Math.hypot(dx, dz) > 32 + Math.hypot(w, d) / 2) return false
+  if (Math.hypot(dx, dz) > Math.hypot(width, depth) / 2 + 0.25 + Math.hypot(w, d) / 2) return false
   for (const angle of [a, p.a]) {
     for (const v of [angle, angle + Math.PI / 2]) {
       const bound = (yaw: number, width: number, depth: number) =>
         0.5 * (width * Math.abs(Math.cos(yaw - v)) + depth * Math.abs(Math.sin(yaw - v)))
       if (
         Math.abs(dx * Math.cos(v) - dz * Math.sin(v)) >
-        bound(p.a, 41.4, 40.4) + bound(a, w, d) + 0.15
+        bound(p.a, width, depth) + bound(a, w, d) + 0.15
       )
         return false
     }

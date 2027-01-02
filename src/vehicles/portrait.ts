@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch } from './geometry'
 import { features } from './features'
-import { strand } from './fabric'
+import { strand, roots } from './fabric'
 import { mm, patch, sweep } from './sculpt'
 export { eyes } from './features'
 
@@ -38,7 +38,7 @@ export function loft(b: Batch, c: number, rows: Ring[], n = 16) {
   b.surface(shape, c)
 }
 export function portrait(b: Batch, seed: number, role: string, skin: number, helmet = false) {
-  const { elder, long, width, profile, span } = features(b, seed, role, skin)
+  const { elder, long, width, profile, span, style } = features(b, seed, role, skin)
   const bun = role === 'steamer',
     baker = role === 'baker',
     cleaner = role === 'cleaner'
@@ -46,42 +46,18 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
   const cap = shell || cleaner || bun || baker
   const silver = role === 'resident' && seed === 22
   const hair = elder ? 0x8d8680 : silver ? 0x675754 : long ? 0x392b29 : seed % 2 ? 0x312d2b : 0x372b29
-  const highlights = elder ? 0x9a938f : silver ? 0x887675 : 0x46332d
-  const part = seed % 2 ? 1 : -1
-  const cropped = !long && !elder && seed % 2 !== 0
-  const tied = bun || seed % 2 === 0 || role === 'clerk'
-  const parting = part * (long ? (tied ? 0.27 : 0.49) : cropped ? 0.45 : 0.62)
+  const highlights = elder ? 0x9a938f : silver ? 0x887675 : 0x3d302c
+  const { part, cropped, tied, parting, hairline } = style
   const soft = (x: number) => Math.exp(-x * x)
-  // Sweep hair up and back from a receding hairline, tapering the sideburns
-  // just in front of the ears. The same surface guides the fine strands.
   const hairPoint = (angle: number, t: number, offset = 0) => {
     const f = Math.cos(angle)
-    // The part rises at the roots, then sweeps into an asymmetric forelock.
-    // Continue the cut behind the ear without a step at the temple.
-    const crown = elder ? 152 : long ? (tied ? 134 : 128) : cropped ? 137 : 126
-    const root = soft((angle + parting) / 0.18)
-    const recession = soft((f - 0.7) / 0.26)
-    const forelock = soft((angle - 0.28 * part) / 0.55)
-    const forehead =
-      crown +
-      (elder ? 10 : long ? -6 : 6) * recession +
-      (long ? 7 : 4) * root -
-      (long ? (tied ? 11 : 19) : elder ? 5 : 12) * forelock +
-      2.6 * Math.sin(5.4 * angle + 0.46 * seed) +
-      1.5 * Math.cos(13 * angle + seed)
-    const temple = soft((f - 0.33) / 0.232)
-    const sideburn = soft((f - 0.25) / 0.124)
-    const blend = T.MathUtils.smoothstep(f, 0, 0.63)
-    const y0 =
-      Math.max(17, 88 + 89 * f) * (1 - blend) +
-      forehead * blend -
-      (long ? 48 : 39) * temple -
-      (elder ? 4 : long ? 10 : 11) * sideburn
+    const forelock = soft((angle - 0.29 * part) / 0.56)
+    const y0 = hairline(angle) - 5.7
     const y = y0 + (192 - y0) * t
     const { w, r, z, flat } = profile(y)
     const split = Math.tanh((angle + parting) * 4.8)
     const a =
-      angle + (cropped ? 0.28 : split * (long ? 0.48 : 0.62)) * Math.sin(t * 1.98) * (1 + f) * 0.5
+      angle + (cropped ? 0.31 : split * (long ? 0.49 : 0.58)) * Math.sin(t * 2.28) * (1 + f) * 0.5
     const bulge =
       (cap ? 3 : cropped ? 5 : 10) * Math.sin(t * 2.86) +
       (cap ? 0 : 5.1) * forelock * Math.sin(t * Math.PI)
@@ -90,19 +66,26 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     const hollow =
       cap || !long ? 0 : 3.8 * Math.exp(-(((angle + parting) / 0.128) ** 2)) * Math.sin(Math.PI * t)
     const extra =
-      1.22 + bulge - hollow + (0.47 + 1.52 * t) * wave + offset + Math.sin(t * 3.2) * f * 1.8
+      1.64 + bulge - hollow + (0.24 + 1.39 * t) * wave + offset + Math.sin(t * 3.2) * f * 1.8
     const c = Math.cos(a)
+    // Draw the final rows into one crown. This closes the scalp without
+    // an extra sphere cutting into the texture at the top of the part.
+    const crown = T.MathUtils.smoothstep(t, 0.886, 1)
     return mm(
-      (w + extra) * Math.sin(a),
-      y + lift + offset * t - hollow,
-      z - (r + extra) * c * (1 + flat * (1 - Math.abs(c))),
+      (w + extra) * Math.sin(a) * (1 - crown),
+      T.MathUtils.lerp(
+        y + lift + offset * t - hollow,
+        194 + (cap ? 4 : cropped ? 5 : long ? 6 : 12),
+        crown,
+      ),
+      T.MathUtils.lerp(z - (r + extra) * c * (1 + flat * (1 - Math.abs(c))), 11, crown),
     )
   }
   const edgeTint = new T.Color(skin)
   patch(
     b,
-    78,
-    14,
+    80,
+    16,
     false,
     (u, t, tint) => {
       const angle = (2 * u - 1) * Math.PI
@@ -117,74 +100,92 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
             0.27 * Math.sin(29 * angle + 4 * t) +
             0.14 * Math.cos(11 * angle + 2 * t),
         )
-      tint.lerp(edgeTint, 0.16 * soft(t / 0.055) * (0.73 + 0.23 * Math.cos(47 * angle)))
+      tint.lerp(edgeTint, 0.12 * soft(t / 0.088) * (0.73 + 0.23 * Math.cos(47 * angle)))
       return hairPoint(angle, t)
     },
     0xffffff,
-    strand,
+    roots,
   )
-  b.oval(hair, mm(0, 183 + (cap || cropped ? 0 : long ? 3 : 9), 12), mm(32, 11.3, 47), undefined, 12)
-  // Follow the scalp with curved ribbons. The root recedes into the hair;
-  // the thin tips flatten against the forehead, with no isolated spikes.
-  const count = cap ? 7 : elder ? 22 : 26
+  // The part divides into broad, gently rolled sheets. Sink the edges under
+  // the base without leaving a row of opaque triangular tips on the brow.
+  const count = cap ? 6 : elder ? 14 : 17
   for (let k = 0; k < count; k++) {
-    const angle = -1.31 + (2.62 * k) / (count - 1) + 0.023 * Math.sin(9 * k + seed)
-    const side = Math.tanh((angle + parting) * 4.2)
-    const flick =
-      (long ? 0.087 : 0.032) * (0.82 + Math.sin(k + seed) * 0.34) * Math.max(0, Math.cos(angle)) ** 1.4
-    const drop =
-      (cap || elder ? 1.9 : long ? (tied ? 4.6 : 5.4) : cropped ? 2.5 : 4) *
-      (0.39 + 0.66 * Math.sin(k * 7 + seed) ** 2)
-    const width = (0.029 + 0.012 * Math.sin(13 * k)) * (elder ? 0.88 : 1)
-    const offset = 0.027 * k + 0.115
+    const angle = -1.38 + (2.77 * k) / (count - 1) + 0.034 * Math.sin(seed + 9 * k)
+    const width = 0.054 + 0.042 * Math.sin(k * 6.81) ** 2
+    const curl = Math.sin(seed * 0.31 + 3 * k)
+    const offset = 0.163 + ((k * 0.047) % 0.66)
     patch(
       b,
-      4,
+      3,
       9,
       false,
       (u, v, tint) => {
-        const ridge = Math.sin(u * Math.PI)
-        const tip = Math.max(0, (v - 2 / 3) * 3)
-        const a = angle + width * (2 * u - 1) * (0.51 + 0.37 * Math.sin(v * 4) - 0.21 * tip)
+        const t = 0.038 + 0.836 * v
+        const arch = Math.sin(Math.PI * u)
         const lift =
-          (0.32 + ridge * 0.79 + 0.53 * Math.sin(k)) * Math.sin(v * 2.28) - 1.3 * soft(v / 0.156)
-        tint
-          .setHex(k % 6 || elder ? hair : highlights)
-          .multiplyScalar(
-            0.84 + ridge * 0.48 + 0.24 * Math.sin(k * 3 + seed) + 0.11 * Math.cos(7 * v + k),
-          )
-          .lerp(edgeTint, 0.29 * tip ** 2.7)
-        if (tip === 0) return hairPoint(a, (2 / 3 - v) * 1.29, lift)
-        const projected = a - side * flick * Math.sin(1.51 * tip)
-        const y = hairPoint(projected, 0)[1] * 1000 - tip * drop
-        const { w, r, z, flat } = profile(y)
-        const c = Math.cos(projected)
-        const d = lift + 0.76 + 0.62 * Math.sin(tip * 2.78) - 0.71 * tip
-        return mm((w + d) * Math.sin(projected), y, z - (r + d) * c * (1 + flat * (1 - Math.abs(c))))
+          (0.42 + 2.73 * arch + 1.1 * curl) * Math.sin(Math.PI * v) -
+          1.28 +
+          0.47 * arch -
+          3.1 * soft(v / 0.174)
+        const a =
+          angle +
+          width * (2 * u - 1) * (0.13 + 0.91 * Math.sin(Math.PI * v) ** 0.81) +
+          0.044 * curl * Math.sin(4 * v)
+        tint.multiplyScalar(0.72 + 0.56 * arch + 0.28 * Math.sin(7 * v + seed + k))
+        return hairPoint(a, t, lift)
       },
-      0xffffff,
-      (u, v) => strand(offset + 0.055 * u, 0.9 - 0.81 * v),
+      k % 5 || elder ? hair : highlights,
+      (u, v) => strand(offset + 0.083 * u, 0.08 + 0.88 * v),
     )
+  }
+  if (!cap) {
+    // Fine hairs curling back from the part are a few tenths of a
+    // millimetre thick. One thin strip each, tapered and double-sided.
+    for (let k = 0; k < 18; k++) {
+      const a = -1.08 + (2.16 * (k + 0.29 * Math.cos(11.4 * k + seed))) / 17
+      const sign = Math.tanh((a + parting) * 5.12)
+      const scale = 0.63 + 0.37 * Math.cos(k * 3.48 + seed)
+      patch(
+        b,
+        1,
+        5,
+        false,
+        (u, v, tint) => {
+          const t = 0.263 * v - 0.026 * scale * (1 - v)
+          const width = (u - 0.5) * (0.00079 + 0.00582 * Math.sin(Math.PI * v))
+          const d = 0.046 * sign * scale * Math.sin(4.37 * v + seed + k)
+          tint.multiplyScalar(0.77 + 0.44 * Math.sin(k + 2.5 * v))
+          return hairPoint(a + d + width, t, 0.56 + 0.93 * scale * (1 - v))
+        },
+        hair,
+        (u, v) => strand(0.022 * k + 0.005 * u, 0.018 + 0.49 * v),
+      )
+    }
   }
   if (long) {
     if (!cap)
       for (const side of [-1, 1]) {
         // The temple locks arc from the part, past the spectacle arms and
         // taper just ahead of the ears, with a few detached flyaways.
-        const origin = side * (side === part ? 0.56 : 0.68)
         for (let k = 0; k < (tied ? 3 : 4); k++) {
-          const guide = [
-            hairPoint(origin, 0.6),
-            hairPoint(origin + side * 0.14, 0.38, 1.3),
-            hairPoint(origin + side * 0.23, 0.23, 2.6),
-            hairPoint(origin + side * 0.31, 0.064, 3.1),
-            mm(side * (61 + k * 1.73), 108 + k * 2, -58 + k * 4),
-            mm(side * (66 + k * 1.65), 97 + k * 2, -46 + k * 4),
-            mm(side * (70 + k * 1.35), 86 + k * 2, -36 + k * 4),
-            mm(side * (71 + k * 1.72), 69 + k * 2, -32 + k * 4),
-            mm(side * (69 + k * 1.43), (tied ? 55 : 42) + k * 2 + side * 3, -30 + k * 5),
-            mm(side * (68 + k * 1.12), (tied ? 45 : 29) + k * 3 + side * 4, -34 + k * 6),
-          ]
+          const end = (tied ? 50 : 35) + k * 3 + 5 * side + 4 * Math.sin(seed + k)
+          // Trace the silhouette by height. The cut varies at the temples,
+          // so interpolating between different hairline angles causes kinks.
+          const guide = Array.from({ length: 10 }, (_, j) => {
+            const q = j / 9
+            const y = 151 + (end - 151) * q
+            const { w, r, z, flat } = profile(y)
+            const a =
+              1.01 +
+              0.044 * k +
+              0.04 * side * part +
+              0.273 * Math.sin(2.09 * q) -
+              0.107 * q ** 4 +
+              0.033 * Math.sin(seed + 5 * q + 0.73 * k) * q
+            const c = Math.cos(a)
+            const lift = 3.52 + 3.5 * soft((q - 0.27) / 0.23) + 5.94 * q ** 3 + 0.89 * k
+            return mm(side * (w + lift) * Math.sin(a), y, z - (r + lift) * c * (1 + flat * (1 - c)))
+          })
           patch(
             b,
             4,
@@ -193,14 +194,14 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
             (u, v, tint) => {
               const p = guide[Math.round(v * (guide.length - 1))]
               const phase = Math.sin(Math.PI * v)
-              const d = (u - 0.5) * 0.0061 * phase * (1 - v * 0.83)
+              const d = (u - 0.5) * 0.0051 * phase * (1 - v * 0.83)
               tint.multiplyScalar(
                 0.73 + 0.52 * Math.sin(u * Math.PI) + 0.37 * Math.sin(k * 1.3 + v * 5),
               )
               return [
-                p[0] + side * d,
+                p[0] + side * d * 0.51,
                 p[1] + d * 0.33,
-                p[2] + d * 0.81 - 0.002 * phase * Math.sin(u * Math.PI),
+                p[2] + d * 1.11 - 0.0011 * phase * Math.sin(u * Math.PI),
               ]
             },
             hair,
@@ -228,25 +229,33 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
         }
       }
     if (tied) {
-      const fall = cap ? 0 : 57
-      b.oval(hair, mm(0, 122 - fall, 110), mm(53, 49, 54), undefined, 14)
-      b.ring(0x814932, mm(0, 116 - fall, 109), 0.049, 0.004, [0, 0, 0], 16, 5)
-      for (let j = -4; j <= 4; j++) {
-        const x = j * 10,
-          z = Math.sqrt(54 ** 2 - x * x)
-        sweep(
-          b,
-          j % 3 ? hair : highlights,
-          [
-            mm(x, 159 - fall, 119),
-            mm(x, 146 - fall, 108 + z * 0.85),
-            mm(x, 125 - fall, 111 + z),
-            mm(x, 101 - fall, 111 + z * 0.85),
-            mm(x, 84 - fall, 111),
-          ],
-          [1, 2.6, 3, 2.4, 0.7],
-        )
-      }
+      // A tucked spiral with its tie at the base, following the nape.
+      const y0 = cap ? 115 : 64
+      patch(
+        b,
+        24,
+        11,
+        false,
+        (u, v, tint) => {
+          const twist = u * 2 * Math.PI
+          const a = twist + 2.87 * v + 0.26 * Math.sin(4 * v)
+          const lock = Math.sin(8 * twist + 2.2 * v)
+          const bulge = Math.sin(v * Math.PI) ** 0.78
+          const r = bulge * (47 + 2.13 * lock + 1.72 * Math.cos(3 * twist))
+          const dimple = 13 * soft((v - 1) / 0.14)
+          tint.multiplyScalar(
+            (0.92 + 0.26 * lock + 0.14 * Math.cos(6 * twist)) * (1 - 0.62 * soft((v - 1) / 0.13)),
+          )
+          return mm(
+            r * Math.sin(a) + 2.67,
+            y0 + r * 0.92 * Math.cos(a) + 3.1 * bulge,
+            117 - 38 * Math.cos(Math.PI * v) - dimple + lock * 1.81 * bulge,
+          )
+        },
+        hair,
+        (u, v) => strand(u, 0.068 + 0.91 * v),
+      )
+      b.ring(0x694132, mm(2, y0, 103), 0.036, 0.0037, [0, 0, 0], 18, 4)
     } else {
       // Each panel rolls in under the jaw. Curve the hem continuously around
       // the back and layer finer sections at the temples in front of the ears.

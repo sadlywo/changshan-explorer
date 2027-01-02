@@ -4,6 +4,7 @@ import { service, nextStop, type Coach, closest, departureIn } from './busServic
 import { atStop, connection, duration, metres, stopsTo, type Transfer } from './busJourney'
 import { busGuide } from './busGuide'
 import { busTraveller } from './busTraveller'
+import { cabinControls } from './busCabinUi'
 import { distance, type Platform, type Route } from './busRoute'
 import type { makeDrive } from '../player/move'
 import type { State, Pose } from '../save/game'
@@ -38,6 +39,27 @@ export function publicTransport(
   const guide = busGuide(sim, plan, cross, cancel)
   let rate = 1,
     wasHere: Platform | undefined
+  const cabin = traveller.cabin
+  function select(id: number) {
+    if (!ride || !traveller.ready()) return
+    traveller.advance()
+    if (cabin.yielding) return ui.toast('到站先让乘客通过，稍后可换座')
+    if (!cabin.select(id, sim.elapsed)) return
+    rate = 1
+    if (!id) ui.toast(touch ? '摇杆前后移动 · 左右选侧' : 'W / S 前后移动 · A / D 选侧 · 空格就坐')
+  }
+  const controls = cabinControls(traveller, ui, select, touch)
+  function move(dt: number, forward: number, right: number) {
+    if (!ride || !traveller.ready() || cabin.moving) return
+    if (Math.abs(forward) + Math.abs(right) > 0.15) {
+      if (cabin.seat) {
+        if (!cabin.yielding) select(0)
+        return
+      }
+      rate = 1
+    }
+    cabin.move(dt, forward, right)
+  }
   function reset() {
     document.body.classList.remove('on-bus')
     el('skyCity').textContent = '鸟瞰'
@@ -48,6 +70,7 @@ export function publicTransport(
     requested = undefined
     wasHere = undefined
     traveller.reset()
+    controls.show()
     guide.hide()
   }
   function walk(stop: Platform, keep?: Transfer, alighting = false) {
@@ -84,14 +107,29 @@ export function publicTransport(
         look = v.look,
         pitch = v.pitch
       const queued = traveller.beforeSteps
+      // A request made on the front steps must not teleport the player
+      // to the rear door or let the bus pull away before the return trip.
+      if (!queued && traveller.boarding) {
+        requested = requested === stop ? undefined : stop
+        if (requested) traveller.holdUntilSeated()
+        ui.toast(requested ? '已预约本站下车 · 先通过前门再走向后门' : '已取消本站下车')
+        return
+      }
+      const origin = traveller.departure()
+      const waitForAisle = origin && cabin.yielding
       if (walk(stop, change, !queued)) {
         v.first = first
-        if (!queued) traveller.leave(seated, s.person, look, pitch)
+        if (!queued) traveller.leave(seated, s.person, look, pitch, origin)
         ui.ding()
         ui.toast(
           change
             ? '白马公园 · 到对侧换乘 ' + change.line.no + ' 前往' + change.end.name
-            : stop.name + (queued ? ' · 已取消上车' : ' · 请从后门下车'),
+            : stop.name +
+                (queued
+                  ? ' · 已取消上车'
+                  : waitForAisle
+                    ? ' · 等乘客通过后从后门下车'
+                    : ' · 请从后门下车'),
         )
       }
     } else {
@@ -390,6 +428,12 @@ export function publicTransport(
         break
       }
       if (ride) {
+        traveller.advance()
+        if (ride.stop && ride.stop === wasHere && requested === ride.stop && traveller.ready()) {
+          requested = undefined
+          leave()
+          break
+        }
         if (ride.stop && ride.stop !== wasHere) {
           wasHere = ride.stop
           rate = 1
@@ -409,6 +453,7 @@ export function publicTransport(
   }
   function hud() {
     const b = ride
+    controls.show()
     guide.show(b, requested, transfer, s.person, waiting)
     if (b) {
       const st = b.stop ?? nextStop(b)
@@ -425,9 +470,11 @@ export function publicTransport(
       el('prompt').textContent =
         'E　' +
         (b.stop
-          ? traveller.beforeSteps
-            ? '取消上车'
-            : '在' + st.name + '下车'
+          ? requested === b.stop
+            ? '取消本站下车'
+            : traveller.beforeSteps
+              ? '取消上车'
+              : '在' + st.name + '下车'
           : requested
             ? '取消预约 · ' + requested.name
             : '预约下一站下车')
@@ -472,6 +519,8 @@ export function publicTransport(
   }
   return {
     traveller,
+    cabin: controls.action,
+    move,
     get exiting() {
       return traveller.exiting
     },

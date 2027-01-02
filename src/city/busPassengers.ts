@@ -5,15 +5,15 @@ import type { Pose } from '../save/game'
 import { local, type Network } from './network'
 import { distance, type Platform } from './busRoute'
 import { dwell, type Coach, type Service } from './busService'
+import { throughSeats, exchangeSeats, cabinSeats } from './busSeats'
+import type { CabinPose } from './busCabin'
 
 // Seats in busModel, counting from the back. The two long-distance travellers
 // remain in their seats while three seats near the doors turn over independently.
-export const throughSeats = [2, 3]
-const seats = [
-  [-0.732, -0.828],
-  [1.1, -0.828],
-  [1.1, 0.828],
-]
+const seats = exchangeSeats.map((id) => {
+  const seat = cabinSeats.find((s) => s.id === id)!
+  return [seat.x, seat.z]
+})
 const floor = 0.7285,
   stepSeconds = 0.348
 const mod = (n: number, m: number) => ((n % m) + m) % m
@@ -81,6 +81,16 @@ function boardingStep(t: number, slot: number) {
 function exitStep(t: number, slot: number) {
   return (t - (slot === 2 ? 2.355 : 0.822)) / stepSeconds
 }
+// The last incoming passenger must be out of the aisle before the player
+// can cross it in the opposite direction or move between window seats.
+export function aisleClearAt(b: Coach) {
+  const first = mod(visit(b), 2)
+  return Math.max(
+    ...(first ? [1] : [0, 2]).map(
+      (slot) => (entering[slot].length - 1 - boardingStep(0, slot)) * stepSeconds,
+    ),
+  )
+}
 // Last resident's threshold crossing during this visit. The player queues
 // behind them, whichever pair of seats changes at the stop.
 export function lastCrossing(b: Coach, exit: boolean) {
@@ -112,7 +122,8 @@ export function onboard(bus: Coach) {
 
 type Person = ReturnType<typeof rig>
 type Call = { bus: Coach; frame: Pose; v: number; time: number; stop: Platform }
-type Phase = 'waiting' | 'boarding' | 'seated' | 'alighting' | 'walking' | 'approaching'
+type Phase =
+  'waiting' | 'boarding' | 'seated' | 'alighting' | 'walking' | 'approaching' | 'changing' | 'standing'
 const grip = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, Math.PI / 2, 0))
 function foot(marks: Mark[], i: number, exiting: boolean): Mark {
   if (i <= 0) return marks[0]
@@ -151,10 +162,12 @@ export function posePassenger(
   clock: number,
   phase: Phase,
   track?: Mark[],
+  cabin?: CabinPose,
 ) {
   const lane = track ?? (exiting ? leaving[slot] : entering[slot])
   const sit =
-    phase === 'approaching' ? 0 : exiting ? ease(-step / 1.93) : ease((step - lane.length) / 1.96)
+    cabin?.sit ??
+    (phase === 'approaching' ? 0 : exiting ? ease(-step / 1.93) : ease((step - lane.length) / 1.96))
   const q = Math.max(0, step)
   const k = Math.floor(q),
     a = foot(lane, k, exiting),
@@ -183,9 +196,11 @@ export function posePassenger(
     0.5615,
     sit,
   )
-  const rail = (exiting ? rear + 0.414 : front - 0.414) - x,
-    depth = 1.029 - z
-  const holding = ease((z - 0.57) / 0.29) * ease((1.746 - z) / 0.42) * (Math.abs(rail) < 0.54 ? 1 : 0)
+  const rail = (cabin?.rail?.x ?? (exiting ? rear + 0.414 : front - 0.414)) - x,
+    depth = (cabin?.rail ? -0.479 : 1.029) - z
+  const holding =
+    cabin?.rail?.amount ??
+    ease((z - 0.57) / 0.29) * ease((1.746 - z) / 0.42) * (Math.abs(rail) < 0.54 ? 1 : 0)
   const shadow = rider.root.getObjectByName('接触影')!
   shadow.visible = z > 1.75 || z < 0.83
   rider.pose(
@@ -202,7 +217,7 @@ export function posePassenger(
       const palmZ = mix(mix(-0.096 - ankle * 0.64, -0.252, sit), rail * s + depth * c, grasp)
       return [
         [mix(dx * c - dz * s, side * 0.11, sit), mix(0.08 + f.y - h, 0.1105, sit), ankle],
-        [palmX, mix(mix(hips - 0.092, 0.6385, sit), 1.16, grasp), palmZ],
+        [palmX, mix(mix(hips - 0.092, 0.6385, sit), cabin?.rail ? 1.461 : 1.16, grasp), palmZ],
         0.042 * sit - 0.142 * f.lift,
         grasp > 0.76 ? grip : undefined,
       ]

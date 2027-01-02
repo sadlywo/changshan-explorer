@@ -1,3 +1,4 @@
+import { eastLights } from './eastFloor'
 import * as T from 'three'
 import { departmentLayout } from './departmentFloor'
 import { local, type Network } from './network'
@@ -91,6 +92,16 @@ export function interiorLights(town: T.Group, net: Network) {
   add(beimen, 13.1, 3.16, -1.43, 11.5, 5.4)
   add(beimen, 17.42, 3.1, -1.77, 14, 5.9)
   add(beimen, 15.36, 2.89, 0.43, 7.3, 4.31)
+  if (net.sites.ximen) {
+    add(net.sites.ximen, -0.431, 2.39, 3.757, 6.3, 4.971)
+    add(net.sites.ximen, -5.55, 3.172, 2.239, 13, 6.85)
+    add(net.sites.ximen, -5.55, 3.163, -2.14, 15, 6.791)
+  }
+  if (net.sites.longmen) {
+    add(net.sites.longmen, 0.123, 3.036, 2.881, 13.143, 6.485)
+    add(net.sites.longmen, -0.366, 3.028, -1.53, 15.45, 6.264)
+  }
+  for (const [id, u, h, v, p, r] of eastLights) if (net.sites[id]) add(net.sites[id], u, h, v, p, r)
   for (const e of net.eateries)
     for (const x of [-2.42, 2.42]) {
       add(e, x, 2.98, 2.37, 11, 6.2)

@@ -1,11 +1,11 @@
 import type { WebGLRenderer } from 'three'
 import { buyMeal, kitchen, type Restaurant, type State } from '../save/game'
-import { diningRecords } from './diningFloor'
 import { dishView } from './diningFood'
 import './dining.css'
 
 export function dine(
   key: Restaurant,
+  venue: string,
   renderer: WebGLRenderer,
   s: State,
   panel: (key: string, body: string) => void,
@@ -15,7 +15,7 @@ export function dine(
 ) {
   const dishes = kitchen[key],
     ticket = s.served
-  const name = diningRecords[key].name.split(' · ').pop()
+  const name = venue.split(' · ').pop()
   panel(
     'dining',
     `<header><h2>${name}</h2><span>余额 ¥${s.money}</span></header><div>

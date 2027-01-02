@@ -6,7 +6,8 @@ import { local, type Network } from './network'
 import { distance, type Route } from './busRoute'
 import { dwell, type Coach, type Service, type Disc } from './busService'
 import { cabinDisplay, platformDisplay } from './busDisplays'
-import { passengerScene, throughSeats } from './busPassengers'
+import { passengerScene } from './busPassengers'
+import { cabinSeats, throughSeats, handholds, openSeats } from './busSeats'
 import type { Traveller } from './busTraveller'
 import type { Pose } from '../save/game'
 const rubber = '#182427',
@@ -220,9 +221,9 @@ export function busModel(route: Route, seed: number) {
   for (const z of [-0.479, 0.479]) {
     inside.pole(-0.46, 2.459, z, 0.042, 6.49, saffron, 0, Math.PI / 2)
     inside.box(-0.32, 2.829, z, 6.79, 0.027, 0.141, light)
-    for (const x of [-3.41, -1.52, -0.213, 2.598]) inside.pole(x, 1.616, z, 0.045, 1.8, saffron)
-    for (let j = 0; j < 9; j++) {
-      const u = -3.06 + j * 0.653
+    // Keep vertical supports at the seat backs, clear of access to the row.
+    for (const x of [-3.77, -2.05, -0.213, 2.598]) inside.pole(x, 1.616, z, 0.045, 1.8, saffron)
+    for (const [j, u] of handholds.entries()) {
       // Leave the line of sight from the window seat to the sign clear.
       if (z > 0 && (j === 6 || j === 7)) continue
       inside.box(u, 2.354, z, 0.036, 0.205, 0.034, '#425354')
@@ -234,9 +235,8 @@ export function busModel(route: Route, seed: number) {
   const sitter = (x: number, z: number, index: number, driver = false) => {
     const y = 1.148
     inside.box(x, 0.919, z, 0.128, 0.396, 0.119, steel)
-    // The seat by the rear doors has a deep cushion to accommodate the
-    // player's backpack without moving their knees into the row ahead.
-    const depth = index === 10 ? 0.176 : 0
+    // Allow room for the visitor's backpack on every selectable seat.
+    const depth = openSeats.some((s) => s.id === index) ? 0.176 : 0
     inside.box(x - depth / 2, y, z, 0.471 + depth, 0.127, 0.446, driver ? rubber : '#296997')
     inside.box(
       x - 0.207 - depth,
@@ -266,11 +266,7 @@ export function busModel(route: Route, seed: number) {
     seats.add(person.root)
   }
   sitter(2.829, -0.632, 0, true)
-  for (let j = 0; j < 7; j++) {
-    const x = -3.48 + j * 0.916
-    sitter(x, -0.828, 2 * j + 1)
-    if (j !== 3) sitter(x, 0.828, 2 * j + 2)
-  }
+  for (const seat of cabinSeats) sitter(seat.x, seat.z, seat.id)
   inside.box(3.632, 1.19, -0.585, 0.582, 0.618, 1.087, '#304249')
   inside.box(3.417, 1.522, -0.586, 0.454, 0.099, 0.736, rubber, 0, 0, 0.18)
   inside.pole(3.281, 1.501, -0.631, 0.414, 0.061, rubber, 0, -0.445)

@@ -1,22 +1,22 @@
 import * as T from 'three'
 import { Batch, type V } from './geometry'
-import { complexion, eyeAtlas, finishCharacter, skinTone, lipAtlas } from './fabric'
+import { complexion, eyeAtlas, finishCharacter, skinTone, lipAtlas, roots } from './fabric'
 import { faceAnimation, type Span } from './expression'
 import { mm, patch, sweep } from './sculpt'
 
 // Jaw through crown. Height, half width, depth radius, sagittal offset and
 // cheek flattening in the local space of the head. Eyes pivot at 72 mm.
 const skull = [
-  [-34, 4, 8, -56, 0],
-  [-31, 19, 24, -50, 0.09],
-  [-25, 31, 41, -40, 0.18],
-  [-17, 41, 54, -31, 0.23],
-  [-10, 47, 62, -23, 0.26],
+  [-34, 6, 10, -55, 0],
+  [-31, 20, 24, -50, 0.09],
+  [-25, 31.42, 41, -40, 0.18],
+  [-17, 40.5, 54, -31, 0.23],
+  [-10, 46.78, 62, -23, 0.26],
   [-4, 51, 70, -16, 0.28],
-  [5, 55.5, 77, -13, 0.27],
-  [12, 58.6, 80, -11, 0.27],
-  [22, 62.2, 84, -6, 0.29],
-  [33, 66, 87, -2, 0.36],
+  [5, 56.35, 77, -12, 0.27],
+  [12, 58.98, 80, -11, 0.27],
+  [22, 62.46, 84, -6, 0.29],
+  [33, 66.5, 87, -2, 0.36],
   [45, 71, 90, 1, 0.41],
   [57, 73, 92, 2, 0.39],
   [72, 73, 91, 3, 0.36],
@@ -40,8 +40,8 @@ function portraitShape(seed: number, role: string) {
       (seed % 3 === 1 || (role === 'customer' && seed % 2 === 1)))
   const width = (long ? -1.61 : elder ? 2.1 : 1.3) + 3.1 * Math.sin(seed * 1.52)
   const nose = (long ? 0.85 : 1.02) + 0.089 * Math.cos(seed)
-  const jaw = (long ? -2.48 : 1.95) + 2.09 * Math.cos(seed * 0.47)
-  const fullness = Math.sin(seed * 1.15) + (long ? 1.23 : 0)
+  const jaw = (long ? -2.64 : 1.48) + 2.09 * Math.cos(seed * 0.47)
+  const fullness = Math.sin(seed * 1.15) + (long ? 0.91 : 0)
   const age = elder ? 1 : role === 'baker' ? 0.56 : (1 + Math.sin(seed * 0.73)) * 0.16
   const cap = ['steamer', 'baker', 'courier', 'cleaner'].includes(role)
   const gap = 31.4 + Math.sin(seed * 0.63) * 1.92
@@ -74,7 +74,7 @@ function portraitShape(seed: number, role: string) {
       radius +
       width * Math.min(1, radius / 55) +
       jaw * Math.exp(-sq((y + 7) / 26)) +
-      (2.16 * fullness + 1.44 * age) * Math.exp(-sq((y - 18) / 22)) +
+      (1.71 * fullness + 1.34 * age) * Math.exp(-sq((y - 24) / 28)) +
       chin * Math.exp(-sq((y + 19) / 11))
     return { w, r: blend(2), z: blend(3), flat: blend(4) }
   }
@@ -87,9 +87,10 @@ function portraitShape(seed: number, role: string) {
     const brow = bump(gap - 4, 88 + 0.76 * side, 25, 10)
     const cheek = bump(41, 48 + 2 * fullness, 24, 18)
     const hollow = bump(48, 18, 17, 21)
-    const wing = bump(12.3 * nose, 34.77, 5.76, 5.51)
-    const nostril = bump(8.5 * nose, 30.9, 3.61, 2.26)
-    const tip = bump(0, 38.8, 10.34 * nose, 9.22)
+    const wing = bump(12.7 * nose, 34.67, 5.9 * nose, 6.11)
+    const furrow = bump(17.5 * nose - 0.182 * (y - 34), 34.9, 2.4, 5.1)
+    const nostril = bump(8.75 * nose, 30.8, 4.58, 2.59)
+    const tip = bump(0, 37.9, 12.06 * nose, 9.13)
     const fold = bump(18.2 + (30 - y) * 0.43, 21, 3.8, 12.6)
     const nasal = bump(0, 54, 10.1 * nose, 26.3)
     const bag = bump(gap, 62 + 0.14 * (x - gap), 13, 4.6)
@@ -104,7 +105,8 @@ function portraitShape(seed: number, role: string) {
         0.298 * orbital +
         0.164 * canthus +
         0.196 * crease +
-        0.52 * nostril +
+        0.56 * nostril +
+        0.21 * furrow +
         (0.173 + age * 0.097) * bag +
         (long ? 0.04 : 0.093) * hollow +
         0.092 * bump(37, 61, 18, 6) +
@@ -120,8 +122,8 @@ function portraitShape(seed: number, role: string) {
           ? 0.4 * bump(18, 120, 89, 27)
           : 0.29 * bump(45, 123, 33, 18) + 0.17 * bump(19, long ? 119 : 128, 41, 14))
       const blood =
-        (long ? 0.128 : 0.105) * cheek +
-        0.156 * tip +
+        (long ? 0.156 : 0.118) * cheek +
+        0.176 * tip +
         0.15 * wing +
         0.03 * philtrum +
         0.09 * orbital +
@@ -151,18 +153,20 @@ function portraitShape(seed: number, role: string) {
     // The nose shares the cheek surface. Keep the alar crease, philtrum,
     // orbital rim and nasolabial fold continuous in three-quarter view.
     return (
-      (9.36 * tip +
-        8.74 * wing +
-        14.35 * nasal +
-        3.54 * bump(0, 34, 6.6, 5.06) +
+      (10.11 * tip +
+        9.62 * wing +
+        13.6 * nasal +
+        3.31 * bump(0, 32.37, 6.48, 5.95) +
         3.32 * bump(0, 78, 10, 14) -
-        2.8 * nostril -
+        1.91 * nostril -
+        0.81 * furrow -
         1.7 * bump(14.5 * nose, 29.8, 4.5, 2.5)) *
         nose +
       (long ? 2.88 : 4.05) * brow -
       5.15 * orbital +
       (3.43 + 0.53 * fullness) * cheek -
-      (2.65 * age - 0.62 * fullness) * hollow +
+      (1.53 + 2.41 * age - 0.46 * fullness) * hollow +
+      1.3 * bump(57, 18, 12, 21) +
       (elder ? 1.88 : 1.06) * bag +
       1.41 * philtrum +
       1.11 * pad +
@@ -181,22 +185,56 @@ function portraitShape(seed: number, role: string) {
   }
   return { elder, long, width, gap, nose, smile, profile, front, relief, age, lipsWidth }
 }
+// One cut guides the roots, temple wisps and soft occlusion on the skin.
+// Angle zero is the middle of the forehead, PI the nape.
+function hairstyle(seed: number, role: string, elder: boolean, long: boolean) {
+  const part = seed % 2 ? 1 : -1
+  const tied = role === 'steamer' || seed % 2 === 0 || role === 'clerk'
+  const cropped = !long && !elder && seed % 2 !== 0
+  const parting = part * (long ? (tied ? 0.27 : 0.49) : cropped ? 0.45 : 0.62)
+  const soft = (v: number) => Math.exp(-v * v)
+  const hairline = (a: number) => {
+    const f = Math.cos(a)
+    const rise = soft((a + parting) / 0.235)
+    const sweep = soft((a - 0.32 * part) / 0.55)
+    const peak =
+      (long ? (tied ? 136 : 127) : elder ? 150 : cropped ? 134 : 126) +
+      (long ? 6.5 : 4) * rise -
+      (long ? (tied ? 12 : 17) : elder ? 3 : 11) * sweep +
+      (long ? -12 : elder ? 10 : 8) * soft((f - 0.68) / 0.23) +
+      1.62 * Math.sin(5.4 * a + 0.46 * seed) +
+      1.16 * Math.cos(12 * a + seed)
+    const temple = soft((f - 0.295) / 0.205)
+    const sideburn = soft((f - 0.241) / 0.092)
+    const blend = T.MathUtils.smoothstep(f, 0.05, 0.69)
+    const nape = 4 + 5.6 * Math.cos(4 * a + seed) * soft((f + 0.93) / 0.18)
+    return (
+      Math.max(nape, 82 + 107 * f) * (1 - blend) +
+      peak * blend -
+      (long ? 45 : 38) * temple -
+      (elder ? 6 : long ? 9 : 12) * sideburn
+    )
+  }
+  return { part, tied, cropped, parting, hairline }
+}
+
 const heights = [
-  -34, -31, -25, -21, -17, -10, -5, -2, 1, 5, 9, 12, 15, 19, 23, 26, 28, 30, 32, 34, 36, 38, 40, 43, 47,
-  51, 55, 59, 63, 66, 69, 72, 75, 78, 81, 85, 88, 92, 97, 102, 109, 119, 133, 148, 163, 176, 187, 192,
+  -34, -31, -28, -25, -21, -17, -14, -10, -5, -2, 1, 5, 9, 12, 15, 19, 23, 26, 28, 30, 32, 34, 36, 38,
+  40, 43, 47, 51, 55, 59, 63, 66, 69, 72, 75, 78, 81, 85, 88, 92, 97, 102, 109, 119, 133, 148, 163, 176,
+  187, 192,
 ]
 export function features(b: Batch, seed: number, role: string, skin: number) {
   const start = b.vertexCount
   const face = portraitShape(seed, role)
   const { elder, long, gap, nose, front, smile } = face
+  const style = hairstyle(seed, role, elder, long)
   const skinColor = new T.Color(skin)
   const stained = (color: number, t: number) => skinColor.clone().lerp(new T.Color(color), t).getHex()
-  const rose = stained(0x7f3631, 0.56),
-    crease = stained(0x542c23, 0.54)
+  const rose = stained(0x7f3631, 0.56)
   const point = (x: number, y: number, rise = 0) => mm(x, y, front(x, y) - rise)
   patch(
     b,
-    70,
+    68,
     heights.length - 1,
     true,
     (u, v, tint) => {
@@ -204,13 +242,16 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       const { w, r, z, flat } = face.profile(y)
       const a = u * 2 * Math.PI
       // Concentrate samples around the nose and use fewer on the occiput.
-      const angle = a - 0.556 * Math.sin(a),
+      const angle = a - 0.56 * Math.sin(a) + 0.049 * Math.sin(a) * (1 - Math.cos(a)),
         x = w * Math.sin(angle),
         t = Math.cos(angle)
       // Fade the shade beneath the chin into the nape at the jaw hinge.
       const flesh = t > 0 ? face.relief(x, y, tint) : 0
       const under = Math.exp(-sq((y + 12) / 28)) * (1 - T.MathUtils.smoothstep(t, -0.29, 0.51))
-      tint.multiplyScalar(1 - 0.39 * under)
+      const hairStart = style.hairline(angle > Math.PI ? angle - 2 * Math.PI : angle)
+      tint.multiplyScalar(
+        (1 - 0.39 * under) * (1 - 0.49 * T.MathUtils.smoothstep(y - hairStart, -16, 3)),
+      )
       return mm(x, y, z - r * t * (1 + flat * (1 - Math.abs(t))) - flesh)
     },
     skin,
@@ -244,13 +285,13 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
         .lerp(tissue, 0.12 + 0.38 * (1 - v) + 0.42 * hollow)
         .multiplyScalar(shade - 0.3 * hollow)
       return ear(
-        side + 5.1 * back - 2.58 * lobe + 2.1 * top,
-        59 + (elder ? 31 : 29) * top + 1.37 * back + lobe * Math.max(0, 78 - side) * 0.57,
+        side + 5.1 * back - 4.83 * lobe + 1.89 * top,
+        60 + (elder ? 31 : 29) * top + 1.37 * back - lobe * (3.56 - 0.28 * Math.max(0, side - 77)),
         -2 + 3.6 * top + back * (14.9 + 3.4 * top),
       )
     })
-    b.oval(stained(0x903b28, 0.17), ear(76, 55, -11.5), mm(3.64, 6.7, 3.6), [0.28, i * 0.41, 0], 7)
-    if (long) b.oval(0xd8b27b, ear(79, 40, -8), mm(3, 3.3, 3), undefined, 7)
+    b.oval(stained(0x903b28, 0.17), ear(75, 55, -11), mm(2.61, 5.02, 3.2), [0.28, i * 0.41, 0], 7)
+    if (long) b.oval(0xd8b27b, ear(76.7, 39.6, -8.6), mm(3, 3.3, 3), undefined, 7)
     const line = (color: number, coords: number[][], widths: number[], raise = 0.65) =>
       sweep(
         b,
@@ -264,14 +305,14 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
     const browAt = (t: number, v: number) => {
       const x = gap - 18.12 + (42.14 + Math.sin(seed) * 2.65) * t
       const shape =
-        (2.58 + Math.cos(seed * 0.46)) * Math.sin(Math.PI * t) -
+        (2.22 + Math.cos(seed * 0.46)) * Math.sin(Math.PI * t) -
         0.03 * Math.cos(Math.PI * t) +
         0.86 * Math.sin(4.4 * t)
       const peak =
         88.4 + shape + arch + 0.78 * i * Math.sin(seed) + 1.28 * Math.sin(seed + t * 3) - 2.8 * t ** 4
       const thick =
-        (long ? 5.67 : 6.96) *
-        Math.pow(Math.max(0.002, Math.sin(t * Math.PI)), 0.53) *
+        (long ? 6.56 : 8.24) *
+        Math.pow(Math.max(0.002, Math.sin(t * Math.PI)), 0.32 + 0.29 * t) *
         (1.14 - 0.54 * t)
       return [x, peak + thick * v]
     }
@@ -286,15 +327,29 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
     }
     line(0x5b3629, corners, weights, 0.81)
     const dark = new T.Color(brows)
-    patch(b, 18, 5, false, (u, v, tint) => {
-      const [x, y] = browAt(u, v - 0.5)
-      const dense = (0.8 + 0.2 * Math.sin(Math.PI * u)) * Math.pow(Math.sin(Math.PI * v), 0.47)
-      tint
-        .copy(skinColor)
-        .multiplyScalar(0.78)
-        .lerp(dark, 0.12 + 0.88 * dense)
-      return point(i * x, y, 0.76 + 0.68 * dense)
-    })
+    patch(
+      b,
+      18,
+      5,
+      false,
+      (u, v, tint) => {
+        const [x, y] = browAt(u, v - 0.5)
+        const dense =
+          (0.37 + 0.58 * Math.sin(Math.PI * u) ** 0.53) * Math.pow(Math.sin(Math.PI * v), 0.73)
+        tint
+          .copy(skinColor)
+          .multiplyScalar(1.29)
+          .lerp(dark, 0.091 + 0.9 * dense)
+        return point(i * x, y, 0.41 + 0.66 * dense)
+      },
+      0xffffff,
+      (u, v) => {
+        // Comb toward the temple. Reuse the sparse tips from the hair tile
+        // so neither edge of the brow has an opaque painted outline.
+        const density = Math.sin(Math.PI * v) ** 0.77 * Math.sin(Math.PI * u) ** 0.17
+        return roots(0.071 + 0.12 * u - 0.019 * v, 0.019 + 0.084 * density)
+      },
+    )
     for (let k = 0; k < 21; k++) {
       const t = (k + 0.26 * Math.cos(seed + 7 * k) + 0.28) / 23
       const offset = Math.cos(seed + k * 7.1) * 0.137
@@ -305,118 +360,135 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
           browAt(t + 0.041, 0.17 + offset),
           browAt(Math.min(0.996, t + 0.081), 0.443 + offset),
         ],
-        [0.054, 0.133, 0.025],
-        1.42,
+        [0.054, 0.158, 0.025],
+        1.05,
       )
     }
-    line(
-      0x683731,
-      [
-        [4 * nose, 29.85],
-        [6.9 * nose, 30.55],
-        [9.6 * nose, 31.2],
-        [12.7 * nose, 30.35],
-      ],
-      [0.26, 1.04, 1.25, 0.23],
-      1.53,
-    )
-    if (!elder) {
-      line(
-        stained(0x71382f, 0.54),
-        [
-          [3.8 * nose, 29.62],
-          [6.83 * nose, 29.5],
-          [9.61 * nose, 29.99],
-          [12.42 * nose, 30.48],
-        ],
-        [0.07, 0.44, 0.55, 0.14],
-        1.4,
-      )
-    }
+    // The inner sill turns out into the alar rim. Follow the curvature of
+    // the cheek, allowing the tip to occlude the septum in profile.
+    const cavity = new T.Color(0x351b1b)
+    const rim = new T.Color(stained(0x793b30, 0.46))
+    patch(b, 16, 4, true, (u, v, tint) => {
+      const n = Math.round(4 * v)
+      const a = u * 2 * Math.PI
+      const radius = [0.016, 0.64, 0.82, 1.01, 1.4][n]
+      const across = radius * Math.cos(a),
+        up = radius * Math.sin(a)
+      const x = (8.71 + 4.15 * across) * nose
+      const y = 30.76 + 0.39 * across - 0.41 * across ** 2 + (1.24 + 0.33 * across) * up
+      tint
+        .copy(cavity)
+        .lerp(rim, [0, 0.07, 0.28, 0.81, 1][n])
+        .multiplyScalar(1 - 0.14 * up - 0.43 * Math.abs(v - 0.46))
+      return point(i * x, y, [0.83, 1.02, 1.23, 1.31, -0.09][n])
+    })
     if (elder) {
-      line(
-        crease,
-        [
-          [16, 32],
-          [20, 26],
-          [25, 17],
-          [28, 8],
-          [29, 3],
-        ],
-        [0.1, 0.64, 0.81, 0.62, 0.09],
-        0.7,
-      )
-      line(
-        crease,
-        [
-          [17, 63],
-          [26, 59],
-          [35, 58],
-          [44, 61],
-          [48, 65],
-        ],
-        [0.08, 0.58, 0.6, 0.37, 0.07],
-      )
-      for (const k of [-1, 0, 1])
-        line(
-          crease,
-          [
-            [45, 71 + k * 1.6],
-            [51, 70 + k * 3.7],
-            [54, 70 + k * 5],
-          ],
-          [0.13, 0.36, 0.09],
-        )
-      for (let j = 0; j < 2; j++) {
-        const y = 111 + 8 * j
-        line(
-          stained(0x8e5b47, 0.36),
-          [
-            [0, y],
-            [10, y + 0.6],
-            [22, y - 0.8],
-            [33, y - 1.2],
-            [43, y + 0.3],
-          ],
-          [0.33, 0.51, 0.52, 0.32, 0.05],
+      // A shallow crease with a lit lower bank, fading into the same cheek
+      // texture on both sides. The nasolabial fold runs vertically.
+      const wrinkle = (
+        width: number,
+        depth: number,
+        curve: (u: number) => [number, number],
+        vertical = false,
+      ) => {
+        patch(
+          b,
+          14,
+          4,
+          false,
+          (u, v, tint) => {
+            const [x, y] = curve(u)
+            const fade = Math.sin(Math.PI * u) ** 0.65
+            const d = (2 * v - 1) * width * (0.11 + 0.89 * fade)
+            const px = i * (x + (vertical ? d : 0)),
+              py = y + (vertical ? 0 : d)
+            face.relief(px, py, tint)
+            const n = Math.round(4 * v)
+            tint.multiplyScalar(1 + fade * depth * [0, 0.13, -0.52, -0.21, 0][n])
+            return point(
+              px,
+              py,
+              (vertical ? 0.57 : 0.39) + fade * depth * [0, 0.123, -0.035, 0.018, 0][n],
+            )
+          },
+          skin,
+          complexion,
         )
       }
+      wrinkle(2.4, 0.79, (t) => [17.2 + 12.6 * t + 2.14 * Math.sin(3.12 * t), 31.1 - 28.5 * t], true)
+      wrinkle(2.27, 0.76, (t) => [16.6 + 32 * t, 63.5 - 5.46 * Math.sin(3.16 * t) + 1.64 * t])
+      for (const k of [-1, 0, 1])
+        wrinkle(1.04, 0.71, (t) => [
+          45 + 11.7 * t,
+          70 + 1.36 * k + (4.8 * k - 1.53) * t + 0.28 * Math.sin(k + 5 * t),
+        ])
+      for (let j = 0; j < 2; j++)
+        wrinkle(1.88, 0.5, (t) => [
+          44 * t,
+          109 + 7.7 * j + 0.69 * Math.cos(seed + t * 6 + j) + 0.247 * Math.sin(t * 13.2),
+        ])
     }
   }
-  const mouth = face.lipsWidth
+  const halfWidth = face.lipsWidth
   const lipColor = [
-    new T.Color(stained(0xb75652, long ? 0.73 : 0.43)),
-    new T.Color(stained(0x8b4240, long ? 0.67 : 0.49)),
+    new T.Color(stained(0xb75452, long ? 0.72 : 0.52)),
+    new T.Color(stained(0x8c4241, long ? 0.69 : 0.56)),
   ]
-  const closure = new T.Color(stained(0x5c2726, 0.93))
+  const closure = new T.Color(stained(0x5d2426, 0.948))
+  const columns = 24,
+    rings = 6
+  const lower = b.vertexCount
+  const seam = (t: number) =>
+    9.76 +
+    0.61 * smile * t * t -
+    0.21 * Math.cos(6.2 * t) * Math.exp(-sq(t / 0.57)) +
+    0.24 * t * Math.sin(seed)
+  const shape = (t: number) => Math.max(0.001, 1 - t * t) ** 0.75
   for (const sign of [-1, 1]) {
     const upper = sign > 0
     patch(
       b,
-      28,
-      6,
+      columns,
+      rings,
       false,
       (u, v, tint) => {
         const t = 2 * u - 1,
-          x = mouth * t
-        const y = 9.69 + smile * t * t - 0.36 * Math.cos(7.4 * t) + 0.45 * t * Math.sin(seed)
-        const full = Math.max(0.015, 1 - t * t) ** 0.79
-        const bow = Math.exp(-sq((Math.abs(t) - 0.28) / 0.163))
-        const h = (upper ? 5.14 + 1.34 * bow : 6.46) * (1 - 0.21 * face.age + 0.13 * Math.sin(seed))
-        const crease = 0.79 + 0.17 * full
+          x = halfWidth * t
+        const full = shape(t),
+          y = seam(t)
+        const bow = Math.exp(-sq((Math.abs(t) - 0.28) / 0.204))
+        const h = (upper ? 4.34 + 0.85 * bow : 6.84) * (1 - 0.23 * face.age + 0.082 * Math.sin(seed))
+        const crest = Math.sin(Math.PI * v)
         tint
           .copy(lipColor[upper ? 1 : 0])
-          .lerp(skinColor, 0.78 * v ** 2.56)
-          .multiplyScalar(crease * (0.85 + 0.26 * Math.sin(Math.PI * v)))
-          .lerp(closure, Math.exp(-sq(v / 0.145)))
-        const rise = ((upper ? 1.68 : 1.85) * Math.sin(v * 3.01) + 1.05 * (1 - v)) * full
-        return point(x, y + sign * v * h * full, rise + 0.28)
+          .lerp(skinColor, 0.91 * v ** 1.29 + 0.38 * t ** 4 * (1 - v))
+          .multiplyScalar((0.83 + 0.16 * full) * (0.78 + 0.25 * crest))
+          .lerp(closure, Math.exp(-sq(v / 0.113)) * 0.91)
+        const rise =
+          ((upper ? 1.09 : 1.32) * crest + 1.31 * (1 - v)) * full - 0.44 * v ** 3 - 0.13 * t ** 6
+        return point(x, y + sign * (v * h + 0.069) * full, rise + 0.21)
       },
       0xffffff,
       lipAtlas,
     )
   }
-  const span = { start, end: b.vertexCount }
+  const upper = lower + (rings + 1) * (columns + 1)
+  const inside = b.vertexCount
+  // The corners of the mouth are shared by both margins. An inner fold
+  // bridges them and stays just behind the lip line as the jaw opens.
+  const inner = new T.Color(0x33181a),
+    wet = new T.Color(0x783b37),
+    bounce = new T.Color(0xb28d76)
+  patch(b, columns, 4, false, (u, v, tint) => {
+    const t = 2 * u - 1,
+      full = shape(t)
+    tint
+      .copy(inner)
+      .lerp(wet, 0.06 + 0.57 * (1 - v) ** 3 + 0.14 * Math.abs(t))
+      .lerp(bounce, 0.32 * Math.exp(-sq(t / 0.446) - sq((v - 0.75) / 0.16)))
+    return point(halfWidth * t, seam(t) + (v - 0.5) * 0.158 * full, 0.21 + 1.13 * full)
+  })
+  const span = { start, end: b.vertexCount, lower, upper, inside, columns, rings, halfWidth }
   if (elder || seed === 94 || role === 'commuter' || seed === 20) {
     const frame = elder ? 0x82694b : 0x483537
     sweep(
@@ -458,7 +530,7 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       b.oval(0xb19b75, mm(i * 60, 80, -88), mm(1.8, 1.16, 1.7), undefined, 6)
     }
   }
-  return { ...face, span }
+  return { ...face, span, style }
 }
 
 export function eyes(b: Batch, seed: number, role: string) {
@@ -471,13 +543,13 @@ export function eyes(b: Batch, seed: number, role: string) {
     function lid(t: number, f: number) {
       const x = i * (gap + (14.27 + 0.46 * Math.cos(seed)) * t)
       const aperture =
-        Math.max(0.01, 1 - t * t) ** 0.86 * (1 - 0.037 * t + 0.061 * Math.sin(Math.PI * t))
+        Math.max(0.01, 1 - t * t) ** 0.742 * (1 - 0.069 * t + 0.032 * Math.sin(Math.PI * t))
       const y =
         ((elder ? -0.11 : 0.78) + 0.75 * Math.sin(seed * 0.31)) * t +
         (f - 0.452) * aperture * ((elder ? 7.4 : long ? 8.06 : 7.84) + 0.94 * Math.sin(seed * 0.27)) -
-        0.67 * t * t +
+        0.43 * t * t +
         0.29 * Math.sin(0.72 * seed) * i
-      const z = front(x, 72 + y) - 1.01 - aperture * (2.69 + 1.19 * Math.sin(Math.PI * f))
+      const z = front(x, 72 + y) - 1.01 - aperture * (2.69 + 1.46 * Math.sin(Math.PI * f))
       return mm(x, y, z)
     }
     const start = b.vertexCount
@@ -490,7 +562,8 @@ export function eyes(b: Batch, seed: number, role: string) {
         const t = u * 2 - 1
         tint
           .setRGB(1, 1 - 0.44 * t * t - 0.19 * (1 - u) ** 8, 1 - 0.49 * t * t - 0.2 * (1 - u) ** 8)
-          .multiplyScalar(0.964 - 0.62 * v ** 2.7 - 0.28 * t * t)
+          .multiplyScalar(0.952 - 0.54 * v ** 2.7 - 0.29 * t * t)
+          .lerp(shade, 0.67 * (1 - u) ** 12)
         return lid(t, v)
       },
       0xffffff,
@@ -505,15 +578,15 @@ export function eyes(b: Batch, seed: number, role: string) {
           p = lid(t, f),
           curve = Math.max(0.02, 1 - t * t)
         const x = p[0] * 1e3 + i * (1.8 * t + 0.5) * v
-        const y = p[1] * 1e3 + (f ? 5.87 : -4.68) * curve * v
-        const far = front(x, y + 72) - 0.23
+        const y = p[1] * 1e3 + (f ? 6.12 : -4.15) * curve * v
+        const far = front(x, y + 72) + 0.64
         const z =
-          p[2] * 1e3 * (1 - v) + far * v - (1.23 * Math.sin(Math.PI * v) + 0.5 * (1 - v)) * curve
-        tint.copy(skin).lerp(shade, f ? 0.37 : 0.14)
+          p[2] * 1e3 * (1 - v) + far * v - (0.96 * Math.sin(Math.PI * v) + 0.41 * (1 - v)) * curve
+        tint.copy(skin).lerp(shade, f ? 0.34 : 0.19)
         tint.multiplyScalar(
           f
-            ? [0.18, 0.47, 0.88, 0.77, 0.48, 0.7][Math.round(5 * v)]
-            : [0.65, 1, 0.94, 0.93, 0.92, 0.92][Math.round(5 * v)],
+            ? [0.17, 0.38, 0.71, 0.69, 0.55, 0.78][Math.round(5 * v)]
+            : [0.76, 0.851, 0.787, 0.744, 0.78, 0.84][Math.round(5 * v)],
         )
         if (f && v === 0) tint.lerp(lashes, 0.91)
         return mm(x, y, z)
