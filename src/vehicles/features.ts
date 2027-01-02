@@ -1,25 +1,25 @@
 import * as T from 'three'
 import { Batch, type V } from './geometry'
+import { complexion } from './fabric'
 import { mm, patch, sweep } from './sculpt'
 
 // Jaw through crown. Height, half width, depth radius, sagittal offset and
 // cheek flattening in the local space of the head. Eyes pivot at 72 mm.
 const skull = [
-  [-32, 4, 7, -65, 0],
-  [-29, 23, 25, -53, 0.15],
-  [-23, 35, 42, -44, 0.21],
-  [-16, 45, 56, -33, 0.29],
-  [-9, 52, 68, -20, 0.36],
-  [-3, 57, 74, -14, 0.37],
-  [3, 60, 77, -15, 0.39],
-  [9, 62, 79, -15, 0.4],
-  [15, 64, 81, -13, 0.41],
-  [24, 66, 84, -8, 0.39],
-  [32, 68, 87, -5, 0.38],
-  [46, 72, 90, -1, 0.41],
-  [57, 74, 93, 1, 0.42],
-  [72, 74, 92, 3, 0.36],
-  [88, 73, 95, 3, 0.34],
+  [-34, 4, 8, -56, 0],
+  [-31, 20, 24, -50, 0.09],
+  [-25, 34, 41, -40, 0.18],
+  [-17, 44, 54, -31, 0.23],
+  [-10, 51, 62, -23, 0.26],
+  [-4, 56, 70, -16, 0.28],
+  [5, 59, 77, -13, 0.27],
+  [12, 61, 80, -11, 0.27],
+  [22, 64, 84, -6, 0.29],
+  [33, 67, 87, -2, 0.36],
+  [45, 71, 90, 1, 0.41],
+  [57, 73, 92, 2, 0.39],
+  [72, 73, 91, 3, 0.36],
+  [88, 72, 94, 3, 0.34],
   [102, 73, 97, 4, 0.28],
   [119, 74, 96, 6, 0.2],
   [133, 73, 93, 8, 0.17],
@@ -37,10 +37,13 @@ function portraitShape(seed: number, role: string) {
     role === 'clerk' ||
     (!['courier', 'cleaner', 'baker'].includes(role) &&
       (seed % 3 === 1 || (role === 'customer' && seed % 2 === 1)))
-  const width = (long ? -3 : elder ? 3 : 0) + 1.8 * Math.sin(seed * 1.52)
-  const nose = (long ? 0.86 : 1.01) + 0.067 * Math.cos(seed)
+  const width = (long ? -1.7 : elder ? 2.1 : 0.5) + 2.1 * Math.sin(seed * 1.52)
+  const nose = (long ? 0.9 : 1.04) + 0.077 * Math.cos(seed)
   const gap = 31 + Math.sin(seed * 0.63) * 1.9
-  const smile = role === 'baker' || role === 'steamer' || role === 'clerk' ? 4.6 : 1.5 + Math.cos(seed)
+  const smile =
+    role === 'baker' || role === 'steamer' || role === 'clerk'
+      ? 4.25
+      : (long ? 3.2 : elder ? 0.4 : 1.5) + 0.69 * Math.cos(seed)
   function profile(y: number) {
     let j = 1
     while (j < skull.length - 1 && y > skull[j][0]) j++
@@ -63,61 +66,88 @@ function portraitShape(seed: number, role: string) {
     const w =
       radius +
       width * Math.min(1, radius / 55) +
-      (long ? -1.7 : 3.1 * Math.cos(seed * 0.47)) * Math.exp(-sq((y - 3) / 32))
+      (long ? -1.1 : 1.2 + 2.4 * Math.cos(seed * 0.47)) * Math.exp(-sq((y + 1) / 32))
     return { w, r: blend(2), z: blend(3), flat: blend(4) }
   }
   function relief(x: number, y: number, tint?: T.Color) {
+    const side = Math.sign(x)
     x = Math.abs(x)
     const bump = (px: number, py: number, w: number, h: number) =>
       Math.exp(-sq((x - px) / w) - sq((y - py) / h))
-    const orbital = bump(gap, 72, 20, 12)
-    const brow = bump(gap - 5, 89, 28, 8)
-    const cheek = bump(39, 49, 19, 15)
-    const hollow = bump(48, 20, 14, 19)
-    const wing = bump(11 * nose, 34, 5.4, 5.4)
-    const tip = bump(0, 38, 10 * nose, 7)
-    const fold = bump(18 + (30 - y) * 0.42, 20, 2.9, 15)
-    const nasal = bump(0, 57, 9 * nose, 26)
+    const orbital = bump(gap, 73, 20, 11)
+    const brow = bump(gap - 4, 88 + 0.76 * side, 25, 9)
+    const cheek = bump(40, 49, 22, 15)
+    const hollow = bump(48, 18, 17, 21)
+    const wing = bump(11.4 * nose, 34.8, 5.7, 5.6)
+    const nostril = bump(8.4 * nose, 31, 3.4, 2)
+    const tip = bump(0, 39, 9.85 * nose, 7.58)
+    const fold = bump(17.8 + (30 - y) * 0.4, 21, 3.6, 13)
+    const nasal = bump(0, 54, 9.66 * nose, 25)
+    const bag = bump(gap, 62 + 0.14 * (x - gap), 13, 4.6)
+    const philtrum = bump(4.2, 21, 3.8, 6.75)
+    const pad = bump(19, 27, 11, 13)
     if (tint) {
       const shadow =
-        0.4 * orbital +
-        0.16 * hollow +
+        0.38 * orbital +
+        0.39 * nostril +
+        0.092 * bag +
+        (long ? 0.04 : 0.093) * hollow +
         0.12 * bump(37, 61, 18, 6) +
         0.29 * bump(0, 27, 15, 4) +
-        0.21 * bump(0, -1, 17, 4) +
+        0.31 * bump(0, -1, 17, 4) +
+        0.19 * bump(22, 11, 5.5, 5.2) +
         0.07 * bump(16, 42, 9, 22) +
         0.22 * bump(17, 84, 14, 5) +
         0.21 * bump(49, 103, 33, 25) +
         0.095 * fold +
         (elder ? 0.175 * fold + 0.13 * bump(gap, 58, 21, 5) : 0)
       const blood =
-        (long ? 0.218 : 0.17) * cheek +
+        (long ? 0.167 : 0.13) * cheek +
         0.156 * tip +
-        0.11 * wing +
+        0.15 * wing +
+        0.03 * philtrum +
         0.09 * orbital +
         0.122 * bump(0, 10, 27, 10)
-      const stubble = long ? 0 : 0.105 * bump(25, -3, 49, 23)
+      const stubble = long ? 0 : 0.16 * (bump(25, -6, 49, 21) + 0.52 * bump(9, 21, 17, 6))
       tint.setRGB(
         1 - shadow - stubble,
         1 - shadow - blood - stubble * 0.8,
         1 - shadow - blood * 0.9 - stubble * 0.39,
       )
       tint.multiplyScalar(
-        1 + 0.038 * brow + 0.037 * cheek - 0.12 * bump(58, 79, 12, 23) - 0.38 * bump(22, -24, 48, 12),
+        1 +
+          0.048 * brow +
+          0.066 * cheek -
+          0.16 * bump(58, 79, 12, 23) -
+          0.43 * bump(22, -26, 48, 12) -
+          0.1 * bump(30, 130, 42, 14),
       )
+      tint.r = Math.max(0.09, tint.r)
+      tint.g = Math.max(0.07, tint.g)
+      tint.b = Math.max(0.075, tint.b)
     }
     // The nose shares the cheek surface. Keep the alar crease, philtrum,
     // orbital rim and nasolabial fold continuous in three-quarter view.
     return (
-      (11.5 * tip + 7.7 * wing + 14.5 * nasal + 6.2 * bump(0, 34, 7, 7) + 2.3 * bump(0, 79, 11, 14)) *
+      (9.8 * tip +
+        8.5 * wing +
+        14.25 * nasal +
+        3.9 * bump(0, 34, 5.3, 5.2) +
+        3.32 * bump(0, 78, 10, 14) -
+        2.8 * nostril -
+        1.7 * bump(14.5 * nose, 29.8, 4.5, 2.5)) *
         nose +
-      (long ? 2.3 : 3.3) * brow -
-      6.1 * orbital +
-      4 * cheek -
-      (elder ? 4 : 1.9) * hollow +
-      1.5 * bump(4, 21, 2.8, 6) +
-      1.3 * bump(0, -15, 15, 8) -
-      (elder ? 2.4 : 1.05) * fold
+      (long ? 3.1 : 4.56) * brow -
+      6.17 * orbital +
+      (long ? 4.24 : 4.25) * cheek -
+      (elder ? 2.82 : long ? -0.94 : 1.32) * hollow +
+      (elder ? 2.1 : 1.12) * bag +
+      1.68 * philtrum +
+      1.22 * pad +
+      2.72 * bump(0, -17, 19, 10) -
+      1.3 * bump(0, -2, 14, 3.7) +
+      1.46 * bump(0, 9, 21, 8) -
+      (elder ? 2.32 : 1.23) * fold
     )
   }
   const front = (x: number, y: number) => {
@@ -128,8 +158,8 @@ function portraitShape(seed: number, role: string) {
   return { elder, long, width, gap, nose, smile, profile, front, relief }
 }
 const heights = [
-  -32, -29, -23, -16, -9, -3, 3, 6, 9, 12, 15, 19, 24, 27, 29, 31, 33, 35, 37, 39, 41, 44, 47, 51, 55,
-  59, 63, 66, 69, 72, 75, 78, 81, 85, 88, 92, 97, 102, 109, 119, 133, 148, 163, 176, 187, 192,
+  -34, -31, -25, -17, -10, -5, -2, 1, 5, 9, 12, 15, 19, 23, 26, 28, 30, 32, 34, 36, 38, 40, 43, 47, 51,
+  55, 59, 63, 66, 69, 72, 75, 78, 81, 85, 88, 92, 97, 102, 109, 119, 133, 148, 163, 176, 187, 192,
 ]
 export function features(b: Batch, seed: number, role: string, skin: number) {
   const face = portraitShape(seed, role)
@@ -141,7 +171,7 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
   const point = (x: number, y: number, rise = 0) => mm(x, y, front(x, y) - rise)
   patch(
     b,
-    80,
+    76,
     heights.length - 1,
     true,
     (u, v, tint) => {
@@ -159,10 +189,11 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       )
     },
     skin,
+    complexion,
   )
   for (const i of [-1, 1]) {
     const ear = (a: number, y: number, z: number) => mm(i * (face.width + a), y, z)
-    b.oval(stained(0x8b3c2b, 0.14), ear(73, 60, -1), mm(11, 29, 16), [0.14, 0, -i * 0.18], 10)
+    b.oval(stained(0x8b3c2b, 0.14), ear(73, 60, -1), mm(11, 29, 16), [0.14, 0, -i * 0.18], 14)
     b.oval(rose, ear(81, 60, -6), mm(4, 17, 9), [0.11, i * -0.6, 0], 8)
     sweep(
       b,
@@ -193,69 +224,53 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
         widths,
         5,
       )
-    const brows = elder ? 0x605048 : long ? 0x412d28 : 0x382722
-    const arch = elder ? -0.6 : long ? 1.6 : 0
-    const path = [
-      [gap - 18, 89],
-      [gap - 12, 90],
-      [gap - 4, 92],
-      [gap + 6, 94 + arch],
-      [gap + 13, 94 + arch],
-      [gap + 22, 90],
-      [gap + 26, 87],
-    ]
-    line(brows, path, [0.38, 2.29, 2.38, 2.25, 2.11, 1.4, 0.22], 0.83)
-    line(
-      elder ? 0x85766a : 0x604235,
-      path.map(([x, y], j) => [x + 1, y + 1.65 * Math.sin(j * 0.65)]),
-      [0.15, 0.8, 0.69, 0.75, 0.63, 0.25, 0.06],
-      1.15,
-    )
-    for (let j = 0; j < 4; j++) {
-      const x = gap - 18 + j * 2.2
+    const brows = elder ? 0x685952 : long ? 0x49322c : 0x382722
+    const arch = elder ? -0.75 : long ? 1.15 : 0.34
+    const browAt = (t: number, v: number) => {
+      const x = gap - 18 + 44 * t
+      const shape =
+        3.87 * Math.sin(Math.PI * t) - 1.24 * Math.cos(Math.PI * t) + 0.86 * Math.sin(4.4 * t)
+      const peak = 88.1 + shape + arch + 0.59 * i + 1.1 * Math.sin(seed + t * 3)
+      const thick =
+        (long ? 5.35 : 6.21) *
+        Math.pow(Math.max(0.002, Math.sin(t * Math.PI)), 0.53) *
+        (1.14 - 0.54 * t)
+      return [x, peak + thick * v]
+    }
+    const dark = new T.Color(brows)
+    patch(b, 18, 5, false, (u, v, tint) => {
+      const [x, y] = browAt(u, v - 0.5)
+      const dense = (0.8 + 0.2 * Math.sin(Math.PI * u)) * Math.pow(Math.sin(Math.PI * v), 0.47)
+      tint
+        .copy(skinColor)
+        .multiplyScalar(0.78)
+        .lerp(dark, 0.29 + 0.71 * dense)
+      return point(i * x, y, 0.76 + 0.68 * dense)
+    })
+    for (let k = 0; k < 12; k++) {
+      const t = k / 13
+      const offset = Math.cos(seed + k * 7.1) * 0.25
       line(
-        brows,
+        k % 4 ? brows : elder ? 0xa99c90 : 0x6b5041,
         [
-          [x, 88 + j * 0.25],
-          [x + 1.7, 91 + j * 0.57],
-          [x + 4, 93 + j * 0.54],
+          browAt(t, -0.44 + offset),
+          browAt(t + 0.045, 0.24 + offset),
+          browAt(Math.min(0.996, t + 0.086), 0.57 + offset),
         ],
-        [0.11, 0.39, 0.09],
-        1.45,
+        [0.11, 0.31, 0.05],
+        1.42,
       )
     }
     line(
-      crease,
+      0x5f3027,
       [
-        [gap - 12, 75],
-        [gap - 7, 79],
-        [gap, 81],
-        [gap + 9, 80],
-        [gap + 16, 75],
+        [4 * nose, 29.85],
+        [6.9 * nose, 30.55],
+        [9.6 * nose, 31.2],
+        [12.7 * nose, 30.35],
       ],
-      [0.07, 0.48, 0.46, 0.46, 0.11],
-    )
-    line(
-      stained(0x8e5b47, 0.36),
-      [
-        [gap - 10, 67],
-        [gap - 4, 65],
-        [gap + 4, 64],
-        [gap + 11, 66],
-        [gap + 16, 70],
-      ],
-      [0.11, 0.24, 0.32, 0.25, 0.12],
-    )
-    line(
-      0x602e25,
-      [
-        [4 * nose, 30],
-        [7 * nose, 31],
-        [10 * nose, 31],
-        [13 * nose, 30],
-      ],
-      [0.4, 1.28, 1.45, 0.28],
-      1,
+      [0.33, 0.95, 1.14, 0.23],
+      1.53,
     )
     if (elder) {
       line(
@@ -307,42 +322,39 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       }
     }
   }
-  const mouth = (long ? 22 : 24) + Math.sin(seed * 0.49) * 1.7
+  const mouth = (long ? 22.9 : 24.4) + Math.sin(seed * 0.49) * 1.3
   const lips = (t: number) => {
     const x = mouth * t,
-      y = 9 + smile * t * t - 0.62 * Math.cos(7 * t)
-    return { x, y, full: Math.max(0.05, 1 - t * t) }
+      y = 9.36 + smile * t * t - 0.46 * Math.cos(6.5 * t) + 0.29 * t
+    return { x, y, full: Math.pow(Math.max(0.012, 1 - t * t), 0.88) }
   }
   for (const sign of [-1, 1]) {
-    patch(
-      b,
-      20,
-      4,
-      false,
-      (u, v, tint) => {
-        const t = 2 * u - 1,
-          { x, y, full } = lips(t)
-        const h = sign > 0 ? 4.8 + 0.83 * Math.cos(t * 10 - 3) : 6.15
-        tint.multiplyScalar(0.74 + 0.29 * Math.sin(v * Math.PI) + 0.15 * v)
-        return point(
-          x,
-          y + sign * v * h * full,
-          (1.9 + 2.35 * Math.sin(v * Math.PI) - v * 1.66) * full + 0.24,
-        )
-      },
-      sign > 0 ? stained(0x752e31, 0.74) : stained(0x9e3f40, long ? 0.67 : 0.53),
-    )
+    patch(b, 24, 6, false, (u, v, tint) => {
+      const t = 2 * u - 1,
+        { x, y, full } = lips(t)
+      const upper = sign > 0
+      const h = (upper ? 5.63 - 1.22 * Math.cos(t * 9) : 6.44) * (elder ? 0.78 : 1)
+      tint
+        .setHex(upper ? stained(0x8b4242, 0.74) : stained(0xc06761, long ? 0.73 : 0.59))
+        .lerp(skinColor, 0.43 * v ** 4)
+        .multiplyScalar((0.58 + 0.46 * Math.sin(v * Math.PI) + 0.23 * v) * (0.84 + 0.16 * full))
+      return point(
+        x,
+        y + sign * v * h * full,
+        ((upper ? 2.74 : 3.34) * Math.sin(v * 2.87) + 1.68 * (1 - v)) * full + 0.33,
+      )
+    })
   }
   const seam: V[] = [],
     widths: number[] = []
   for (let j = 0; j <= 16; j++) {
     const { x, y, full } = lips(j / 8 - 1)
-    seam.push(point(x, y, 2.4 * full + 0.52))
-    widths.push(0.42 + full * 0.36)
+    seam.push(point(x, y, 1.88 * full + 0.48))
+    widths.push(0.27 + 0.28 * full)
   }
   sweep(b, 0x652f28, seam, widths, 5)
   if (elder || seed === 94 || role === 'commuter' || seed === 20) {
-    const frame = elder ? 0x876f50 : 0x252329
+    const frame = elder ? 0x876f50 : 0x413632
     sweep(
       b,
       frame,
@@ -354,14 +366,14 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
       const power = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), elder ? 0.76 : 0.86)
       for (let k = 0; k <= 24; k++) {
         const a = (k * Math.PI) / 12,
-          x = 34 + 25 * power(Math.cos(a))
-        rim.push(mm(i * x, 72 + (elder ? 16 : 20) * power(Math.sin(a)), -105 + 0.0052 * x * x))
+          x = 33.5 + 25.5 * power(Math.cos(a))
+        rim.push(mm(i * x, 71 + (elder ? 15.8 : 18) * power(Math.sin(a)), -105 + 0.0052 * x * x))
       }
       sweep(
         b,
         frame,
         rim,
-        rim.map((_, k) => (k < 13 && !elder ? 1.87 : 1.26)),
+        rim.map((_, k) => (k < 13 && !elder ? 1.29 : 0.85)),
         5,
       )
       sweep(
@@ -384,42 +396,78 @@ export function features(b: Batch, seed: number, role: string, skin: number) {
 
 export function eyes(b: Batch, seed: number, role: string) {
   const { front, gap, elder, long } = portraitShape(seed, role)
+  const skin = new T.Color(
+    role === 'steamer'
+      ? 0xe4af88
+      : role === 'baker'
+        ? 0xc99067
+        : [0xd19a71, 0xe9b388, 0xdea780][seed % 3],
+  )
+  const shade = new T.Color(0xaa6a59),
+    ivory = new T.Color(0xf2e8d7)
+  const lashes = new T.Color(0x351f1a)
   for (const i of [-1, 1]) {
-    const shade = new T.Color(0xb47c64),
-      ivory = new T.Color(0xeee0cf)
-    const lid = (t: number, f: number) => {
-      const x = i * (gap + 15 * t),
-        open = Math.max(0.02, 1 - t * t)
+    function lid(t: number, f: number) {
+      const x = i * (gap + 14.22 * t)
+      const aperture = Math.max(0.01, 1 - t * t)
       const y =
-        (elder ? 0.3 : 1.14) * t +
-        (f - 0.44) * open * ((elder ? 8 : 10.2) + 0.9 * Math.sin(seed * 0.27))
-      const z = front(x, 72 + y) - 1.6 - open * (2.3 + 2 * Math.sin(Math.PI * f))
+        (elder ? 0.34 : 1.12) * t +
+        (f - 0.431) * aperture * ((elder ? 8.55 : 9.98) + 0.86 * Math.sin(seed * 0.27)) -
+        0.5 * t * t
+      const z = front(x, 72 + y) - 1.01 - aperture * (2.76 + 1.48 * Math.sin(Math.PI * f))
       return mm(x, y, z)
     }
-    patch(b, 24, 9, false, (u, v, tint) => {
+    patch(b, 28, 10, false, (u, v, tint) => {
       const t = u * 2 - 1,
-        p = lid(t, v),
-        r = Math.hypot(p[0] * 1000 - i * (gap - 0.7), p[1] * 1000 - 0.62)
-      if (r < 3.3) tint.setHex(0x140f10)
-      else if (r < 5.85) tint.setHex(r > 5 ? 0x251c1b : 0x513831)
-      else tint.copy(ivory).lerp(shade, t * t * 0.6 + 0.2 * v)
-      tint.multiplyScalar(1.16 - 0.74 * v * v - 0.23 * t * t)
+        p = lid(t, v)
+      const x = p[0] * 1e3 - i * (gap - 0.72),
+        y = p[1] * 1e3 - 0.43
+      const r = Math.hypot(x, y)
+      if (r < 2.91) tint.setHex(0x170f11)
+      else if (r < 6.1) {
+        const streak = Math.sin(33 * Math.atan2(x, y)) * 0.19
+        tint.setHex(r > 5.47 ? 0x271d19 : 0x5e3e2d).multiplyScalar(1.13 + streak - 0.088 * y)
+      } else tint.copy(ivory).lerp(shade, 0.66 * t * t + 0.12 * v)
+      tint.multiplyScalar(1.11 - 0.72 * v * v - 0.17 * t * t)
       return p
     })
     for (const f of [0, 1]) {
+      // Model the eyelid turning out from the wet margin and back into
+      // the orbital fold, rather than outlining the eyeball with a tube.
+      patch(b, 18, 5, false, (u, v, tint) => {
+        const t = u * 2 - 1,
+          p = lid(t, f),
+          curve = Math.max(0.02, 1 - t * t)
+        const x = p[0] * 1e3 + i * (1.8 * t + 0.5) * v
+        const y = p[1] * 1e3 + (f ? 6.12 : -5.48) * curve * v
+        const far = front(x, y + 72) - 0.23
+        const z =
+          p[2] * 1e3 * (1 - v) + far * v - (1.23 * Math.sin(Math.PI * v) + 0.5 * (1 - v)) * curve
+        tint.copy(skin).lerp(shade, f ? 0.39 : 0.2)
+        tint.multiplyScalar(
+          f
+            ? [0.37, 0.58, 0.9, 0.77, 0.47, 0.6][Math.round(5 * v)]
+            : [0.66, 0.92, 0.79, 0.71, 0.68, 0.82][Math.round(5 * v)],
+        )
+        if (f && v === 0) tint.lerp(lashes, 0.91)
+        return mm(x, y, z)
+      })
       const edge: V[] = [],
         radii: number[] = []
-      for (let j = 0; j <= 12; j++) {
-        const t = j / 6 - 1,
+      for (let j = 0; j <= 16; j++) {
+        const t = j / 8 - 1,
           p = lid(t, f)
-        p[2] -= 0.00028
+        p[2] -= 0.00064
         edge.push(p)
-        radii.push(0.25 + (f ? (long ? 1.08 : 0.85) : 0.46) * Math.sqrt(1 - t * t))
+        radii.push(0.12 + (f ? (long ? 0.73 : 0.5) : 0.22) * Math.sqrt(1 - t * t))
       }
-      sweep(b, f ? 0x422622 : 0x97604b, edge, radii, 5)
+      sweep(b, f ? 0x40211c : 0xac6952, edge, radii, 4)
     }
-    const p = lid(-0.15 * i, 0.64)
-    p[2] -= 0.00081
-    b.oval(0xfffcf0, p, mm(1.15, 1.12, 0.67), undefined, 6)
+    const p = lid(-0.15 * i, 0.616)
+    p[2] -= 0.00088
+    b.oval(0xfffcf5, p, mm(0.98, 0.89, 0.5), undefined, 6)
+    const glow = lid(0.16 * i, 0.26)
+    glow[2] -= 0.00071
+    b.oval(0xbc9c82, glow, mm(0.68, 0.36, 0.38), undefined, 6)
   }
 }

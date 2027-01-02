@@ -6,9 +6,10 @@ import { templeAt } from './templeFloor.ts'
 import { destinations } from './destinations.ts'
 import { onHill, terraceRise } from './hillProfile.ts'
 import { huoranHeight } from './tashanFloor.ts'
-import { dechuanHeight } from './dechuanFloor.ts'
+import { merchantAt, dechuanHeight } from './dechuanFloor.ts'
 import type { CityData, Point, Road, Stop } from './types'
-import { heritageHeight } from './heritageFloor.ts'
+import { chengAt } from './chengFloor.ts'
+import { heritageAt, heritageHeight } from './heritageFloor.ts'
 import { terraceHeight } from './terrace.ts'
 import { coreFronts } from './core.ts'
 import { postHeight } from './postalFloor.ts'
@@ -260,12 +261,26 @@ export class Network {
   recordAt(x: number, z: number) {
     const shop = this.shopAt(x, z)
     if (shop) return oldRecord(this, shop.lot)
-    return northAt(this.sites.beimen, x, z)
+    return (
+      northAt(this.sites.beimen, x, z) ??
+      chengAt(this.sites.cheng, x, z)?.record ??
+      heritageAt(this.sites.heritage, x, z)?.record ??
+      merchantAt(this.sites.dechuan, x, z)?.record
+    )
   }
   indoors(x: number, z: number) {
-    return inHall(this.sites, x, z) || !!this.shopAt(x, z) || !!northAt(this.sites.beimen, x, z)
+    return (
+      inHall(this.sites, x, z) ||
+      !!this.shopAt(x, z) ||
+      !!northAt(this.sites.beimen, x, z) ||
+      !!chengAt(this.sites.cheng, x, z)?.covered ||
+      !!heritageAt(this.sites.heritage, x, z)?.covered ||
+      !!merchantAt(this.sites.dechuan, x, z)?.covered
+    )
   }
   y(x: number, z: number) {
+    const ch = chengAt(this.sites.cheng, x, z)
+    if (ch) return ch.y
     const landing = stationHeight(this.sites.station, x, z) ?? mallHeight(this.sites.mall, x, z)
     if (landing !== undefined) return landing
     const room = northAt(this.sites.beimen, x, z)

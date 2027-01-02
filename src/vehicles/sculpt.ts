@@ -10,7 +10,9 @@ export function patch(
   closed: boolean,
   sample: (u: number, v: number, tint: T.Color) => V,
   base = 0xffffff,
+  atlas?: (u: number, v: number, p: V) => [number, number],
 ) {
+  const uv = atlas ? new Float32Array((around + (closed ? 0 : 1)) * (rows + 1) * 2) : null
   const xyz: number[] = [],
     color: number[] = [],
     faces: number[] = []
@@ -19,6 +21,7 @@ export function patch(
   for (let j = 0; j <= rows; j++)
     for (let k = 0; k < n; k++) {
       const p = sample(k / around, j / rows, tint.setRGB(1, 1, 1))
+      if (uv && atlas) uv.set(atlas(k / around, j / rows, p), 2 * (j * n + k))
       xyz.push(...p)
       color.push(tint.r, tint.g, tint.b)
       if (j && k < around) {
@@ -30,6 +33,7 @@ export function patch(
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  if (uv) g.setAttribute('portraitUV', new T.BufferAttribute(uv, 2))
   g.setIndex(faces)
   g.computeVertexNormals()
   b.surface(g, base)

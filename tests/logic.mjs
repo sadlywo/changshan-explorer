@@ -1,6 +1,9 @@
 import { approachLimit, signalColor, signalFor, flag } from '../src/city/intersection.ts'
 import { destinations } from '../src/city/destinations.ts'
 import { terraceRise, stride, landing, stairFoot, stairHead, riser } from '../src/city/hillProfile.ts'
+import { heritageAt, heritageHeight } from '../src/city/heritageFloor.ts'
+import { merchantAt, guestRoom } from '../src/city/dechuanFloor.ts'
+import { chengAt } from '../src/city/chengFloor.ts'
 import { dajieBlock } from '../src/city/dajie.ts'
 import { Network, local } from '../src/city/network.ts'
 import district from '../src/city/illustration.json' with { type: 'json' }
@@ -487,4 +490,31 @@ test('大街逐段楼层、屋面和花店只作用于示意城区，不覆盖�
   const local = dajieBlock(localData)
   assert.equal(local.data, localData)
   assert.equal(local.profiles.size, 0)
+})
+
+test('老宅转向后仍能识别两侧房间、天井、门槛和商客房', () => {
+  for (const a of [0, Math.PI / 2, -1.21, 2.94]) {
+    const p = { x: -19, z: 203, a }
+    const at = (check, u, v) => {
+      const { x, z } = local(p.x, p.z, a, u, v)
+      return check(p, x, z)
+    }
+    assert.equal(at(heritageAt, 7, 4.39).record.name, '方文彬故居 · 北厨')
+    assert.equal(at(heritageAt, -8, 4.39).record.name, '方文彬故居 · 南侧门')
+    assert.equal(at(heritageAt, -11, 4.39), undefined)
+    assert.equal(at(heritageAt, 0, 4.39).covered, false)
+    assert.equal(at(heritageAt, 0, -5.1).covered, false)
+    assert.equal(at(heritageAt, 1.9, -8.4).covered, true)
+    assert.ok(Math.abs(at(heritageHeight, 0, 10.44) - 0.575) < 1e-6)
+    assert.ok(at(heritageHeight, -10.7, 4.39) < 0.124)
+    assert.equal(at(merchantAt, 4.8, 0.15).record, guestRoom)
+    assert.equal(at(merchantAt, -4.8, 0.15).record.name, '德川行 · 货仓')
+    assert.equal(at(merchantAt, 0, 0.15).record, undefined)
+    assert.equal(at(merchantAt, 0, -6.2), undefined)
+    assert.equal(at(merchantAt, 0, -9.5).record.name, '德川行 · 货栈柜台')
+    assert.equal(at(chengAt, 0, 7).record, undefined)
+    assert.equal(at(chengAt, 0, -7).covered, false)
+    assert.equal(at(chengAt, 3.2, -7).covered, true)
+    assert.equal(at(chengAt, 0, -12).record.name, '程氏民居 · 正厅')
+  }
 })

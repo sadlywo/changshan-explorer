@@ -41,7 +41,7 @@ function lime() {
     640,
     (g) => {
       const r = rng(1884)
-      g.fillStyle = '#dddcd7'
+      g.fillStyle = '#eeeae1'
       g.fillRect(0, 0, 1024, 640)
       for (let j = 0; j < 42; j++) {
         for (let k = -1; k < 37; k++) {
@@ -84,6 +84,22 @@ function lime() {
         g.fillStyle = '#4d483d'
         g.globalAlpha = 0.018 + r() * 0.08
         g.fillRect(1024 * r(), 0, r() * 7, r() * r() * 325)
+      }
+      g.globalAlpha = 1
+      // Patchy erosion to the left of the hood, concentrated along mortar joints.
+      for (let j = 2; j < 22; j++) {
+        for (let i = 0; i < 16; i++) {
+          const x = i * 29 + (j % 2) * 14.5,
+            y = j * 15
+          const area = Math.max(0, 1 - Math.hypot((x - 156) / 277, (y - 152) / 146))
+          if (r() > area + 0.22) continue
+          g.globalAlpha = area * (0.28 + 0.44 * r())
+          g.fillStyle = r() < 0.28 ? '#716552' : '#676464'
+          g.fillRect(x, y, 28, 14)
+          g.fillStyle = '#f8ebd1'
+          g.fillRect(x, y + 13, 29, 1.4)
+          for (let k = 0; k < 27; k++) g.fillRect(x + r() * 27, y + r() * 14, 1 + r() * 4, 1 + r() * 2)
+        }
       }
       g.globalAlpha = 1
       const shadow = g.createLinearGradient(0, 0, 0, 640)
@@ -169,6 +185,68 @@ function paper(label: string) {
       dust(g, w, h, 0.11)
     },
     0,
+  )
+}
+// Public notice boards use invented graphics only. The shields, squat green
+// plaque and peeling paint are visible on the left of the P04 reference.
+function community() {
+  return material(
+    864,
+    448,
+    (g) => {
+      const r = rng(314)
+      g.fillStyle = '#d5d4c4'
+      g.fillRect(0, 0, 864, 448)
+      for (let i = 0; i < 1700; i++) {
+        const u = r() * 864,
+          v = r() * 448
+        if (r() > 0.21 && u > 44 && u < 775 && v > 67 && v < 387) continue
+        g.fillStyle = r() > 0.73 ? '#7c6b5328' : '#faf8e63a'
+        g.fillRect(u, v, r() * 38, 2 + r() * 6)
+      }
+      g.strokeStyle = '#22634e'
+      g.lineWidth = 17
+      g.beginPath()
+      g.moveTo(45, 247)
+      g.lineTo(127, 158)
+      g.lineTo(219, 246)
+      g.stroke()
+      g.fillStyle = '#237062'
+      g.fillRect(61, 245, 43, 82)
+      g.fillRect(151, 249, 62, 75)
+      for (let k = 0; k < 2; k++) {
+        const u = 375 + 244 * k,
+          v = k === 0 ? 145 : 115
+        g.beginPath()
+        g.moveTo(u - 92, 349)
+        g.lineTo(u - 92, v + 75)
+        g.bezierCurveTo(u - 80, v - 17, u - 51, v + 23, u, v)
+        g.bezierCurveTo(u + 50, v + 23, u + 84, v - 17, u + 92, v + 75)
+        g.lineTo(u + 92, 349)
+        g.closePath()
+        g.fillStyle = '#e2e8d5'
+        g.fill()
+        g.lineWidth = 5
+        g.strokeStyle = k ? '#4d8178' : '#447274'
+        g.stroke()
+        g.textAlign = 'center'
+        g.font = 'bold 22px KaiTi'
+        g.fillStyle = '#97574b'
+        g.fillText(k ? '睦邻守望' : '居民公约', u, v + 53)
+        for (let j = 0; j < 9; j++) {
+          g.fillStyle = '#58736b'
+          g.fillRect(u - 73, v + 71 + j * 12, 111 + r() * 39, 3)
+        }
+        for (let j = 0; j < 16; j++) {
+          g.beginPath()
+          g.fillStyle = j % 2 ? '#599167' : '#74a374'
+          g.ellipse(u - 89 + j * 11.8, 334 + r() * 17, 14, 4 + r() * 8, r() * 1.3, 0, Math.PI * 2)
+          g.fill()
+        }
+      }
+      dust(g, 864, 448, 0.123)
+    },
+    0.003,
   )
 }
 function notice() {
@@ -267,6 +345,7 @@ function palettes() {
     frieze: frieze(),
     lattice: lattice(),
     notice: notice(),
+    community: community(),
     left: paper('迎春迎喜迎富贵'),
     right: paper('接财接福接平安'),
     motto: paper('出入平安'),

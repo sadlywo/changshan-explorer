@@ -6,6 +6,8 @@ import { groundHeight } from '../world/layout'
 
 import type { Road } from './types'
 import { type Edge, type Kind, paired, usable, graphFor } from './trafficGraph'
+import type { Coach, Service } from './busService'
+import { touching, type TrafficBody } from './busPriority'
 type Disc = { x: number; z: number; r: number }
 type Player = { x: number; z: number; r?: number; parked?: Disc[]; hour?: number; rain?: boolean }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -42,6 +44,17 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
     random = rng(124816)
   const obstacles: Disc[] = [],
     customers: Disc[] = []
+  // The render pass also puts distant bus silhouettes in obstacles for the
+  // player's collision queries. Traffic uses live positions at simulation time.
+  let occupied = obstacles
+  const projected: (Disc & { dx: number; dz: number })[] = []
+  let network: Service | undefined
+  let focus: (() => Coach | undefined) | undefined
+  let trafficTime = -Infinity
+  let context: { player: Player; dusk: boolean; served: number } | undefined
+  const draw: (() => void)[] = []
+  const moving: TrafficBody[] = []
+  const stoppedFor = new Map<Coach, number>()
   const group = new T.Group()
   group.name = '城区行人与靠右车流'
   town.add(group)
@@ -93,6 +106,10 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       simulation = 0,
       respawn = 0,
       steer = 0
+    const body = { x: 1e6, z: 1e6, a: 0, half: car ? 1.95 : walk ? 0.246 : 0.895, width: radius }
+    moving.push(body)
+    let reversing = 0,
+      queued = 0
     let homeLane = 0,
       offset = 0,
       heading = 0,
@@ -110,9 +127,13 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
     function forget() {
       edge = next = undefined
       root.visible = false
+      body.x = body.z = 1e6
       for (const { point } of shape) point.x = point.z = 1e6
     }
     function transform(x: number, z: number) {
+      body.x = x
+      body.z = z
+      body.a = heading + Math.PI / 2
       root.position.set(x, groundHeight(x, z) + 0.009, z)
       root.rotation.y = heading
       for (const { k, point } of shape) {
@@ -147,9 +168,26 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         if (range < (initialized ? 45 : walk ? 3.06 : 16) || range > (walk ? 81 : 107)) continue
         if (!initialized && walk && id < 4 && k < 16 && range > 17) continue
         if (walk && !allowed(x, z)) continue
+        // Do not inject an endless queue of slow traffic onto the same
+        // narrow lane in front of a moving observer. Prefer side roads,
+        // the opposite carriageway, or a vehicle approaching from behind.
+        if (
+          !walk &&
+          network &&
+          initialized &&
+          network.fleet.some((b) => {
+            const dx = x - b.x,
+              dz = z - b.z,
+              c = Math.cos(b.a),
+              s = Math.sin(b.a)
+            const u = dx * c - dz * s
+            return u > 0 && u < 99 && Math.abs(dx * s + dz * c) < 3.7 && e.dx * c - e.dz * s > 0.72
+          })
+        )
+          continue
         const free = (p: Disc) =>
           Math.hypot(x - p.x, z - p.z) > axle + radius + p.r + (walk ? 1.27 : 4.42)
-        if (!obstacles.every(free) || (player.parked && !player.parked.every(free))) continue
+        if (!occupied.every(free) || (player.parked && !player.parked.every(free))) continue
         edge = e
         next = path
         at = s
@@ -157,6 +195,7 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         heading = yaw(e.dx, e.dz)
         v = cruise * 0.81
         wait = blocked = 0
+        reversing = queued = 0
         lastAnimation = -1
         root.visible = true
         transform(x, z)
@@ -254,15 +293,59 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       }
       avoid(avatar)
       player.parked?.forEach(avoid)
-      for (const p of obstacles) {
+      for (const p of occupied) {
         if (p === shape[0].point || p === shape[1]?.point || p === shape[2]?.point) continue
         avoid(p)
+      }
+      // Do not enter a junction across a bus's braking path. A vehicle
+      // already in that path continues through while the bus yields.
+      if (!walk) {
+        let nearest = Infinity
+        let conflict = false
+        for (const p of projected) {
+          const px = p.x - x,
+            pz = p.z - z
+          if (Math.abs(px) > 26 || Math.abs(pz) > 26) continue
+          const lateral = px * rightX + pz * rightZ
+          if (Math.abs(lateral) > radius + p.r + 0.21) continue
+          const head = px * e.dx + pz * e.dz
+          if (head < -axle - radius - p.r) continue
+          const heading = e.dx * p.dx + e.dz * p.dz
+          // Opposing lanes can narrow at a corner. Take the kerb before
+          // reaching the coach instead of stopping nose-to-nose.
+          if (heading < -0.56) {
+            goal = Math.max(homeLane, e.road.w - radius - 0.08)
+            if (Math.abs(head) < 8) conflict = true
+            continue
+          }
+          if (heading > 0.74) {
+            goal = Math.max(homeLane, e.road.w - radius - 0.1)
+            continue
+          }
+          if (Math.abs(head) < 5) conflict = true
+          nearest = Math.min(nearest, head - axle - radius - p.r)
+        }
+        if (nearest > 0.26 && nearest < 21) {
+          desired = Math.min(desired, Math.sqrt(Math.max(0, nearest - 1.1) * (car ? 7.1 : 4)))
+          if (nearest < 0.7) jam = true
+        }
+        queued = conflict && v < 0.08 ? queued + dt : 0
+        if (queued > 1.48 && reversing <= 0) {
+          reversing = 2.2
+          queued = 0
+        }
+        if (reversing > 0) {
+          reversing = Math.max(0, reversing - dt)
+          goal = Math.max(homeLane, e.road.w - radius - 0.06)
+          desired = 0
+          jam = true
+        }
       }
       const braking = desired < v - 0.236 || desired < 0.05
       v += clamp(desired - v, -dt * (car ? 6.47 : 4.12), dt * (car ? 2.12 : 1.94))
       if (jam) v = 0
       const lateralStep = clamp(goal - offset, -dt * 0.97, dt * 0.97)
-      const forward = v * dt
+      const forward = reversing > 0 ? -Math.min(at, dt * 1.57) : v * dt
       // Smooth convergence to the next segment's offset avoids lateral jumps
       // when the direction or width of a polyline changes at a junction.
       const aim = clamp(1 - rest / (walk ? 1.84 : 4.56), 0, 1)
@@ -274,10 +357,11 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         tz += (next.z + next.dx * entry - (e.z + e.dz * e.len + rightZ * offset)) * aim * 0.5
       }
       const len = Math.hypot(tx - x, tz - z),
-        fraction = len < 0.00001 ? 0 : Math.min(1, (forward + Math.abs(lateralStep)) / len)
+        fraction = len < 0.00001 ? 0 : Math.min(1, (Math.abs(forward) + Math.abs(lateralStep)) / len)
       let nx = x + (tx - x) * fraction,
         nz = z + (tz - z) * fraction
       let nextHeading = desired > 0 && len > 0.004 ? yaw(tx - x, tz - z) : yaw(e.dx, e.dz)
+      if (reversing > 0) nextHeading = heading
       if (walk && range < 1.95 && avatar.r < 0.5 && v < 0.08)
         nextHeading = yaw(player.x - x, player.z - z)
       let delta = Math.atan2(Math.sin(nextHeading - heading), Math.cos(nextHeading - heading))
@@ -293,8 +377,16 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         return false
       }
       let hit = (walk && !allowed(nx, nz)) || blockedBy(avatar) || player.parked?.some(blockedBy)
+      if (network && !walk && !hit) {
+        const candidate = { x: nx, z: nz, a: a + Math.PI / 2, half: body.half, width: body.width }
+        for (const bus of network.fleet)
+          if (touching(bus, candidate, 0.052) && !touching(bus, body, 0.052)) {
+            hit = true
+            break
+          }
+      }
       if (!hit)
-        for (const p of obstacles) {
+        for (const p of occupied) {
           if (p === shape[0].point || p === shape[1]?.point || p === shape[2]?.point) continue
           if (blockedBy(p)) {
             hit = true
@@ -313,6 +405,24 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
       }
       steer = T.MathUtils.damp(steer, clamp((delta / Math.max(0.01, dt)) * 0.4, -0.39, 0.39), 8, dt)
       transform(nx, nz)
+      // A temporary queue should clear itself first. A background road user
+      // trapped across a blocked junction can exhaust all sidestep/retreat
+      // options. Only recycle that agent, never an occupied bus or player.
+      if (
+        network &&
+        !obeying &&
+        network.fleet.some(
+          (b) =>
+            (stoppedFor.get(b) ?? 0) > 7 &&
+            Math.abs(b.x - nx) < 9 &&
+            Math.abs(b.z - nz) < 9 &&
+            touching(b.route.pose(b.m + 0.25), body),
+        )
+      ) {
+        forget()
+        respawn = t + 2
+        return
+      }
       if (!obeying && wait <= 0 && v < 0.046) blocked += dt
       else blocked = 0
       if (next && at >= e.len) {
@@ -328,8 +438,10 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
         return
       }
       if (lastAnimation < 0 || range < 32 || t - lastAnimation > 0.077) {
-        human?.update(t + id * 0.65, v, false, player.rain)
-        vehicle?.update(dist, v, steer, braking, true, false, dusk)
+        draw[id] = () => {
+          human?.update(t + id * 0.65, v, false, player.rain)
+          vehicle?.update(dist, v, steer, braking, true, false, dusk)
+        }
         lastAnimation = t
       }
     }
@@ -339,7 +451,8 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
   const cars = [12, 13, 14, 15].map((id) => agent(id, 'car'))
   const bikes = [16, 17].map((id) => agent(id, 'bike'))
   const steps = [...residents, ...cars, ...bikes]
-  function update(t: number, dt: number, dusk: boolean, player: Player, served: number) {
+  let staticDiscs: Disc[] = []
+  function move(t: number, dt: number, dusk: boolean, player: Player, served: number) {
     if (Math.hypot(player.x - lastX, player.z - lastZ) > 19) {
       initialized = Number.isFinite(lastX) && Math.hypot(player.x - lastX, player.z - lastZ) < 102
       candidates = nearby(player)
@@ -349,9 +462,56 @@ export function cityCrowd(town: T.Group, roads: Road[], allowed: (x: number, z: 
     avatar.x = player.x
     avatar.z = player.z
     avatar.r = player.r ?? 0.34
+    if (network) {
+      projected.length = 0
+      occupied.length = staticDiscs.length
+      for (const bus of network.fleet) {
+        if (bus.speed < 0.15 && !bus.stop) stoppedFor.set(bus, (stoppedFor.get(bus) ?? 0) + dt)
+        else stoppedFor.delete(bus)
+        if (Math.abs(bus.x - player.x) > 151 || Math.abs(bus.z - player.z) > 151) continue
+        const c = Math.cos(bus.a),
+          s = Math.sin(bus.a)
+        for (const k of [-3.19, -1.59, 0, 1.59, 3.19])
+          occupied.push({ x: bus.x + k * c, z: bus.z - k * s, r: 1.401 })
+        if (bus.remain > 1.1) continue
+        const horizon = 12 + Math.min(26, bus.speed * 2.34)
+        for (let m = 3; m < horizon; m += 1.64) {
+          const p = bus.route.pose(bus.m + m)
+          projected.push({ x: p.x, z: p.z, r: 1.38, dx: Math.cos(p.a), dz: -Math.sin(p.a) })
+        }
+      }
+    }
     for (const step of steps) step(t, Math.min(0.1, Math.max(dt, 0)), dusk, player, served > prior)
     prior = served
     initialized = true
   }
-  return { obstacles, customers, update }
+  function attachTransit(service: Service, aboard: () => Coach | undefined) {
+    network = service
+    focus = aboard
+    staticDiscs = obstacles.filter((d) => !('u' in d))
+    occupied = staticDiscs.slice()
+    let accumulated = 0
+    service.attachTraffic((t, dt) => {
+      accumulated += dt
+      if (context && accumulated >= 1 / 20 - 1e-7) {
+        const { player, dusk, served } = context,
+          ride = focus?.()
+        const observer = ride ? { ...player, x: ride.x, z: ride.z, r: 0 } : player
+        move(t, Math.min(0.076, accumulated), dusk, observer, served)
+        trafficTime = t + dt
+        accumulated = 0
+      }
+      return moving
+    })
+  }
+  function update(t: number, dt: number, dusk: boolean, player: Player, served: number) {
+    context = { player, dusk, served }
+    if (!network || t - trafficTime > 0.1 || Math.hypot(player.x - lastX, player.z - lastZ) > 45) {
+      move(t, dt, dusk, player, served)
+      trafficTime = t
+    }
+    for (const updatePose of draw) updatePose?.()
+    draw.length = 0
+  }
+  return { obstacles, customers, update, attachTransit }
 }

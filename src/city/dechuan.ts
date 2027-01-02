@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Batch } from '../world/batch'
 import { light, sign, rng } from '../world/materials'
 import { type Landmark, type LocalBox, rail, lantern, skin, surface } from './landmarkShapes'
+import { merchantRooms, lodgingBoxes } from './dechuanRooms'
 import { streetGate } from './dechuanGate'
 import { decor } from './dechuanPaint'
 import { yard } from './dechuanFloor'
@@ -279,15 +280,16 @@ function portals(b: Batch) {
     for (let k = -7; k <= 7; k++) b.box(k * 0.407, 3.422, z, 0.095, 0.166, d, umber)
     for (const k of [-1, 0, 1]) b.box(0, 3.277, z + k * 2.027, 6.844, 0.169, 0.205, fir)
     b.ao(0, z, 18.339, d * 1.32, 0.211)
-    for (const j of sides) lantern(b, j * 1.646, 2.706, z + 0.113, 0.446, '#df7638')
+    for (const j of sides)
+      lantern(b, j * 1.646, 2.706, z + (Math.abs(z) < 1 ? 1.46 : 0.113), 0.446, '#df7638')
   }
   for (const s of sides) {
     // Solid storage bays continue around the counter. Back the cut-off side rooms
     // as well so looking along the hall cannot reveal the exterior through a gap.
     b.box(s * 7.533, 1.82, -10.858, 10.558, 3.33, 2.79, wood)
     panelRun(b, s * 2.235, -10.857, (-s * Math.PI) / 2, 3, 2.76, false)
-    b.box(s * 4.772, 1.762, 0.171, 4.933, 3.15, 6.615, wood)
-    panelRun(b, s * 2.305, 0.154, (-s * Math.PI) / 2, 8, 6.426, false)
+    for (const side of sides)
+      panelRun(b, s * 2.305, 0.154 + side * 2.081, (-s * Math.PI) / 2, 3, 2.27, false)
     for (const z of [6.613, -6.216]) {
       b.box(s * 4.365, 0.207, z, 0.176, 0.025, 5.712, '#453d33')
       b.box(0, 0.207, z + 2.826 * s, 8.71, 0.024, 0.145, '#554c40')
@@ -298,6 +300,7 @@ function portals(b: Batch) {
 }
 
 const boxes: LocalBox[] = [
+  ...lodgingBoxes,
   [0, -14.315, 26.62, 4.639, 6.898],
   [0, -10.962, 4.018, 1.123, 1.28],
   ...[-8.77, 5.52, 9.973].map((x): LocalBox => [x, 16.323, 0.883, 0.39, 2.061]),
@@ -313,7 +316,6 @@ for (const s of sides) {
     [s * 7.106, 15.813, 12.432, 0.543, 6.931],
     [s * 8.266, 12.775, 10.182, 5.65, 6.772],
     [s * 10.359, 0.303, 6.036, 19.79, 6.737],
-    [s * 4.797, 0.156, 5.239, 6.883, 6.543],
     [s * 7.735, -10.746, 11.174, 2.813, 5.863],
     [s * 4.818, 10.191, 5.316, 0.522, 6.455],
     [s * 3.112, 11.03, 0.41, 0.41, 3.57],
@@ -422,6 +424,7 @@ export const dechuan: Landmark = {
     streetGate(fine, b)
     portals(fine)
     merchant(fine)
+    merchantRooms(fine)
     fine.finish()
     const far = new T.Group(),
       low = new Batch(far)

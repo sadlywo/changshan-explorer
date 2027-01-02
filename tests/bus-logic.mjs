@@ -5,6 +5,7 @@ import { Network } from '../src/city/network.ts'
 import { flag, signalColor } from '../src/city/intersection.ts'
 import { distance, lines, trace } from '../src/city/busRoute.ts'
 import { arrival, closest, nextStop, service } from '../src/city/busService.ts'
+import { junctionLimits, roadGap } from '../src/city/busPriority.ts'
 
 const names = {
   B1: ['白马公园', '红旗街', '北门老街', '邮政钟楼', '塔山公园', '白马路东'],
@@ -27,6 +28,31 @@ function fixture() {
   }
   return { net, sim: service(net, clear) }
 }
+
+test('交叉路口同时到达时只有一辆公交先行，车尾离开后放行另一辆', () => {
+  const straight = (a) => ({
+    length: 200,
+    wrap: (m) => (m + 200) % 200,
+    pose: (m) => ({ x: (m - 100) * Math.cos(a), z: -(m - 100) * Math.sin(a), a }),
+  })
+  const routes = [straight(0), straight(Math.PI / 2)]
+  const buses = routes.map((route, index) => ({ route, index, m: 72, remain: 0, speed: 8 }))
+  const poll = junctionLimits(routes, buses)
+  const [first, second] = poll()
+  assert.equal(first, Infinity)
+  assert.ok(second > 0 && second < 24)
+  buses[0].m = 104
+  buses[1].m += second
+  assert.equal(poll()[1], 0)
+  buses[0].m = 112
+  assert.equal(poll()[1], Infinity)
+  // A perpendicular sedan occupies the near lane with its bonnet.
+  // The same car parallel to the lane has enough clearance to pass.
+  const coach = { ...buses[1], route: routes[0], x: -10, z: 0, m: 90 }
+  const sedan = { x: 0, z: 2.7, half: 1.95, width: 0.895, a: Math.PI / 2 }
+  assert.ok(roadGap(coach, [sedan]) < 6)
+  assert.equal(roadGap(coach, [{ ...sedan, a: 0 }]), Infinity)
+})
 
 test('两条环线共有 11 个独立站台，车身靠右侧路缘，站牌和前门同侧', () => {
   const { net, sim } = fixture()

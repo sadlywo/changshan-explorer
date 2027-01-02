@@ -64,16 +64,29 @@ function plaster() {
         const coarse = noise(x, y, 91)
         const fine = noise(x, y, 23) * 0.73 + noise(x, y, 6) * 0.27
         const wash = 0.6 * coarse + 0.7 * fine + 0.27 * noise(x, y, 190)
-        const layer = 1 - (y - 115) / 727 + wash * 0.13 + 0.092 * noise(x, y, 210)
+        // The entrance jambs and the wall below the awning have lost much
+        // more lime than the upper courses. Let the original brick show through.
+        const jamb = Math.abs(x - 1536)
+        const run = Math.max(0, 1 - Math.abs(jamb - 182) / 146)
+        const dripLine = Math.max(0, Math.min(1, (y - 379) / 103 + 0.29 * wash))
+        const worn = run * dripLine
+        const layer =
+          1 -
+          (y - 115) / 727 +
+          wash * 0.21 +
+          0.095 * noise(x, y, 210) -
+          0.385 * worn -
+          (x < 1536 ? worn * 0.13 : 0)
         const rise = Math.max(0, Math.min(1, (layer - 0.26) * 3.46 + (y > 751 ? -0.84 : 0)))
         const fleck = x < 220 || x > 2850 ? 0.09 : 0.055
         const peel =
           y < 712 && layer > 0 && (fine < -0.54 + coarse * 0.063 || (r() < fleck && fine < -0.36))
-        const alpha = peel ? rise * 0.59 : rise
-        const v = 222 + coarse * 22 + fine * 17 + wash * 6
+        const alpha = peel ? rise * 0.385 : rise
+        const v = 232 + coarse * 25 + fine * 19 + wash * 9
         const ambient = Math.min(y / 145, 1) * Math.min(0.92 + (864 - y) * 0.002, 1)
         const tone =
-          (r() + r() - 1) * 28 +
+          (r() + r() - 1) * 35 -
+          worn * (12 + 13 * fine) +
           Math.min(0, y - drip) * 0.34 -
           72 * (1 - ambient) -
           Math.max(0, y - 768) * 0.46

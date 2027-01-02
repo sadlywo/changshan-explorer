@@ -18,6 +18,7 @@ import { environment } from './world/sky'
 import { createStall } from './shops'
 import { makeVehicle, makePerson } from './vehicles'
 import { createCrowd } from './npc'
+import { guestRoom } from './city/dechuanFloor'
 import { shops, timeSeat, groundHeight } from './world/layout'
 import {
   decode,
@@ -160,6 +161,7 @@ async function run() {
         })
       : undefined
   const drawTransit = net && bus ? transitScene(net, town, bus.sim, crowd.obstacles) : undefined
+  if (bus && 'attachTransit' in crowd) crowd.attachTransit(bus.sim, () => bus.ride)
   function labelView() {
     if (!net) return
     const title = vistas[vista].view[3]
@@ -799,8 +801,17 @@ async function run() {
             q.detail +
             '</p><p>参考　' +
             q.source +
-            '</p><div><button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
+            '</p><div>' +
+            (q === guestRoom
+              ? '<button id="innRest">歇到' + (dusk() ? '清晨' : '傍晚') + '</button>'
+              : '') +
+            '<button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
         )
+        if (q === guestRoom)
+          click('innRest', () => {
+            close()
+            time()
+          })
         click('roomCard', () => souvenir(q.name))
       } else if (n === 'postcard') souvenir()
       else if (n === 'seat') time()

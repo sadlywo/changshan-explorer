@@ -2,56 +2,13 @@ import * as T from 'three'
 import { type V, Batch } from './geometry'
 import { mm, patch, sweep } from './sculpt'
 
-// One shared linear texture for all live characters. Texture coordinates are
-// baked in joint space so the yarn doesn't slide over a sleeve as it bends.
-function weave() {
-  const n = 128
-  const pixels = new Uint8Array(n * n * 4)
-  let random = 32777
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      random = (Math.imul(1664525, random) + 1013904223) >>> 0
-      const yarn = (x + 2 * y) % 4
-      const value = 184 + ((random >>> 24) % 49) + yarn * 7
-      pixels.set([value, value, value, 255], (y * n + x) * 4)
-    }
-  const map = new T.DataTexture(pixels, n, n)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.needsUpdate = true
-  const material = new T.MeshStandardMaterial({
-    map,
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 0.81,
-  })
-  return material
-}
-const textile = weave()
-export function finishCharacter(mesh: T.Mesh, skinOnly = false) {
-  const { position, skinIndex } = mesh.geometry.attributes
-  const uv = new Float32Array(position.count * 2)
-  for (let j = 0; j < position.count; j++) {
-    const bone = skinIndex?.getX(j)
-    const face = skinOnly || bone === 1 || bone === 2
-    const x = position.getX(j),
-      y = position.getY(j),
-      z = position.getZ(j)
-    uv[j * 2] = (x + 0.71 * z) * (face ? 22 : 8)
-    uv[j * 2 + 1] = (y + 0.29 * z) * (face ? 22 : 8)
-  }
-  mesh.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
-  mesh.material = textile
-  return mesh
-}
-
+export { finishCharacter } from './fabric'
 /** A draped surface through elliptical pattern pieces. Smaller gathers build
  * up where fabric bunches above cuffs, elbows and the waistband. */
 export type Section = [number, number, number, number?, number?, number?]
 export function drape(b: Batch, color: number, rows: Section[], n = 24, phase = 0) {
   const colors = rows.map((r) => new T.Color(r[5] ?? color))
+  const garment = n >= 30
   patch(b, n, rows.length - 1, true, (u, v, tint) => {
     const j = Math.round(v * (rows.length - 1))
     const [y, w, r, z = 0, fold = 0] = rows[j]
@@ -60,9 +17,19 @@ export function drape(b: Batch, color: number, rows: Section[], n = 24, phase = 
     const crease =
       Math.sin(diagonal) * 0.52 + Math.sin(a * 6 - y * 17) * 0.32 + Math.sin(a * 9 + y * 3) * 0.16
     const vertical = Math.cos(5 * a + y * 2.15 + phase)
-    const d = fold * (crease + 0.56 * vertical)
-    const shade = 1 + fold * (crease * 28 + vertical * 8)
-    tint.copy(colors[j]).multiplyScalar(shade * (j === 0 ? 0.82 : j === 1 ? 0.92 : 1))
+    const cross = Math.abs(Math.sin(a))
+    const offset = garment ? Math.sin(5 * y + phase) * 0.17 : Math.cos(a + phase) * 0.72
+    const tension = Math.sin(69 * y + offset + cross * 5.7)
+    const pinch = garment ? cross * (1.17 - cross * 0.36) : 0.69
+    // Creases fan down from under the arm and bunch up at the cuff.
+    const ridge = pinch * (tension - 0.48 * Math.cos(2 * 69 * y + 2 * offset + cross * 11.4))
+    const d = fold * (crease + 0.61 * vertical + 1.42 * ridge)
+    const shade =
+      1 +
+      fold * (crease * 24 + vertical * 12 + ridge * 40) -
+      (garment ? 0.15 * Math.exp(-(((cross - 0.91) / 0.16) ** 2)) : 0.03) -
+      (garment && y > 0.46 ? 0.26 * cross * (1 - Math.exp(-((y - 0.46) * 17))) : 0)
+    tint.copy(colors[j]).multiplyScalar(Math.max(0.37, shade) * (j === 0 ? 0.82 : j === 1 ? 0.92 : 1))
     return [(w + d) * Math.sin(a), y + fold * 0.72 * Math.sin(diagonal), z - (r + d) * Math.cos(a)]
   })
 }
@@ -71,8 +38,10 @@ export function neck(b: Batch, skin: number) {
   const rings = [
     [0.537, 0.076, 0.061, 0.008],
     [0.572, 0.06, 0.053, 0.007],
-    [0.593, 0.053, 0.048, 0.009],
-    [0.622, 0.05, 0.049, 0.009],
+    [0.593, 0.05, 0.047, 0.011],
+    [0.609, 0.048, 0.045, 0.011],
+    [0.622, 0.047, 0.046, 0.011],
+    [0.633, 0.047, 0.046, 0.009],
     [0.65, 0.052, 0.05, 0.007],
     [0.678, 0.056, 0.052, 0.006],
   ]
@@ -85,10 +54,13 @@ export function neck(b: Batch, skin: number) {
       const [y, w, d, z] = rings[Math.round(v * (rings.length - 1))]
       const a = u * Math.PI * 2
       const tendon = Math.max(0, Math.cos(6 * (Math.abs(a - Math.PI) - 2.63 + v * 0.47)))
-      tint.multiplyScalar(0.96 + 0.08 * tendon - 0.39 * v * v - 0.22 * (1 - v) ** 5)
+      tint.multiplyScalar(
+        0.94 + 0.086 * tendon - 0.44 * v * v - 0.26 * (1 - v) ** 5 - 0.2 * Math.max(0, Math.cos(a)) * v,
+      )
       return [(w + 0.002 * tendon) * Math.sin(a), y, z - (d + 0.003 * tendon) * Math.cos(a)]
     },
     skin,
+    (_, v, p) => [(228 + 2120 * (p[0] + 0.3 * p[2])) / 1024, (7 + v * 68) / 512],
   )
 }
 
@@ -119,25 +91,9 @@ export function sleeve(b: Batch, color: number, length: number, r: number, r2: n
       [length, r2, r2],
       [length + 0.003, r2 * 0.57, r2 * 0.57],
     ],
-    small ? 14 : 18,
+    small ? 14 : 16,
     side * 0.61,
   )
-  if (!small) {
-    const welt = new T.Color(color).multiplyScalar(0.86).getHex()
-    sweep(
-      b,
-      welt,
-      [
-        [r * 0.96, 0, 0],
-        [r * 1.046, length * 0.18, 0],
-        [r, length * 0.32, 0],
-        [r * 0.94, length * 0.48, 0],
-        [r * 0.88, length * 0.63, 0],
-      ],
-      [1, 1.3, 1.2, 0.94, 0.4],
-      4,
-    )
-  }
 }
 
 // Pivot at the axis of an object in the fist. Local +Y goes to the wrist,

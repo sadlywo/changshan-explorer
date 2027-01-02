@@ -321,6 +321,28 @@ function liveWires(b: Batch) {
     rail(b, [x - 0.476, y - 0.34, 16.095], [x - 0.538, 0.312, 16.13], 0.045, '#bbb7a0')
     for (const s of sides) b.box(x + s * 0.31, y - 0.344, 16.24, 0.05, 0.049, 0.44, '#777467')
   }
+  // Recessed glazing, top lights and a faded metal lip under the left awning.
+  b.box(-3.86, 2.182, 16.221, 2.33, 0.073, 0.061, '#a09073')
+  b.box(-3.86, 2.576, 16.222, 2.354, 0.061, 0.078, '#5a513f')
+  for (const u of [-4.448, -3.861, -3.272]) b.box(u, 1.843, 16.227, 0.046, 1.527, 0.061, '#b5ac99')
+  for (let i = 0; i < 28; i++) {
+    const x = -5.2 + i * 0.099
+    b.box(
+      x,
+      2.751 + 0.01 * Math.sin(i),
+      16.825,
+      0.102,
+      0.085 + 0.011 * Math.sin(i * 3),
+      0.024,
+      i % 5 ? '#a38549' : '#7f6535',
+      0.178,
+    )
+  }
+  for (const s of sides) {
+    const v = s * 1.43
+    rail(b, [v, 3.301, 16.089], [v * 1.09, 3.211, 16.256], 0.022, ink)
+    b.add(cableRing, v, 3.108, 16.249, 0.795, 0.947, 0.998, '#514944')
+  }
   // An old shade tied over one barred window and striped domestic curtains.
   for (let j = 0; j < 9; j++) {
     const x = 3.32 + j * 0.162
@@ -337,7 +359,15 @@ function liveWires(b: Batch) {
       Math.sin(j) * 0.076,
       0.037,
     )
-    b.box(-4.882 + j * 0.25, 1.752, 16.148, 0.211, 1.026, 0.012, j % 2 ? '#375172' : '#233a5b')
+    b.box(
+      -4.882 + j * 0.25,
+      1.501,
+      16.148,
+      0.211,
+      0.693 + 0.042 * Math.cos(j * 2),
+      0.012,
+      j % 2 ? '#45576c' : '#303d50',
+    )
   }
   b.box(3.961, 2.555, 16.257, 1.721, 0.115, 0.059, '#3e6454')
   for (const x of [-5.3, 2.523, 6.87]) {

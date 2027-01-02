@@ -3,13 +3,14 @@ import type { Batch } from '../world/batch'
 import { canvas, rng, wall, sign, night, light, tile } from '../world/materials'
 import { type Landmark, type LocalBox } from './landmarkShapes'
 import { oak, slate } from './lizeMaterials'
+import { chengRooms, roomBoxes } from './chengRooms'
 
 const timber = '#4b2c20',
   deep = '#38241d',
   red = '#795139',
   stone = '#736a5c',
   grey = '#565554'
-const boxes: LocalBox[] = [[0, -14.1, 15.71, 7.68, 7.8]]
+const boxes: LocalBox[] = [...roomBoxes, [0, -17.94, 13.956, 0.28, 7.8]]
 const doorRing = new T.TorusGeometry(0.089, 0.014, 6, 20)
 const pier = new T.LatheGeometry(
   [
@@ -115,7 +116,14 @@ const axis = [-6.301, -2.381, 2.381, 6.301]
 
 for (const s of [-1, 1]) {
   boxes.push(
-    [s * 4.203, 14.074, 5.568, 7.84, 7.6],
+    [s * 1.399, 16.938, 0.158, 1.656, 2.972],
+    [s * 4.341, 3.524, 3.742, 0.222, 2.96],
+    [s * 3.163, -3.875, 2.071, 0.134, 3.1],
+    [s * 6.955, -14.11, 0.326, 7.649, 7.8],
+    [s * 4.617, -10.823, 4.364, 0.236, 3.1],
+    [s * 2.381, -10.411, 0.391, 0.391, 6.56],
+    [s * 2.381, -15.23, 0.391, 0.391, 6.56],
+    [s * 4.153, 14.074, 5.668, 7.84, 7.6],
     [s * 5.698, 0.012, 2.974, 8.22, 7.7],
     [s * 2.381, 3.934, 0.391, 0.391, 6.56],
     [s * 2.381, -3.934, 0.391, 0.391, 6.56],
@@ -125,11 +133,7 @@ for (const s of [-1, 1]) {
     for (const v of [-1.94, 0, 1.94]) boxes.push([s * 3.358, z + v, 0.342, 0.349, 6.66])
   }
 }
-boxes.push(
-  [-7.32, -10.94, 1.369, 14.02, 6.873],
-  [2.174, 12.472, 1.852, 4.293, 3.35],
-  [3.031, 5.616, 0.697, 0.706, 1.128],
-)
+boxes.push([-7.32, -10.94, 1.369, 14.02, 6.873])
 
 // Tiled planes with the ridge along local X. Wing roofs use the same courses at 90°.
 function roof(
@@ -207,6 +211,8 @@ function leaf(b: Batch, x: number, z: number, width: number) {
   b.box(x, 1.552, z, width, 2.807, 0.134, deep)
   for (let i = 0; i < 4; i++) {
     const u = x + ((i - 1.5) * width) / 4
+    b.panel(u, 1.996, z - 0.071, width / 4 - 0.054, 1.389, paper, Math.PI)
+    b.box(u, 0.708, z - 0.081, width / 4 - 0.076, 0.924, 0.046, oak)
     b.box(u, 0.691, z + 0.07, width / 4 - 0.034, 1.073, 0.082, oak)
     b.box(u, 0.697, z + 0.116, width / 4 - 0.149, 0.823, 0.041, timber)
     b.box(u, 0.71, z + 0.142, width / 4 - 0.226, 0.698, 0.026, oak)
@@ -261,7 +267,7 @@ function hall(b: Batch, z: number, pass: boolean) {
   for (let i = 0; i < 3; i++) {
     const x = (axis[i] + axis[i + 1]) / 2,
       w = axis[i + 1] - axis[i]
-    if (!pass || i !== 1) leaf(b, x, front - 0.452, w - 0.178)
+    if (i !== 1) leaf(b, x, front - 0.452, w - 0.178)
     windowRow(b, x, 4.993, front - 0.602, w - 0.302, 6)
     balustrade(b, x, 3.429, front + 0.004, w - 0.07)
   }
@@ -277,12 +283,33 @@ function hall(b: Batch, z: number, pass: boolean) {
       column(b, s * 2.381, -3.934)
       b.box(s * 5.639, 1.645, 0, 2.86, 3.012, 8.204, lime)
       b.box(s * 3.163, 1.623, -3.875, 2.071, 2.945, 0.134, oak)
-      b.box(s * 2.381, 2.905, 0, 0.203, 0.302, 8.151, timber)
+      for (let i = -1; i < 2; i++) {
+        for (const d of [-1, 1])
+          b.panel(
+            s * 3.163 + 0.642 * i,
+            1.95,
+            -3.875 + d * 0.076,
+            0.598,
+            1.495,
+            paper,
+            d === 1 ? 0 : Math.PI,
+          )
+      }
     }
     gable(b, s, 6.955, z, d, 8.478)
   }
-  if (!pass) b.box(0, 1.62, -14.611, 13.596, 3.012, 6.954, lime)
-  else b.box(0, 3.187, -3.944, 13.594, 0.286, 0.277, oak)
+  if (!pass) {
+    b.box(0, 1.624, -17.94, 13.876, 3.06, 0.28, lime)
+    for (const s of [-1, 1]) {
+      column(b, s * 2.381, -15.23)
+      b.box(s * 6.523, 1.632, -10.863, 0.627, 3, 0.156, lime)
+      if (s < 0) windowRow(b, s * 4.434, 1.994, -17.748, 3.1, 5)
+      b.box(s * 6.751, 1.976, -13.821, 0.107, 1.728, 3.019, oak)
+      for (let k = -1.5; k <= 1.5; k++)
+        b.panel(s * 6.688, 1.976, -13.821 + k * 0.717, 0.681, 1.586, paper, (-s * Math.PI) / 2)
+      lamp(b, s * 3.674, -14.723, 2.697)
+    }
+  } else b.box(0, 3.187, -3.944, 13.594, 0.286, 0.277, oak)
   roof(b, 0, z, 6.447, 13.885, pass ? 9.295 : 8.38, 1.639)
 }
 function lamp(b: Batch, x: number, z: number, h: number) {
@@ -319,6 +346,11 @@ function lane(b: Batch) {
       for (let i = -2; i <= 2; i++)
         b.sphere(s * 1.266, y, 16.936 + i * 0.297, 0.065, 0.071, 0.071, '#aa9161')
     }
+    for (const z of [11.46, 14.13]) {
+      b.box(s * 1.425, 1.916, z, 0.108, 1.571, 1.942, oak)
+      for (const k of [-1, 1])
+        b.panel(s * 1.363, 1.916, z + k * 0.45, 0.842, 1.422, paper, (-s * Math.PI) / 2)
+    }
     b.add(doorRing, s * 1.247, 1.44, 16.288, 1, 1, 1, '#b59961', 0, Math.PI / 2)
     windowRow(b, s * 4.445, 4.829, 17.918, 2.331, 3)
     b.box(s * 4.445, 2.114, 17.945, 1.608, 1.401, 0.096, stone)
@@ -327,6 +359,9 @@ function lane(b: Batch) {
     b.box(s * 4.445, 2.834, 17.993, 1.808, 0.113, 0.264, grey)
     for (let k = 0; k < 5; k++)
       b.box(s * 4.445 + (k - 2) * 0.985, 0.516, 17.926, 0.973, 0.758, 0.092, k % 2 ? stone : '#817567')
+    windowRow(b, s * 4.432, 1.962, 10.186, 3.029, 4)
+    for (let i = -1.5; i <= 1.5; i++)
+      b.panel(s * 4.432 + 0.756 * i, 1.962, 10.109, 0.706, 1.39, paper, Math.PI)
     lamp(b, s * 1.787, 18.178, 3.07)
   }
   b.box(0, 4.788, 14.04, 2.69, 3.329, 7.61, oak)
@@ -368,9 +403,9 @@ export const cheng: Landmark = {
     hall(b, -14.11, false)
     b.box(-7.642, 2.689, -10.956, 1.553, 5.123, 14.141, lime)
     roof(b, -7.512, -10.959, 5.354, 14.342, 2.087, 0.639, true)
-    b.pole(3.031, 0.434, 5.616, 0.596, 0.573, grey)
-    b.pole(3.031, 0.758, 5.616, 0.694, 0.111, stone)
-    b.pole(3.031, 0.819, 5.616, 0.572, 0.014, '#3c4a45')
     lane(b)
+    lamp(b, 0, 12.803, 2.766)
+    for (const s of [-1, 1]) lamp(b, s * 3.153, s * 1.416, 2.742)
+    chengRooms(b)
   },
 }

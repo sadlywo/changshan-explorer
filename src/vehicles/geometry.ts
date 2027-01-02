@@ -41,6 +41,9 @@ export class Batch {
   private indices: number[] = []
   private joints: number[] = []
   private weights: number[] = []
+  // Only character surfaces opt in to atlas coordinates. Primitive UVs on
+  // wheels and trim should not be copied into a character's texture.
+  private mapped: { start: number; source: T.BufferAttribute }[] = []
   bones: T.Bone[] = []
   private id = -1
   bone(name: string) {
@@ -96,6 +99,8 @@ export class Batch {
     const nm = new T.Matrix3().getNormalMatrix(m)
     const color = new T.Color(c),
       base = this.points.length / 3
+    const texture = g.getAttribute('portraitUV')
+    if (texture instanceof T.BufferAttribute) this.mapped.push({ start: base * 2, source: texture })
     const pt = new T.Vector3(),
       norm = new T.Vector3()
     const pos = g.getAttribute('position'),
@@ -174,6 +179,11 @@ export class Batch {
     g.setAttribute('position', new T.Float32BufferAttribute(this.points, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
+    if (this.mapped.length) {
+      const uv = new Float32Array((this.points.length * 2) / 3)
+      for (const { start, source } of this.mapped) uv.set(source.array, start)
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+    }
     g.setIndex(this.indices)
     let mesh: T.Mesh
     if (this.bones.length) {

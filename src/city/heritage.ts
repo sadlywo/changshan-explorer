@@ -11,6 +11,8 @@ import {
   lantern,
   courses,
 } from './landmarkShapes'
+import { crossHalf, crossZ } from './heritageFloor'
+import { sideRooms, roomWalls, roomBoxes } from './heritageRooms'
 import { finishes } from './heritageMaterials'
 import {
   courtyardFloor,
@@ -212,6 +214,13 @@ function hood(b: Batch) {
       )
     }
   }
+  for (let i = -6; i <= 6; i++) {
+    const x = i * 0.235,
+      y = 4.633 + lift(x)
+    b.pole(x, y, 11.252, 0.143, 0.107, '#7d786e', Math.PI / 2)
+    b.pole(x, y, 11.315, 0.087, 0.026, '#474b49', Math.PI / 2)
+    b.sphere(x, y, 11.346, 0.048, 0.049, 0.044, '#b5ad98')
+  }
   const upper = (x: number, dh: number): P => [x, 4.917 + lift(x) + dh, 10.599]
   for (let i = -9; i < 9; i++) {
     const x = i * 0.165
@@ -253,8 +262,11 @@ function plants(b: Batch, x: number, y: number, z: number, h: number, n: number)
 }
 
 function streetLife(b: Batch) {
-  const { notice, stone } = finishes()
-  b.panel(-3.76, 1.985, 10.53, 2.86, 1.417, notice)
+  const { notice, stone, community } = finishes()
+  b.panel(-3.76, 1.916, 10.53, 2.861, 1.49, community)
+  b.box(-4.617, 1.126, 10.558, 0.37, 0.297, 0.026, '#e0d9c6', 0, 0, 0.051)
+  b.box(-4.267, 1.186, 10.557, 0.247, 0.231, 0.019, '#c7c3b9', 0, 0, -0.083)
+  b.box(-2.823, 1.205, 10.572, 0.374, 0.138, 0.025, '#dddbd2')
   b.box(-1.833, 2.559, 10.53, 1.271, 0.379, 0.04, '#947234')
   b.panel(
     -1.833,
@@ -293,12 +305,33 @@ function streetLife(b: Batch) {
     b.box(2.318 + s * 0.981, 3.043, 10.991, 0.076, 0.046, 1.056, '#ccb69a', 0.235)
   }
   b.box(2.318, 2.889, 11.489, 2.01, 0.087, 0.044, '#e5d4ac')
+  for (let k = 0; k < 13; k++) {
+    b.box(
+      2.323 + (k - 6) * 0.145,
+      3.065,
+      10.987,
+      0.137,
+      0.015,
+      1.033,
+      k % 3 ? '#b37551' : '#af6a49',
+      0.235,
+    )
+  }
+  b.box(2.321, 1.774, 10.684, 0.362, 0.084, 0.009, '#e8e0c9', 0, 0, 0.085)
+  b.box(2.312, 1.079, 10.683, 0.313, 0.108, 0.01, '#f7e9c4', 0, 0, -0.029)
   for (let i = 0; i < 4; i++) {
     const hh = 0.158 + (4 - i) * 0.094
     b.box(2.39, hh / 2, 10.767 + i * 0.254, 2.526, hh, 0.281, i % 2 ? '#5f773d' : '#647e44')
   }
   for (let i = 0; i < 9; i++)
-    plants(b, 1.264 + i * 0.278, 0.535, 10.778, 0.293 + Math.sin(1 + i * 5) * 0.147 + 0.189, i)
+    plants(
+      b,
+      1.242 + i * 0.278,
+      0.535,
+      10.807 + (i % 2) * 0.056,
+      0.525 + Math.sin(1 + i * 5) * 0.17 + (i === 2 || i === 7 ? 0.306 : 0),
+      i,
+    )
   // An empty wooden chair stands beside the raised flower shelf.
   for (const s of sides) {
     const x = 3.86 + s * 0.203
@@ -536,21 +569,22 @@ function court(b: Batch) {
   roof(b, 8.31, 4.92, 6.243)
   roof(b, -0.526, 6.961, 5.899)
   roof(b, -9.112, 4.886, 6.041)
-  b.box(0, 2.978, -9.273, 10.494, 5.95, 4.262, lime)
-  panels(b, 0, -7.092, 0, 14)
+  b.box(0, 4.47, -9.273, 10.494, 2.966, 4.262, lime)
+  panels(b, 0, -7.092, 0, 14, true)
+  sideRooms(b)
   for (const s of sides) {
     b.box(s * 3.622, 3.081, -0.539, 3.057, 6.047, 5.678, wood)
     panels(b, s * 3.617, 2.326, 0, 4)
     panels(b, s * 3.617, -3.399, Math.PI, 4)
-    b.box(s * 4.264, 2.719, -0.3, 2.118, 5.433, 14.7, lime)
+    b.box(s * 4.264, 4.062, -0.3, 2.118, 2.74, 14.7, lime)
     b.box(s * 4.148, 5.475, -0.3, 2.622, 0.194, 14.29, roofGrey, 0, 0, s * 0.274)
     for (const z of [4.253, -5.219]) {
-      panels(b, s * 3.136, z, (-s * Math.PI) / 2, 5)
+      panels(b, s * 3.136, z, (-s * Math.PI) / 2, 5, z > 0)
       b.box(s * 3.084, 2.975, z, 0.149, 0.247, 4.26, wood)
       b.box(s * 3.042, 5.365, z, 0.149, 0.171, 4.27, wood)
     }
     for (const z of [-6.749, -3.801, 2.758, 5.877]) {
-      const x = s * 1.935
+      const x = s * (z === -6.749 ? 0.981 : 1.935)
       b.pole(x, 3.028, z, 0.219, 5.61, wood)
       b.pole(x, 0.282, z, 0.359, 0.238, '#a29b87')
       b.pole(x, 0.449, z, 0.281, 0.096, '#857c6b')
@@ -625,7 +659,7 @@ function adjoining(b: Batch) {
     const face = s > 0 ? 10.355 : 9.221
     const h = s > 0 ? 3.688 : 5.003
     const x = s * 8.03
-    b.box(x, h / 2, face - d / 2, 5.367, h, d, s < 0 ? courses() : lime)
+    b.box(x, (h + 2.7) / 2, face - d / 2, 5.367, h - 2.7, d, s < 0 ? courses() : lime)
     for (const sign of sides)
       skin(b, gable, [x, h, face - d * 0.5 + sign * (d * 0.5 - 0.064)], [1, 1, 1], '#655a4f')
     const side = x + s * 2.697
@@ -633,11 +667,42 @@ function adjoining(b: Batch) {
     const bays = 5
     for (let i = 0; i < bays; i++) {
       const z = face - (d * (i + 0.5)) / bays
-      b.panel(side, h * 0.5, z, d / bays + 0.003, h, s < 0 ? courses() : lime, yaw)
-      if (i !== 2 || s > 0) alleyWindow(b, side, h * 0.604, z, yaw)
+      if (s < 0 && Math.abs(z - crossZ) < crossHalf) {
+        b.panel(side, (h + 2.68) / 2, z, d / bays + 0.003, h - 2.68, courses(), yaw)
+      } else {
+        b.panel(side, h * 0.5, z, d / bays + 0.003, h, s < 0 ? courses() : lime, yaw)
+        if (i !== 2 || s > 0) alleyWindow(b, side, h * 0.604, z, yaw)
+      }
       b.box(side, h * 0.5, z + d / (2 * bays) - 0.043, 0.096, h - 0.111, 0.095, wood)
     }
-    for (const y of [0.53, h - 0.253]) b.box(side, y, face - d * 0.5, 0.11, 0.101, d + 0.055, '#716456')
+    b.box(side, h - 0.253, face - d * 0.5, 0.11, 0.101, d + 0.055, '#716456')
+    if (s > 0) b.box(side, 0.53, face - d * 0.5, 0.11, 0.101, d + 0.055, '#716456')
+    else {
+      for (const [a, f] of [
+        [face - d, crossZ - crossHalf],
+        [crossZ + crossHalf, face],
+      ])
+        b.box(side, 0.53, (a + f) / 2, 0.11, 0.101, f - a, '#716456')
+      for (const sign of sides) {
+        const z = crossZ + sign * 1.017
+        b.box(side - 0.074, 1.312, z, 0.259, 2.47, 0.205, wood)
+        b.box(side - 0.074, 0.348, z, 0.314, 0.472, 0.304, '#807566')
+      }
+      b.box(side - 0.115, 2.531, crossZ, 0.307, 0.21, 2.438, wood)
+      b.box(side - 0.249, 2.783, crossZ, 0.958, 0.115, 2.74, roofGrey, 0, 0, 0.28)
+      for (let i = -5; i <= 5; i++)
+        b.pole(side - 0.27, 2.861, crossZ + 0.244 * i, 0.118, 0.986, '#575957', 0, Math.PI / 2 + 0.28)
+      b.panel(
+        side - 0.286,
+        2.532,
+        crossZ,
+        1.146,
+        0.257,
+        sign('上水三弄', '#19447e', '#ecf1ff', 4.42),
+        -Math.PI / 2,
+      )
+      b.ao(side + 0.25, crossZ, 2.07, 2.796, 0.196)
+    }
     for (const z of [face - 0.311, face - d + 0.34]) {
       b.pole(side + s * 0.101, h * 0.5, z, 0.087, h, '#686960')
       for (const y of [0.435, 2.179, h - 0.309]) b.pole(side + s * 0.101, y, z, 0.11, 0.042, '#a49a85')
@@ -709,18 +774,17 @@ function adjoining(b: Batch) {
   }
 }
 
-const boxes: LocalBox[] = [[0, -9.207, 10.77, 4.59, 7.4]]
+const boxes: LocalBox[] = [...roomWalls, ...roomBoxes]
 for (const s of sides) {
   boxes.push(
-    [s * 8.013, s > 0 ? 1.323 : 0.871, 5.404, s > 0 ? 18.876 : 17.627, 6.063],
     [s * 3.037, 10.238, 4.589, 0.683, 6.452],
     [s * 3.247, 8.122, 4.271, 3.84, 6.389],
-    [s * 4.198, -0.362, 2.212, 14.71, 5.9],
     [s * 3.637, -0.541, 3.084, 5.856, 6.4],
     [s * 1.69, -3.514, 1.062, 0.348, 2.978],
     [s * 1.962, -0.482, 0.244, 5.283, 2.978],
   )
-  for (const z of [-6.749, -3.801, 2.758, 5.877]) boxes.push([s * 1.935, z, 0.335, 0.335, 6.2])
+  for (const z of [-6.749, -3.801, 2.758, 5.877])
+    boxes.push([s * (z === -6.749 ? 0.981 : 1.935), z, 0.335, 0.335, 6.2])
 }
 boxes.push(
   [2.537, 11.054, 3.033, 1.029, 0.975],

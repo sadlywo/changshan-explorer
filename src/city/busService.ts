@@ -1,5 +1,6 @@
 import { distance, lines, trace, type Platform, type Route } from './busRoute.ts'
 import { signalColor } from './intersection.ts'
+import { junctionLimits, roadGap, type TrafficStep } from './busPriority.ts'
 import type { Network } from './network'
 import type { Pose } from '../save/game'
 export type Disc = { x: number; z: number; r: number }
@@ -146,9 +147,17 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
       }
     return best
   }
+  const priority = junctionLimits(routes, fleet)
+  let traffic: TrafficStep | undefined
+  function attachTraffic(step: TrafficStep) {
+    traffic = step
+  }
   function tick(t: number, dt: number, blockers: Disc[] = []) {
+    const trafficBodies = traffic?.(t, dt)
+    const limits = priority()
     for (const b of fleet) {
-      let gap = b.route.wrap(ahead.get(b)!.m - b.m) - 10.3
+      let gap = Math.min(limits[b.index], b.route.wrap(ahead.get(b)!.m - b.m) - 10.3)
+      if (trafficBodies) gap = Math.min(gap, roadGap(b, trafficBodies))
       for (const p of blockers) {
         const x = p.x - b.x,
           z = p.z - b.z
@@ -162,6 +171,6 @@ export function service(net: Network, clear: (x: number, z: number, r: number) =
       if (b.speed > 0 || b.stop) Object.assign(b, b.route.pose(b.m))
     }
   }
-  return { routes, fleet, platform, approaching, tick }
+  return { routes, fleet, platform, approaching, tick, attachTraffic }
 }
 export type Service = ReturnType<typeof service>

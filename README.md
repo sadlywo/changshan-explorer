@@ -18,6 +18,16 @@
 
 [乘车指南与室内入口](docs/进城与乘车.md)　·　[18 户逐栋核对](docs/老城逐栋核对.md)　·　[大街圆角楼与后巷](docs/老城逐栋核对.md#大街北侧的十二段楼体)　·　[北门街实景依据](docs/北门街详模.md)　·　[人物前后对比](docs/screens/people-update.jpg)
 
+## 走进两座老宅和一间商行
+
+在[方文彬故居](https://sadlywo.github.io/changshan-explorer/?spot=heritage)的前天井面对圆门，往右找北厨，往左从南侧门出巷。沿中轴走到后天井，绕开茶桌就能进书房。在[程氏民居](https://sadlywo.github.io/changshan-explorer/?spot=cheng)穿过前院，两边陈列着木梁修补和灰浆勾缝的工具。到[德川行](https://sadlywo.github.io/changshan-explorer/?spot=dechuan)中厅左转进货仓，右转进商客房，按 **E** 可以免费歇到清晨或傍晚。
+
+[![方宅厨房和书房、程宅中厅和正厅、德川行商客房与货仓](docs/screens/homes.jpg)](docs/screens/homes.jpg)
+
+按 **E** 查看所在房间的资料和推演范围。东门照片、地方记述和保护规划能核对部分外观与空间关系。家具、室内尺度和可进入范围由游戏设计。
+
+[方文彬故居东门与动线](docs/历史建筑详模.md)　·　[程氏民居院落](docs/程氏民居详模.md)　·　[德川行与商客房](docs/德川行详模.md)　·　[人物近景对照](docs/人物模型与动作.md)
+
 ## 白马路的晴天与雨夜
 
 从[白马路](https://sadlywo.github.io/changshan-explorer/?spot=baima)出发，看店铺开门后的橱窗和楼上晾晒的衣物。走到[白马公园](https://sadlywo.github.io/changshan-explorer/?spot=park)，沿红色砖带往前走，按 **E** 留张明信片。靠近左侧空长椅可切换时段。白天晴朗时，另一侧有居民摇着蒲扇闲聊。

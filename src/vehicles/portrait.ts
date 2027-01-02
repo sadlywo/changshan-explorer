@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Batch } from './geometry'
 import { features } from './features'
+import { strand } from './fabric'
 import { mm, patch, sweep } from './sculpt'
 export { eyes } from './features'
 
@@ -43,8 +44,9 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     cleaner = role === 'cleaner'
   const shell = helmet || role === 'courier'
   const cap = shell || cleaner || bun || baker
-  const hair = elder ? 0x736e69 : long ? 0x2d211f : seed % 2 ? 0x242120 : 0x261f1d
-  const highlights = elder ? 0xb9b2ac : 0x382926
+  const silver = role === 'resident' && seed === 22
+  const hair = elder ? 0x8d8680 : silver ? 0x675754 : long ? 0x392b29 : seed % 2 ? 0x312d2b : 0x372b29
+  const highlights = elder ? 0x9a938f : silver ? 0x887675 : 0x46332d
   const part = seed % 2 ? 1 : -1
   // Sweep hair up and back from a receding hairline, tapering the sideburns
   // just in front of the ears. The same surface guides the fine strands.
@@ -53,17 +55,26 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
     const sides = 1 - Math.abs(f)
     const base =
       f > 0
-        ? (long ? 137 : elder ? 149 : 126) + 7 * Math.sin(angle * 5 + seed * 0.4) - 45 * sides ** 3
+        ? (long ? 138 : elder ? 149 : 130) +
+          4.7 * Math.sin(angle * 5 + seed * 0.4) -
+          38 * sides ** 3 +
+          3 * Math.cos(angle * 2.4)
         : Math.max(17, 88 + 94 * f)
-    const temple = 62 * Math.exp(-(((f - 0.39) / 0.16) ** 2))
-    const y0 = base - temple * (0.68 + sides * 0.42)
+    const temple = 55 * Math.exp(-(((f - 0.39) / 0.22) ** 2))
+    const fringe = cap ? 0 : Math.max(f, 0) ** 3 * (elder ? 3 : long ? 12 : 8)
+    const y0 =
+      base -
+      temple * (0.64 + sides * 0.48) -
+      1.75 * Math.cos(angle * 16.8) -
+      fringe * (0.88 + 0.31 * Math.cos(angle * 5.3))
     const y = y0 + (192 - y0) * t
     const { w, r, z, flat } = profile(y)
-    const a = angle + part * (long ? 0.7 : 0.96) * t * (1 + f) * 0.5
+    const split = Math.tanh((angle + 0.53 * part) * 4.8)
+    const a = angle + split * (long ? 0.81 : 0.98) * Math.sin(t * 1.98) * (1 + f) * 0.5
     const bulge = (cap ? 3 : long ? 6 : 11) * Math.sin(t * 2.86)
     const lift = (cap ? 4 : long ? 9 : 15) * Math.sin(t * 1.94) * (0.73 + f * 0.27)
     const wave = Math.sin(18 * angle + 1.2 * Math.cos(7 * angle) + t * 3)
-    const extra = 2.3 + bulge + 1.25 * wave + offset
+    const extra = 0.66 + bulge + (0.47 + 1.52 * t) * wave + offset + Math.sin(t * 3.2) * f * 1.8
     const c = Math.cos(a)
     return mm(
       (w + extra) * Math.sin(a),
@@ -73,29 +84,49 @@ export function portrait(b: Batch, seed: number, role: string, skin: number, hel
   }
   patch(
     b,
-    64,
-    13,
-    true,
+    78,
+    14,
+    false,
     (u, t, tint) => {
-      const angle = u * Math.PI * 2
-      if (!(role === 'resident' && seed === 22))
-        tint.multiplyScalar(
-          0.94 +
-            0.22 * Math.cos(21 * angle + 1.5 * Math.sin(4 * angle - t * 4)) +
-            0.11 * Math.sin(5 * t + angle * 17),
-        )
+      const angle = (2 * u - 1) * Math.PI
+      const highlight = 0.26 * Math.sin(16 * angle + 0.48 * Math.cos(3 * angle) + 1.5 * t)
+      const splitShade = 0.63 * Math.exp(-(((angle + 0.53 * part) / 0.077) ** 2))
+      tint.multiplyScalar(
+        1.04 +
+          highlight -
+          splitShade +
+          0.27 * Math.sin(29 * angle + 4 * t) +
+          0.14 * Math.cos(11 * angle + 2 * t),
+      )
       return hairPoint(angle, t)
     },
     hair,
+    strand,
   )
-  b.oval(hair, mm(0, 184 + (cap ? 0 : long ? 6 : 11), 12), mm(41, 13, 51), undefined, 14)
-  for (let k = 0; k < (cap ? 16 : 46); k++) {
-    const a = k * 2.399 + Math.sin(3 * k) * 0.041
-    const points = [-0.03, 0.025, 0.16, 0.36, 0.66, 0.88].map((t, j) =>
-      hairPoint(a, Math.max(-0.027, t), j === 0 ? 0.1 : 1.35),
+  b.oval(hair, mm(0, 183 + (cap ? 0 : long ? 5 : 10), 12), mm(32, 11.3, 47), undefined, 12)
+  // Fine baby hairs cast a dappled edge. The longitudinal atlas carries
+  // the density of the hair without drawing hundreds of individual rods.
+  for (let k = 0; k < (cap ? 14 : 39); k++) {
+    const a = ((k * 2.399 + Math.sin(3 * k) * 0.036) % (Math.PI * 2)) - Math.PI
+    const points = [-0.007, 0.032, 0.17, 0.35, 0.51].map((t, j) =>
+      hairPoint(a + 0.012 * Math.sin(t * 13 + k), t, j === 0 ? 0.49 : 0.72),
     )
-    sweep(b, k % 3 ? hair : highlights, points, [0.2, 1.12, 1.38, 1.14, 0.72, 0.12], 4)
+    sweep(b, k % 4 ? hair : highlights, points, [0.03, 0.53, 0.63, 0.41, 0.04], 4)
   }
+  if (!cap)
+    for (let k = 0; k < 32; k++) {
+      const a = -1.44 + k * 0.092 + 0.03 * Math.cos(k * 7)
+      const dir = Math.tanh((a + 0.53 * part) * 5.2)
+      const points = [0.26, 0.146, 0.037, 0.006, -0.02 - 0.046 * Math.sin(k * 4) ** 2].map((t, j) => {
+        const p = hairPoint(a + 0.03 * dir * (1 - t / 0.26), t, 0.74 + Math.cos(k + t * 2) * 0.38)
+        const d = (1 - t / 0.26) ** 3
+        p[2] -= 0.0026 * d * Math.cos(a)
+        p[0] += 0.0034 * d * Math.sin(a)
+        if (j === 4) p[0] += 0.002 * dir
+        return p
+      })
+      sweep(b, k % 5 ? hair : highlights, points, [0.064, 0.76, 0.68, 0.43, 0.045], 4)
+    }
   if (long) {
     if (bun || seed % 2 === 0 || role === 'clerk') {
       b.oval(hair, mm(0, 122, 110), mm(53, 49, 54), undefined, 14)

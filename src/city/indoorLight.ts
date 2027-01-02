@@ -20,7 +20,23 @@ export function interiorLights(town: T.Group, net: Network) {
     for (const s of [-1, 1])
       add(o, s * w * 0.207, slot === -29 ? 2.24 : 2.72, d * 0.06, slot === -29 ? 5.6 : 12)
   }
-  const { beimen, station, mall, post } = net.sites
+  const { beimen, station, mall, post, heritage } = net.sites
+  const { dechuan } = net.sites
+  if (dechuan) {
+    for (const s of [-1, 1]) {
+      add(dechuan, 4.54 * s, 2.496, 1.135, 12, 5.75)
+      add(dechuan, 5.66 * s, 2.571, -1.542, 8, 5.03)
+    }
+    add(dechuan, 0, 2.626, -9.93, 10, 5.1)
+  }
+  if (heritage) {
+    add(heritage, 7.26, 2.17, 3.429, 8, 5.2)
+    add(heritage, 8.52, 2.19, 6.82, 7, 4.92)
+    add(heritage, -1.16, 2.56, -9.115, 9, 5.6)
+    add(heritage, 2.435, 2.52, -9.398, 6, 4.57)
+    add(heritage, -6.24, 2.27, 4.39, 5, 4.25)
+    add(heritage, -0.57, 2.48, -0.513, 6, 4.8)
+  }
   for (const z of [-1.42, -8.32]) {
     add(beimen, 7.02, 2.88, z, 16)
     add(beimen, 9.35, 2.72, z, 9)
