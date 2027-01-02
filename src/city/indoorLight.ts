@@ -1,0 +1,70 @@
+import * as T from 'three'
+import { local, type Network } from './network'
+// Pool a pair of task lights for the nearby interior, independent of how
+// many shop shells are loaded. Coordinates are fixed to beams and counters.
+export function interiorLights(town: T.Group, net: Network) {
+  const lamps: { x: number; y: number; z: number; power: number; radius: number }[] = []
+  const add = (
+    o: { x: number; z: number; a: number },
+    u: number,
+    y: number,
+    v: number,
+    power = 14,
+    radius = 5.6,
+  ) => {
+    lamps.push({ ...local(o.x, o.z, o.a, u, v), y, power, radius })
+  }
+  for (const [l] of net.fronts) {
+    const [x, z, a, w, d] = l,
+      o = { x, z, a }
+    for (const s of [-1, 1]) add(o, s * w * 0.207, 2.72, d * 0.06, 12)
+  }
+  const { beimen, station, mall, post } = net.sites
+  for (const z of [-1.42, -8.32]) {
+    add(beimen, 7.02, 2.88, z, 16)
+    add(beimen, 9.35, 2.72, z, 9)
+  }
+  add(beimen, -6.07, 2.9, 0, 8)
+  add(beimen, -8.26, 3.08, -5.12, 18)
+  add(beimen, -9.0, 3.05, -9.82, 16)
+  if (post) for (const x of [2.12, 5.72]) add(post, x, 3.22, 5.08, 12)
+  for (const x of [-32, -21, -11, 0, 11, 21, 32]) {
+    for (const z of [-5.8, 1.66]) add(station, x, 6.88, z, 44, 9)
+  }
+  add(mall, -16.28, 3.38, 3.13)
+  add(mall, -16.28, 5.68, -3.96)
+  for (let x = -16.28; x < 21; x += 7.8) for (const z of [-10.4, -2.02]) add(mall, x, 7.93, z, 21, 7.5)
+  let eyeX = Infinity,
+    eyeZ = Infinity
+  const slots = [0, 1].map(() => {
+    const bulb = new T.PointLight('#ffe3bf', 0, 6, 1.8)
+    town.add(bulb)
+    return bulb
+  })
+  return (x: number, z: number) => {
+    if (Math.hypot(x - eyeX, z - eyeZ) < 0.16) return
+    eyeX = x
+    eyeZ = z
+    let chosen
+    for (const bulb of slots) {
+      let nearest,
+        min = 81
+      for (const q of lamps) {
+        if (q === chosen) continue
+        const d = (x - q.x) ** 2 + (z - q.z) ** 2
+        if (d < min) {
+          min = d
+          nearest = q
+        }
+      }
+      chosen = nearest
+      if (!nearest) {
+        bulb.intensity = 0
+        continue
+      }
+      bulb.position.set(nearest.x, nearest.y, nearest.z)
+      bulb.distance = nearest.radius
+      bulb.intensity = nearest.power * (1 - T.MathUtils.smoothstep(min, 31, 81))
+    }
+  }
+}

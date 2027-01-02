@@ -4,6 +4,9 @@ import { rng, canvas } from '../world/materials'
 import { landscape } from './landscape'
 import { counter } from './breakfast'
 import { terrain } from './terrain'
+import { interiorLights } from './indoorLight'
+import { shopLife } from './shopLife'
+import { hallStaff } from './stationLife'
 import { updateLanding } from './bankLife'
 import { updateBaima } from './baimaLife'
 import { advanceSignals, detail, layStreets, type Ornament } from './streets'
@@ -21,25 +24,7 @@ import { facade, shopLights } from './facade'
 import { local, type Network } from './network'
 import type { Lot } from './types'
 import { pagoda } from './pagoda'
-// The diagonal glazing at the intersection leaves an accessible triangular arcade.
-function shopBody(lot: Lot, corner: boolean) {
-  const [x, z, a, w, d, h] = lot
-  if (!corner) return block(x, z, w, d, h, a)
-  const cut = Math.min(w, d) * 0.45
-  const rect = (u: number, v: number, width: number, depth: number, angle = 0) =>
-    block(
-      x + u * Math.cos(a) + v * Math.sin(a),
-      z - u * Math.sin(a) + v * Math.cos(a),
-      width,
-      depth,
-      h,
-      a + angle,
-    )
-  rect(-cut / 2, 0, w - cut, d)
-  rect((w - cut) / 2, -cut / 2, cut, d - cut)
-  rect(w / 2 - 0.75 * cut, d / 2 - 0.75 * cut, cut * Math.SQRT2, cut / Math.SQRT2, Math.PI / 4)
-}
-
+import { oldShopBody } from './oldInteriors'
 function features(net: Network, town: T.Group) {
   let clock: ((hour: number) => void) | undefined
   for (const [id, x, z, a, w, d] of net.data.places) {
@@ -144,10 +129,15 @@ export function buildWorld(net: Network) {
   })
   town.add(markings)
   const clock = features(net, town)
+  const hallLife = hallStaff(town, net.sites)
+  const merchants = shopLife(town, net)
+  const insideLight = interiorLights(town, net)
   if (net.data.edition === 'illustration') dressCore(town, net)
   net.data.buildings.forEach((l, i) => {
     const [x, z] = l
-    shopBody(l, net.fronts.get(l) === 8)
+    const slot = net.fronts.get(l)
+    if (slot === undefined) block(x, z, l[3], l[4], l[5], l[2])
+    else oldShopBody(l, slot)
     chunk(x, z).lots.push({ l, i })
   })
   const map = new Map<number, typeof barriers>()
@@ -334,6 +324,7 @@ export function buildWorld(net: Network) {
     return [mesh, mesh.boundingSphere!, mesh.parent === woods[0]?.parent] as const
   })
   function sync(x: number, z: number, bird = false) {
+    insideLight(x, z)
     if ((px - x) ** 2 + (pz - z) ** 2 < 7 ** 2 && bird === oldBird) return
     px = x
     pz = z
@@ -389,6 +380,8 @@ export function buildWorld(net: Network) {
       clock?.(hour)
       updateBaima(t, !rain && hour < 19.5)
       updateLanding(t)
+      hallLife(t, px, pz)
+      merchants(px, pz, t)
       advanceSignals(t, hour)
       shopLights(hour)
       updateWater(t, dusk)

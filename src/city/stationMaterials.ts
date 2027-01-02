@@ -91,6 +91,31 @@ function board() {
 }
 
 function materials() {
+  const touchscreen = lit(
+    canvas(512, 320, (g) => {
+      const grad = g.createLinearGradient(0, 0, 0, 320)
+      grad.addColorStop(0, '#0d5e94')
+      grad.addColorStop(1, '#052848')
+      g.fillStyle = grad
+      g.fillRect(0, 0, 512, 320)
+      g.fillStyle = '#e8eeee'
+      g.textAlign = 'center'
+      g.font = 'bold 36px ' + font
+      g.fillText('常山站　自助服务', 256, 62)
+      g.font = '21px ' + font
+      g.fillText('CHANGSHAN  STATION', 256, 95)
+      for (const [i, text] of ['购票', '取票', '查询'].entries()) {
+        g.fillStyle = ['#288fc1', '#23998f', '#b87a46'][i]
+        g.fillRect(32 + 154 * i, 132, 138, 94)
+        g.fillStyle = '#fffdf3'
+        g.font = 'bold 36px ' + font
+        g.fillText(text, 101 + 154 * i, 192)
+      }
+      g.font = '23px ' + font
+      g.fillText('请随身携带好个人物品', 256, 286)
+    }),
+    0.84,
+  )
   const r = rng(2007)
   const facade = canvas(512, 512, (g) => {
     g.fillStyle = '#b6ab97'
@@ -195,6 +220,7 @@ function materials() {
   name.alphaTest = 0.35
   name.side = T.DoubleSide
   return {
+    touchscreen,
     ashlar,
     glass,
     upper,

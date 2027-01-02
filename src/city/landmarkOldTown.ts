@@ -4,6 +4,7 @@ import { canvas, night, rng, light, parkTile, sign, wall, winLight } from '../wo
 import { courses, lantern, rail, roof, skin, stone, surface, tau, timber } from './landmarkShapes'
 import type { Landmark, LocalBox, P } from './landmarkShapes'
 
+import { eastRooms, westRooms, roomBoxes } from './northRooms'
 import { guanlan } from './gateDetails'
 
 // Backlit paper and timber lattice. Recesses keep the shopfront dark between lighted windows.
@@ -270,13 +271,26 @@ function planter(b: Batch, x: number, z: number) {
 
 function lanes(b: Batch) {
   const panes = lattice()
-  // Two different eave lines, recessed wooden door panels and plastered party walls.
-  for (const s of [-1, 1]) {
+  westRooms(b)
+  eastRooms(b)
+  teaStand(b, -3.17, -5.05)
+  for (const s of [1]) {
     const x = 8.45 * s,
       face = s * 4.79,
       h = s === 1 ? 6.89 : 7.62
-    b.box(x, h / 2 + 0.12, -4.86, 7.25, h, 13.76, wall, 0, 0, 0, s > 0 ? '#d9cfc0' : '#f6eee1')
-    b.box(x, 0.65, -4.86, 7.36, 1.07, 13.82, courses())
+    b.box(
+      x,
+      (h + 3.19) / 2 + 0.12,
+      -4.86,
+      7.25,
+      h - 3.19,
+      13.76,
+      wall,
+      0,
+      0,
+      0,
+      s > 0 ? '#d9cfc0' : '#f6eee1',
+    )
     b.box(x, 3.52, -4.86, 7.58, 0.44, 13.92, '#644231')
     for (let i = 0; i < 2; i++) {
       const z = -8.32 + i * 6.92
@@ -303,6 +317,10 @@ function lanes(b: Batch) {
       b.box(face - 0.081 * s, h - 1.311, z, 0.155, 1.867, 6.011, '#411e17')
       for (let j = -2; j <= 2; j++) {
         const p = z + j * 1.154
+        if (!j) {
+          b.panel(face - 0.171 * s, h - 1.301, p, 0.961, 1.551, panes, (-s * Math.PI) / 2, 0, '#8a7563')
+          continue
+        }
         b.box(face - 0.09 * s, 1.75, p, 0.19, 3.19, 1.095, '#5a3928')
         b.panel(
           face - 0.191 * s,
@@ -340,12 +358,7 @@ function lanes(b: Batch) {
         b.pole(face - 0.67 * s, 0.394, z + end * 2.99, 0.31, 0.52, stone)
         lantern(b, face - 0.89 * s, 2.959, z + end * 2.14, 0.392)
       }
-      const plaque = sign(
-        (s > 0 ? ['贡 面 坊', '南孔书屋'] : ['济时医馆', '老 茶 馆'])[i],
-        '#482821',
-        '#ffe3a1',
-        3.8,
-      )
+      const plaque = sign(['非遗活态馆', '南孔书屋'][i], '#482821', '#ffe3a1', 3.8)
       b.panel(face - 0.747 * s, 3.026, z, 2.79, 0.732, plaque, -Math.PI * 0.5 * s)
     }
     for (const z of [-11.86, -4.85, 2.02]) {
@@ -355,7 +368,7 @@ function lanes(b: Batch) {
         b.box(x, h + 0.88 + 0.64 * i, z, w + 0.21, 0.152, 0.427, '#414038')
       }
     }
-    teaStand(b, 3.17 * s, s * 2.93 - 5.4)
+    teaStand(b, 3.17, -3.32)
     for (const z of [-10.59, -4.935, 0.98]) planter(b, s * 4.23, z)
   }
   lanterns(b)
@@ -370,10 +383,7 @@ export const beimen: Landmark = {
     [5.565, 6.65, 6.22, 6.17, 7.92],
     [-10.505, 6.65, 3.7, 3.36, 6.66],
     [10.505, 6.65, 3.7, 3.36, 6.66],
-    [-8.19, -4.88, 8.03, 14.16, 7.6],
-    [8.19, -4.88, 8.03, 14.16, 7.2],
-    [-3.17, -8.33, 1.18, 1.18, 2.49],
-    [3.17, -2.47, 1.18, 1.18, 2.49],
+    ...roomBoxes,
   ],
   build(b) {
     stoneLane(b)

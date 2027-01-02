@@ -7,8 +7,15 @@ import { makePerson } from '../src/vehicles/person'
 export function standingPerson(name: 'walker' | 'elder') {
   const actor = name === 'walker' ? makePerson(94, 'commuter') : makePerson(21, 'elder')
   actor.update(0.42, 0)
-  actor.root.updateMatrixWorld(true)
-  const mesh = actor.root.children.find((o): o is T.SkinnedMesh => o instanceof T.SkinnedMesh)
+  return bindCharacter(actor.root)
+}
+
+// Also used to preserve seated characters in the bus. The supplied group
+// must be detached so that its pose is relative to its own model origin.
+export function bindCharacter(actor: T.Group) {
+  if (actor.parent) throw Error('Detach the actor before binding')
+  actor.updateMatrixWorld(true)
+  const mesh = actor.children.find((o): o is T.SkinnedMesh => o instanceof T.SkinnedMesh)
   if (!mesh) throw Error('Missing actor skin')
   const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes
   const bones = mesh.skeleton.bones

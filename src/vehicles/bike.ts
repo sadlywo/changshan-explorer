@@ -179,6 +179,10 @@ export function makeBike(variant = 0) {
   fork.mesh(steerAxis, enamel, '车把与前篮')
   const rider = rig(variant ? 2 + variant : 94, variant === 1 ? 'courier' : 'commuter', true)
   lean.add(rider.root)
+  const grips = [-1, 1].map((i) =>
+    new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, (i * Math.PI) / 2, 0)),
+  )
+  const hands = grips.map((q) => q.clone())
   const pedals = [-1, 1].map((s) => {
     const group = node(lean, s < 0 ? 'pedalLeft' : 'pedalRight', crank)
     const b = new Batch()
@@ -219,7 +223,7 @@ export function makeBike(variant = 0) {
         const a = phase + (i < 0 ? Math.PI : 0)
         const hand: V = [
           i * 0.255 * Math.cos(steer) + 0.222 * Math.sin(steer),
-          1.068,
+          1.055,
           -0.57 + 0.222 * Math.cos(steer) - i * 0.255 * Math.sin(steer),
         ]
         const ankle: V = [i * 0.151, 0.401 + 0.154 * Math.cos(a), 0.049 + 0.154 * Math.sin(a)]
@@ -228,8 +232,10 @@ export function makeBike(variant = 0) {
           ankle[1] = 0.079 + (ankle[1] - 0.079) * moving
           ankle[2] *= moving
         }
-        return [ankle, hand, 0]
+        const side = i < 0 ? 0 : 1
+        return [ankle, hand, 0, hands[side].multiplyQuaternions(steerAxis.quaternion, grips[side])]
       },
+      performance.now() * 0.001,
     )
   }
   update(0, 0, 0, false, false, false, false)

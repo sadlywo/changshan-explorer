@@ -50,6 +50,34 @@ export class Batch {
     this.bones.push(bone)
     return bone
   }
+  // Swap only the vertices in the affected joint. A whole-body morph target
+  // would duplicate every face and garment even when only a fist closes.
+  poseVariant(draw: (target: Batch, alternate: boolean) => void) {
+    const start = this.points.length
+    draw(this, false)
+    const end = this.points.length
+    const original = [this.points.slice(start, end), this.normals.slice(start, end)]
+    let alternate: number[][] | undefined
+    let active = false
+    return (mesh: T.Mesh, next: boolean) => {
+      if (active === next) return
+      if (!alternate) {
+        const temp = new Batch()
+        draw(temp, true)
+        if (temp.points.length !== end - start) throw Error('Joint topology mismatch')
+        alternate = [temp.points, temp.normals]
+      }
+      const attrs = mesh.geometry.attributes
+      const src = next ? alternate : original
+      for (const [i, attr] of [attrs.position, attrs.normal].entries()) {
+        if (!(attr instanceof T.BufferAttribute)) continue
+        attr.set(src[i], start)
+        attr.addUpdateRange(start, end - start)
+        attr.needsUpdate = true
+      }
+      active = next
+    }
+  }
   private vertex(p: T.Vector3, n: T.Vector3, c: T.Color) {
     this.points.push(p.x, p.y, p.z)
     this.normals.push(n.x, n.y, n.z)
@@ -71,12 +99,14 @@ export class Batch {
     const pt = new T.Vector3(),
       norm = new T.Vector3()
     const pos = g.getAttribute('position'),
-      normal = g.getAttribute('normal')
+      normal = g.getAttribute('normal'),
+      shade = g.getAttribute('color'),
+      tint = shade && new T.Color()
     for (let i = 0; i < pos.count; i++)
       this.vertex(
         pt.fromBufferAttribute(pos, i).applyMatrix4(m),
         norm.fromBufferAttribute(normal, i).applyNormalMatrix(nm),
-        color,
+        tint ? tint.fromBufferAttribute(shade, i).multiply(color) : color,
       )
     const ix = g.getIndex()
     if (ix) for (let i = 0; i < ix.count; i++) this.indices.push(base + ix.getX(i))

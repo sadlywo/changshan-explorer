@@ -11,13 +11,10 @@ const white = '#ecece0',
   yellow = '#daab47'
 const laneY = 0.143
 const laneZ = 26.47
-const busX = -21.77
+const taxiZ = 25.28
 const taxiX = 18.61
 const poleZ = 20.06
-export const forecourtBoxes: LocalBox[] = [
-  [busX, laneZ, 9.06, 2.52, 3.22],
-  [taxiX, laneZ, 3.86, 1.87, 1.83],
-]
+export const forecourtBoxes: LocalBox[] = [[taxiX, taxiZ, 3.86, 1.87, 1.83]]
 for (const s of [-1, 1]) {
   for (let j = 0; j < 10; j++)
     forecourtBoxes.push([s * (5.584 + 3.551 * j), 23.183, 0.168, 0.168, 0.578])
@@ -116,7 +113,7 @@ function shelter(b: Batch, x: number, bus: boolean) {
 
 function taxi(b: Batch) {
   const x = taxiX,
-    z = laneZ
+    z = taxiZ
   const cab = makeCar(2).root
   cab.rotation.y = -Math.PI / 2
   cab.position.set(x, laneY, z)
@@ -132,88 +129,11 @@ function taxi(b: Batch) {
   }
 }
 
-function bus(b: Batch) {
-  const x = busX,
-    z = laneZ
-  const green = '#267f79',
-    pale = '#65b897'
-  b.ao(x, z, 11.63, 3.92, 0.154)
-  b.box(x, 1.142, z, 8.928, 1.312, 2.385, white)
-  b.box(x, 2.289, z, 8.934, 1.447, 2.39, rubber)
-  b.box(x, 3.065, z, 8.995, 0.171, 2.419, white)
-  b.box(x - 0.896, 3.209, z, 3.614, 0.189, 1.635, '#b7bdb7')
-  for (const s of [-1, 1]) {
-    const v = z + 1.211 * s
-    // Mirror arms arch out from the A pillars, separate from the windscreen.
-    rail(b, [x + 4.37, 2.791, v], [x + 4.599, 2.751, v + s * 0.194], 0.043, rubber)
-    b.box(x + 4.608, 2.582, v + s * 0.197, 0.113, 0.367, 0.212, rubber)
-    b.box(x + 4.541, 2.582, v + s * 0.197, 0.014, 0.326, 0.176, steel)
-    b.box(x, 1.542, v, 8.899, 0.067, 0.044, green)
-    for (const j of [-3, -2, 0, 2, 3])
-      b.box(x + j * 1.188, 0.993, v + s * 0.031, 0.111, 0.039, 0.02, yellow)
-    b.box(x, 0.62, v, 8.943, 0.241, 0.043, green)
-    b.box(x, 0.828, v, 8.943, 0.149, 0.043, pale)
-    for (let j = -3; j <= 3; j++) {
-      const u = x + j * 1.247
-      b.box(u, 2.241, v, 1.184, 1.145, 0.041, glass[(j + 4) % 4])
-      b.box(u, 2.502, v + 0.03 * s, 1.186, 0.034, 0.031, rubber)
-    }
-    if (s > 0) {
-      for (const u of [x + 3.533, x - 1.014]) {
-        b.box(u, 1.649, v + 0.04, 1.212, 2.213, 0.07, frame)
-        for (const d of [-1, 1]) b.box(u + d * 0.289, 1.68, v + 0.09, 0.512, 2.066, 0.034, glass[3])
-      }
-      b.panel(x + 1.063, 1.22, v + 0.034, 2.49, 0.427, sign('常 山 公 交', white, green, 5.76))
-    }
-    for (const d of [-1, 1]) {
-      const u = x + d * 2.7
-      b.pole(u, 0.664, v, 1.04, 0.131, rubber, Math.PI / 2)
-      b.pole(u, 0.632, v + s * 0.048, 0.943, 0.144, '#333332', Math.PI / 2)
-      b.pole(u, 0.632, v + s * 0.129, 0.551, 0.062, steel, Math.PI / 2)
-      b.pole(u, 0.632, v + s * 0.177, 0.261, 0.052, frame, Math.PI / 2)
-      for (let j = 0; j < 8; j++)
-        b.pole(
-          u + 0.194 * Math.cos((j * Math.PI) / 4),
-          0.632 + 0.194 * Math.sin((j * Math.PI) / 4),
-          v + s * 0.164,
-          0.066,
-          0.026,
-          rubber,
-          Math.PI / 2,
-        )
-    }
-    const u = x + 4.493 * s
-    b.box(u, 2.083, z, 0.127, 1.293, 2.243, glass[0])
-    b.box(u, 0.657, z, 0.079, 0.29, 2.358, green)
-    b.box(u + s * 0.036, 1.392, z, 0.087, 0.172, 2.26, rubber)
-    b.box(u + s * 0.048, 1.235, z, 0.072, 0.059, 2.11, green)
-    b.box(u + s * 0.096, 0.711, z, 0.083, 0.132, 0.485, yellow)
-    for (let j = 0; j < 4; j++)
-      b.box(u + s * 0.036, 0.927 + j * 0.062, z, 0.064, 0.039, 0.801 + 0.057 * j, frame)
-    for (const w of [-1, 1]) {
-      b.box(u + s * 0.041, 0.944, z + w * 0.83, 0.069, 0.331, 0.604, rubber)
-      b.box(u + s * 0.094, 0.974, z + w * 1.041, 0.038, 0.116, 0.051, yellow)
-      b.box(u + s * 0.074, 1.722, z + w * 0.712, 0.022, 0.827, 0.031, rubber, -0.342)
-      b.box(u + s * 0.075, 1.481, z + w * 0.481, 0.022, 0.039, 0.773, rubber, 0.235)
-    }
-    for (const n of [-1, 1])
-      b.box(u + s * 0.087, 0.941, z + n * 0.783, 0.028, 0.211, 0.403, s === 1 ? light : '#b23936')
-    b.panel(
-      u + s * 0.069,
-      2.85,
-      z,
-      1.76,
-      0.241,
-      sign('火车站   ·   城区', rubber, '#ffc35a', 7.21),
-      (s * Math.PI) / 2,
-    )
-  }
-}
-
 export function dropoff(b: Batch) {
   b.ground(0, 0.139, 22.669, 95.962, 2.387, tile, 8.1)
   b.ground(0, laneY, laneZ, 82.38, 6.185, road, 7.21)
   for (const s of [-1, 1]) {
+    b.ground(s * 38.2, laneY, 30.45, 5.98, 2.05, road, 6.63)
     shelter(b, 19.81 * s, s < 0)
     for (const x of [11.77, 27.8]) shadeTree(b, x * s, poleZ)
     for (const x of [10.273, 29.12, 38.725]) b.ground(x * s, 0.147, 18.806, 0.163, 8.81, steel)
@@ -228,6 +148,5 @@ export function dropoff(b: Batch) {
     }
   }
   for (let j = -5; j <= 5; j++) b.ground(j * 0.779, 0.151, laneZ, 0.432, 5.948, white)
-  bus(b)
   taxi(b)
 }

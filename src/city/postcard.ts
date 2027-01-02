@@ -32,6 +32,33 @@ const captions: Record<string, string> = {
   tashanGate: '塔山拾景',
 }
 const places: Souvenir[] = [
+  {
+    site: 'station',
+    title: '常山站',
+    subtitle: '候车厅里的时光',
+    area: [0, -2.93, 5.37],
+    eye: [3.65, 3.234, 5.91],
+    look: [-0.5, 4.22, -8.5],
+    fov: 66,
+  },
+  {
+    site: 'post',
+    title: '邮政营业厅',
+    subtitle: '寄一封常山来信',
+    area: [3.87, 4.21, 2.37],
+    eye: [3.92, 2.061, 8.31],
+    look: [3.89, 1.73, 2.27],
+    fov: 73,
+  },
+  {
+    site: 'mall',
+    title: '东方广场',
+    subtitle: '楼上喝杯茶',
+    area: [6.18, -1.12, 3.22],
+    eye: [6.26, 6.216, -1.94],
+    look: [8.119, 6.045, 1.459],
+    fov: 66,
+  },
   ...destinations.map(({ key: site, name: title, stamp: area, eye, look, fov }) => ({
     site,
     title,
@@ -81,6 +108,20 @@ const places: Souvenir[] = [
 
 export function nearbyCard(net: Network | undefined, pos: Pose) {
   if (!net) return
+  const shop = net.shopAt(pos.x, pos.z)
+  if (shop?.id === 0) {
+    const d = shop.lot[4]
+    if (Math.hypot(shop.u, shop.v + d * 0.5 - 2.45) < 2.21)
+      return {
+        site: 'oldtown',
+        title: '天马照相馆',
+        subtitle: '红布下的老相机',
+        area: [0, -d + 2.45, 2.21],
+        eye: [0.45, 1.72, -2.24],
+        look: [0, 1.37, -d + 0.94],
+        fov: 58,
+      } as Souvenir
+  }
   for (const item of places) {
     const p = net.sites[item.site]
     if (!p) continue
@@ -98,6 +139,7 @@ export function postcard(
   renderer: T.WebGLRenderer,
   scene: T.Scene,
   time: string,
+  view?: T.PerspectiveCamera,
 ) {
   const p = net.sites[item.site]
   const point = ([x, y, z]: number[]) => {
@@ -105,8 +147,13 @@ export function postcard(
     return new T.Vector3(q.x, y + net.elevation(item.site), q.z)
   }
   const lens = new T.PerspectiveCamera(item.fov, 1.6, 0.105, 1840)
-  lens.position.copy(point(item.eye))
-  lens.lookAt(point(item.look))
+  if (view) {
+    lens.position.copy(view.position)
+    lens.quaternion.copy(view.quaternion)
+  } else {
+    lens.position.copy(point(item.eye))
+    lens.lookAt(point(item.look))
+  }
   renderer.render(scene, lens)
   const canvas = document.createElement('canvas')
   canvas.width = 1536

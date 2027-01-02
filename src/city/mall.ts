@@ -3,6 +3,7 @@ import { light, tile, wall } from '../world/materials'
 import { rail, type Landmark } from './landmarkShapes'
 import { caption, curtain, facade, vestibule } from './mallMaterials'
 import { frontage, hotelEntry, arcade, plazaBoxes } from './mallForecourt'
+import { mallEntrance, mallRooms, roomBoxes } from './mallRooms'
 
 const bronze = '#b19d82',
   iron = '#3a474a',
@@ -44,7 +45,7 @@ function hotel(b: Batch, side: number) {
 
 function entrance(b: Batch) {
   const w = 7.8
-  vestibule(b, 8, w, '#a1875f')
+  mallEntrance(b)
   b.box(0, 3.92, 0.13, w + 0.45, 0.74, 0.38, '#341d15')
   b.panel(0, 3.93, 0.34, w - 0.46, 0.54, caption('东方广场　欢迎光临', '#ff643f'))
   b.box(0, 4.54, 1.12, w + 1.8, 0.52, 2.98, iron)
@@ -68,7 +69,7 @@ export const mall: Landmark = {
   d: 31,
   h: 65,
   boxes: [
-    [0, -3.52, 46.66, 22.19, 16.1],
+    ...roomBoxes,
     [0, 9.1, 19, 3.18, 14],
     [0, 11.31, 13.2, 1.59, 14],
     [16.28, 7.926, 10.838, 0.737, 4.32],
@@ -77,7 +78,9 @@ export const mall: Landmark = {
   build(b) {
     b.ground(0, 0.14, 0, 47.9, 30.9, tile)
     frontage(b)
-    b.box(0, 6.98, -3.51, 46.46, 13.72, 21.93, wall, 0, 0, 0, stone)
+    // The remaining mass above the two-storey public arcade is closed.
+    b.box(0, 11.46, -3.51, 46.46, 4.76, 21.93, wall, 0, 0, 0, stone)
+    mallRooms(b)
     b.box(0, 13.89, -3.51, 47.33, 0.32, 22.7, iron)
     for (const dir of [-1, 1]) {
       hotel(b, dir)
@@ -94,7 +97,8 @@ export const mall: Landmark = {
     })
     for (const s of [-1, 1]) {
       facade(b, 16.28 * s, 7.49, 0, () => {
-        b.panel(0, 7.05, 0, 13.61, 13.27, curtain(10, 3, s))
+        if (s < 0) b.panel(0, 11.365, 0, 13.61, 4.64, curtain(10, 1, s))
+        else b.panel(0, 7.05, 0, 13.61, 13.27, curtain(10, 3, s))
         for (let j = -5; j <= 5; j++)
           b.box(1.34 * j, 9.08, 0.14, j % 2 ? 0.088 : 0.38, 8.58, 0.43, stone)
         if (s < 0) {
@@ -129,7 +133,10 @@ export const mall: Landmark = {
         if (j === -3 || j === 3 || j === 1)
           b.box(-0.37, j === 1 ? 8.81 : 11.43, 0.139, 0.709, 0.061, 0.312, iron, 0.167)
         b.box(0, 13.78, -2.6, 1.6, 0.48, 5.71, iron)
-        b.box(0, 4.63, -1.63, 1.61, 0.41, 3.72, iron)
+        // The outer canopy tapers where the curved facade meets the gallery.
+        // A constant depth here used to project through the upstairs shop floor.
+        const reach = Math.min(3.72, Math.max(0.32, 12.3 - 7.72 / Math.cos(a)))
+        b.box(0, 4.63, 0.23 - reach / 2, 1.61, 0.41, reach, iron)
         b.box(0, 9.24, -0.056, 1.52, 9.36, 0.11, iron)
         if (Math.abs(j) >= 5) {
           b.box(0, 6.99, -0.131, 0.42, 13.71, 0.61, stone)

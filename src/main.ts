@@ -10,6 +10,8 @@ import { nearbyCard, postcard } from './city/postcard'
 import { scenicViews } from './city/vistas'
 import { arrive, decorate } from './city/roam'
 import './city/roam.css'
+import { publicTransport } from './city/transit'
+import { transitScene } from './city/busModel'
 import { district } from './world/district'
 import { makeTower } from './world/tower'
 import { environment } from './world/sky'
@@ -138,6 +140,26 @@ async function run() {
     mapOpen = false,
     vista = Math.max(0, requested),
     selectedView = requested >= 0
+  const bus =
+    net && city
+      ? publicTransport(net, city.allowed, s, drive, cam, {
+          panel,
+          close,
+          toast,
+          save: persist,
+          time: () => t,
+          arrive() {
+            bird = false
+            fixedCam = undefined
+            guide = 7
+            refresh()
+          },
+          ding() {
+            snd.bell()
+          },
+        })
+      : undefined
+  const drawTransit = net && bus ? transitScene(net, town, bus.sim, crowd.obstacles) : undefined
   function labelView() {
     if (!net) return
     const title = vistas[vista].view[3]
@@ -166,6 +188,7 @@ async function run() {
       toast('这里太挤，试试附近的街口')
       return false
     }
+    bus?.reset()
     if (intro) startGame()
     bird = false
     fixedCam = undefined
@@ -188,6 +211,10 @@ async function run() {
   const tour = net ? atlas(net.data, net.stops, jump, dismissMap) : null
   function toggleMap() {
     if (!tour || preview || board || order) return
+    if (bus?.ride) {
+      bus.open()
+      return
+    }
     if (mapOpen) {
       dismissMap()
       return
@@ -236,7 +263,8 @@ async function run() {
     if (net) {
       show('skyCity', !preview)
       show('mapCity', !preview)
-      el('skyCity').textContent = bird ? '回街面' : '鸟瞰'
+      show('busCity', !preview && !intro)
+      el('skyCity').textContent = bus?.ride ? '镜头' : bird ? '回街面' : '鸟瞰'
       show('sourceCity', !hidden && !preview)
       tour?.update(drive.pos(), s.mode, !intro && !preview && !hidden && !board)
     }
@@ -287,6 +315,7 @@ async function run() {
   }
   function nearest() {
     const p = drive.pos()
+    if (bus?.ride || (s.mode === 'walk' && bus?.sim.platform(p))) return 'bus'
     if (s.mode !== 'walk') return 'ride'
     if (dist(p, s.bike) < 2.7 || dist(p, s.car) < 3.55) return 'ride'
     for (let k of kinds)
@@ -305,11 +334,12 @@ async function run() {
     )
       return 'seat'
     if (nearbyCard(net, p)) return 'postcard'
+    if (net?.recordAt(p.x, p.z)) return 'record'
     if (crowd.customers.some((q) => dist(p, q) < 2.3)) return 'chat'
     return ''
   }
   function hud() {
-    const p = drive.pos(),
+    const p = bus?.ride ?? drive.pos(),
       km = Math.abs(v.speed * 3.6)
     tour?.update(p, s.mode, true)
     const place = net
@@ -334,23 +364,25 @@ async function run() {
     el('bag').innerText = '背包 ' + s.bag.reduce((n, i) => i.count + n, 0) + '　·　¥ ' + s.money
     const n = nearest()
     const str =
-      n === 'postcard'
-        ? '制作纪念明信片'
-        : n === 'chat'
-          ? '和等位的街坊聊聊'
-          : n === 'ride'
-            ? s.mode === 'walk'
-              ? dist(p, s.bike) < 2.7
-                ? '骑自行车'
-                : '驾驶汽车'
-              : '停车下车'
-            : n === 'seat'
-              ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
-              : n === 'bun'
-                ? '阿满包子铺'
-                : n === 'pie'
-                  ? '巷口夹饼'
-                  : ''
+      n === 'record'
+        ? '看这栋楼的实景依据'
+        : n === 'postcard'
+          ? '制作纪念明信片'
+          : n === 'chat'
+            ? '和等位的街坊聊聊'
+            : n === 'ride'
+              ? s.mode === 'walk'
+                ? dist(p, s.bike) < 2.7
+                  ? '骑自行车'
+                  : '驾驶汽车'
+                : '停车下车'
+              : n === 'seat'
+                ? '坐下等到' + (dusk() ? '清晨' : '傍晚')
+                : n === 'bun'
+                  ? '阿满包子铺'
+                  : n === 'pie'
+                    ? '巷口夹饼'
+                    : ''
     show('prompt', !!str && !order)
     el('prompt').textContent = (n === 'ride' ? 'F' : 'E') + '　' + str
     const routes = [
@@ -374,6 +406,7 @@ async function run() {
         Math.round(dist(p, q)) +
         ' m　 ·　G 换目标'
     } else el('nav').innerText = net ? 'M 全城地图　·　G 找车 / 早餐' : 'G 选择去处'
+    if (!order) bus?.hud()
   }
   const click = (id: string, fn: () => void) => (el(id).onclick = fn)
   function close() {
@@ -392,11 +425,21 @@ async function run() {
     refresh()
     if (el('close')) click('close', close)
   }
-  function souvenir() {
+  function souvenir(room?: string) {
     if (!net) return
-    const item = nearbyCard(net, drive.pos())
+    const item: Parameters<typeof postcard>[0] | undefined = room
+      ? {
+          title: room,
+          site: 'oldtown',
+          subtitle: '老城漫步 · 店内留影',
+          eye: [0, 0, 0],
+          look: [0, 0, 0],
+          area: [0, 0, 0],
+          fov: camera.fov,
+        }
+      : nearbyCard(net, drive.pos())
     if (!item) return
-    const card = postcard(item, net, renderer, scene, now())
+    const card = postcard(item, net, renderer, scene, now(), room ? camera : undefined)
     panel(
       'postcard',
       '<div id="paper"></div><div><button id="close">继续漫游</button><button class="primary" id="saveCard">保存明信片</button></div>',
@@ -505,7 +548,9 @@ async function run() {
     persist()
     panel(
       'pause',
-      '<h2>歇一会儿</h2><p>WASD 移动或转向，Shift 加速，空格刹车。<br>鼠标拖动观察，双击锁定。E 点单，F 换乘，P 停稳推车。<br>C 切视角，R 复位，B 背包，G 导览。<br>T 切换时段，H 隐藏界面，Esc 暂停。</p><div><button id="quality">画质 · ' +
+      '<h2>歇一会儿</h2><p>WASD 移动或转向，Shift 加速，空格刹车。<br>鼠标拖动观察，双击锁定。E 点单，F 换乘，P 停稳推车。<br>C 切视角，R 复位，B 背包，G 导览。<br>T 切换时段，H 隐藏界面，Esc 暂停。' +
+        (net ? '<br>J 公交选站，E 乘车，车上按 G 切换倍速。' : '') +
+        '</p><div><button id="quality">画质 · ' +
         (s.quality === 'high' ? '高' : '低') +
         '</button><button id="smooth">' +
         (s.smooth ? '恢复' : '减少') +
@@ -541,6 +586,7 @@ async function run() {
     }
     click('recover', () => {
       abort()
+      bus?.reset()
       drive.reset(true)
       close()
       guide = 1
@@ -591,6 +637,7 @@ async function run() {
       'KeyR',
       'KeyB',
       'KeyG',
+      ...(net ? ['KeyJ'] : []),
       'KeyH',
       'KeyT',
     ]
@@ -636,17 +683,29 @@ async function run() {
       remap()
       return
     }
+    if (board === 'transit' && (key === 'KeyJ' || key === 'KeyM')) {
+      close()
+      return
+    }
     if (net && mapOpen) {
       if (key === 'KeyM' || key === 'Escape') dismissMap()
       return
     }
     if (net && !board && !preview && !order) {
+      if (key === 'KeyJ' && bus && !intro) {
+        bus.open()
+        return
+      }
       if (key === 'KeyM') {
         toggleMap()
         return
       }
       if (key === 'KeyV') {
         if (intro) startGame()
+        if (bus?.ride) {
+          action('KeyC')
+          return
+        }
         bird = !bird
         cam.reset()
         refresh()
@@ -675,12 +734,23 @@ async function run() {
       cam.reset()
       refresh()
       abort()
+      bus?.reset()
       drive.reset()
       persist()
       toast('已回到包子铺附近')
       return
     }
     if (order) return
+    if (bus?.ride) {
+      if (key === 'KeyG') {
+        bus.toggleRate()
+        return
+      }
+      if (key === 'KeyF' || key === 'KeyE') {
+        bus.interact()
+        return
+      }
+    }
     if (key === 'KeyT') time()
     if (key === 'KeyP' && s.mode === 'bike') {
       if (Math.abs(v.speed) > 0.4) return toast('先停稳再切换推行')
@@ -701,6 +771,7 @@ async function run() {
     if (key === 'KeyB') bag()
     if (key === 'KeyG') guide = (guide + 1) % 8
     if (key === 'KeyF') {
+      bus?.reset()
       toast(drive.ride())
       if (s.mode === 'bike') {
         guide = 2
@@ -713,8 +784,25 @@ async function run() {
     }
     if (key === 'KeyE') {
       let n = nearest()
-      if (n === 'bun' || n === 'pie') shop(n)
-      else if (n === 'postcard') souvenir()
+      if (n === 'bus') bus?.interact()
+      else if (n === 'bun' || n === 'pie') shop(n)
+      else if (n === 'record' && net) {
+        const q = net.recordAt(s.person.x, s.person.z)
+        if (!q) return
+        panel(
+          'record',
+          '<h2>' +
+            q.name +
+            '</h2><strong>' +
+            q.confidence +
+            '</strong><p>' +
+            q.detail +
+            '</p><p>参考　' +
+            q.source +
+            '</p><div><button id="roomCard">按当前视角留影</button><button id="close" class="primary">继续逛街</button></div>',
+        )
+        click('roomCard', () => souvenir(q.name))
+      } else if (n === 'postcard') souvenir()
       else if (n === 'seat') time()
       else if (n === 'chat')
         toast(dusk() ? '「夹饼加块臭豆腐，记得趁热吃。」' : '「刚出笼的辣包子，前头就有。」')
@@ -725,7 +813,7 @@ async function run() {
   }
   const input = controls(view, s, action, (x, y) => {
     if (board || intro || preview || order || mapOpen) return
-    if (s.mode === 'walk') s.person.a -= x * 0.0033
+    if (s.mode === 'walk' && !bus?.ride) s.person.a -= x * 0.0033
     else v.look = clamp(v.look - x * 0.0033, -2.3, 2.3)
     v.pitch = clamp(v.pitch - y * 0.0032, -1.12, v.first ? 1.08 : 0.24)
   })
@@ -738,6 +826,7 @@ async function run() {
     })
     click('chooseCity', toggleMap)
     click('mapCity', toggleMap)
+    click('busCity', () => action('KeyJ'))
     click('skyCity', () => action('KeyV'))
     document.addEventListener('citymap', toggleMap)
     document.addEventListener('cityguide', () => {
@@ -805,17 +894,20 @@ async function run() {
     }
   }
   function update(dt: number) {
-    t += dt
+    const spent = bus && !intro && !board && !preview ? bus.tick(t, dt) : dt
+    t += spent
     if (!intro && !board && !preview) {
       const [forward, right] = input.axes()
       if (order && (right || forward)) abort()
       const turn = input.down('KeyQ') - input.down('KeyZ')
-      if (s.mode === 'walk') s.person.a += turn * dt * 1.82
+      if (bus?.ride) v.look = clamp(v.look + turn * dt * 1.82, -2.8, 2.8)
+      else if (s.mode === 'walk') s.person.a += turn * dt * 1.82
       if (s.mode !== 'walk' && Math.abs(v.speed) > 0.5) v.look *= Math.exp(-dt * 2.1)
-      drive.tick(dt, forward, right, !!input.down('ShiftLeft', 'ShiftRight'), !!input.down('Space'))
+      if (!bus?.ride)
+        drive.tick(dt, forward, right, !!input.down('ShiftLeft', 'ShiftRight'), !!input.down('Space'))
       if (!order) {
         const was = s.hour
-        s.hour = Math.min(21.99, s.hour + dt / 900)
+        s.hour = Math.min(21.99, s.hour + spent / 900)
         if ([10.5, 16, 19.5].some((h) => was < h && s.hour >= h)) lighting.set(dusk(), s.hour, s.rain)
       }
       progressOrder(dt)
@@ -828,7 +920,7 @@ async function run() {
     }
   }
   function render(dt: number) {
-    let p = drive.pos()
+    let p = bus?.ride ?? drive.pos()
     if (preview) {
       const shots = [
         [[30, 11, 49], [0, 13.5, 0], 43],
@@ -873,11 +965,12 @@ async function run() {
             parked.push({ ...offset(s[k], 0, n), r: k === 'car' ? 0.9 : 0.35 })
         }
       }
-      person.root.visible = !intro && (s.mode === 'walk' || v.push) && !v.first && !order
+      person.root.visible = !intro && !bus?.ride && (s.mode === 'walk' || v.push) && !v.first && !order
       const walker = v.push ? offset(p, -0.57, -0.035) : p
       person.root.position.set(walker.x, groundHeight(walker.x, walker.z), walker.z)
       person.root.rotation.y = p.a
-      if (person.root.visible) person.update(t, v.speed, v.push, s.rain)
+      if (person.root.visible)
+        person.update(t, v.speed, v.push, s.rain && !net?.indoors(walker.x, walker.z))
       const actor = {
         ...p,
         r: s.mode === 'walk' ? 0.36 : s.mode === 'bike' ? 0.88 : 1.86,
@@ -890,13 +983,15 @@ async function run() {
         actor.x = vistas[vista].key === 'bridge' ? focus[0] : eye[0]
         actor.z = vistas[vista].key === 'bridge' ? focus[2] : eye[2]
       }
+      drawTransit?.(actor)
       crowd.update(t, dt, dusk(), actor, s.served)
       if (city) city.animate(t, dusk(), s.hour, s.rain)
       if (fixedCam) cam.set(fixedCam[0], fixedCam[1], fixedCam[2][0])
       else if (intro && net) {
         const [eye, dest, fov] = vistas[vista].view
         cam.set(eye, dest, fov)
-      } else if (bird && !order && board !== 'order') {
+      } else if (bus?.ride) bus.camera()
+      else if (bird && !order && board !== 'order') {
         const tilt = p.a + v.look
         const boom = offset({ ...p, a: tilt }, 0, -105)
         const focus = offset({ ...p, a: tilt }, 0, 77)
@@ -910,7 +1005,15 @@ async function run() {
         )
       if (city) city.sync(camera.position.x, camera.position.z, camera.position.y > 68)
       lighting.move(camera.position)
-      weather?.(renderer, camera, t, s.rain, s.quality === 'high', s.hour >= 19.5)
+      weather?.(
+        renderer,
+        camera,
+        t,
+        s.rain,
+        s.quality === 'high',
+        s.hour >= 19.5,
+        !!((bus?.ride && v.first) || net?.indoors(camera.position.x, camera.position.z)),
+      )
     }
     if (!intro && !preview && !board && !hidden && (hudTimer -= dt) <= 0) {
       hudTimer = 0.1
@@ -933,6 +1036,7 @@ async function run() {
         drive,
         net,
         city,
+        bus,
         tour,
         jump,
         action,

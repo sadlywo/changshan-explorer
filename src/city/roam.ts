@@ -60,7 +60,11 @@ export function arrive(
     s.bike = { ...net.spawn.bike }
     s.car = { ...net.spawn.car }
   } else {
-    const auto = motor('car', spot, mode === 'car' ? 0 : target.name === '红旗街' ? 19 : 5)
+    const auto = motor(
+      'car',
+      spot,
+      mode === 'car' ? 0 : target.name === '红旗街' ? 19 : target.name === '方文彬故居' ? 14 : 5,
+    )
     if (!auto) return restore()
     s.car = auto
     const bike = motor('bike', spot, mode === 'bike' ? 0 : -4) || motor('bike', auto, -6)
@@ -93,7 +97,7 @@ export function decorate(demo: boolean) {
   )
   element('#bar').insertAdjacentHTML(
     'afterbegin',
-    '<button id="mapCity" title="地图与目的地 M">地图</button><button id="skyCity" title="切换鸟瞰 V">鸟瞰</button>',
+    '<button id="mapCity" title="地图与目的地 M">地图</button><button id="busCity" title="公交线路 J">公交</button><button id="skyCity" title="切换鸟瞰 V">鸟瞰</button>',
   )
   document.body.insertAdjacentHTML(
     'beforeend',

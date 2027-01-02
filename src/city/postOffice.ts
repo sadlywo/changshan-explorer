@@ -2,21 +2,17 @@ import * as T from 'three'
 import { Batch } from '../world/batch'
 import { canvas, leaves, light, sign, rng, tile } from '../world/materials'
 import { makeTower } from '../world/tower'
+import { stamp } from '../world/postDetails'
 import { makeBike } from '../vehicles/bike'
 import type { LocalBox } from './landmarkShapes'
-import { faceWidth as tw, faceX as tx, faceZ as tz } from './postalFloor'
-import spec from '../../data/overrides/clock-tower.json'
+import { faceWidth as tw, faceX as tx, faceZ as tz, postShell } from './postalFloor'
 
-const p = spec.preview
-const width = p.bayWidth * (p.baysLeft + p.baysRight + p.baysClock),
-  roof = p.groundHeight + p.storeyHeight * p.officeStoreys
 const jade = '#106955',
   deep = '#193e35',
   cream = '#f0e8cb',
   alloy = '#9baba7'
 export const postBoxes: LocalBox[] = [
-  [0, 0, width + 0.31, p.depth + 0.39, roof + 0.8],
-  [tx, tz - p.drumDepth / 2 + 0.17, tw, p.drumDepth + 0.31, roof + p.dialAboveRoof + p.capAboveDial],
+  ...postShell,
   [tx - 2.26, tz + 0.81, 0.57, 0.57, 1.87],
   [-14.17, 8.17, 1.96, 1.18, 2.96],
   [13.36, 8.06, 3.37, 0.76, 2.65],
@@ -194,78 +190,6 @@ function forecourt(b: Batch) {
     b.box(u, 1.425, 8.128, 0.86, 1.312, 0.037, cream)
     b.panel(u, 1.425, 8.152, 0.76, 1.197, stamp(i))
   }
-}
-function stamp(i: number) {
-  const map = canvas(256, 406, (g) => {
-    const colour = ['#516f60', '#375668', '#ae5337'][i]
-    g.fillStyle = colour
-    g.fillRect(0, 0, 256, 406)
-    g.fillStyle = '#ffedc7'
-    g.beginPath()
-    g.arc(102 + i * 25, 156, 66, 0, Math.PI * 2)
-    g.fill()
-    for (let j = 0; j < 4; j++) {
-      g.beginPath()
-      g.moveTo(0, 360)
-      for (let x = 0; x <= 256; x += 4)
-        g.lineTo(x, 186 + j * 32 + 25 * Math.sin(x / 41 + i + j) + 11 * Math.cos(x / 17 + j))
-      g.lineTo(256, 360)
-      g.fillStyle = ['#adac87', '#73917d', '#485d58', '#2e474e'][j]
-      g.fill()
-    }
-    g.fillStyle = '#172f32'
-    if (i === 1) {
-      // Woven awning, hull, pole and reflection of a river craft.
-      g.fillStyle = '#94b4ad'
-      g.fillRect(0, 258, 256, 102)
-      g.fillStyle = '#f6edcf'
-      for (let n = 0; n < 7; n++) g.fillRect(36 + Math.cos(n) * 31, 266 + 12 * n, 172, 3)
-      g.fillStyle = '#162d34'
-      g.beginPath()
-      g.moveTo(28, 272)
-      g.quadraticCurveTo(114, 300, 229, 272)
-      g.lineTo(201, 303)
-      g.lineTo(59, 303)
-      g.fill()
-      g.beginPath()
-      g.ellipse(114, 285, 55, 42, 0, Math.PI, 2 * Math.PI)
-      g.fill()
-      g.fillRect(183, 208, 4, 82)
-      g.fillStyle = '#be4639'
-      g.fillRect(187, 208, 31, 18)
-    } else {
-      // Two separate silhouettes: the pagoda and a hilltop pavilion.
-      const floors = i === 0 ? 7 : 1
-      for (let j = 0; j < floors; j++) {
-        const y = 281 - j * 28
-        const d = (i === 0 ? 47 : 89) - 3 * j
-        for (const s of [-1, 1]) g.fillRect(128 + s * d * 0.53 - 4, y, 8, i === 0 ? 35 : 56)
-        if (!i) g.fillRect(128 - d * 0.44, y, d * 0.88, 31)
-        g.beginPath()
-        g.moveTo(128 - d, y)
-        g.quadraticCurveTo(125, y + 12, 128, y - 36)
-        g.quadraticCurveTo(130, y + 12, 128 + d, y)
-        g.lineTo(128 + d * 0.77, y + 11)
-        g.lineTo(128 - d * 0.77, y + 11)
-        g.fill()
-      }
-    }
-    g.fillStyle = '#fff3df'
-    for (let n = 7; n < 405; n += 14) {
-      for (const x of [0, 256]) {
-        g.beginPath()
-        g.arc(x, n, 5, 0, Math.PI * 2)
-        g.fill()
-      }
-    }
-    g.font = 'bold 44px KaiTi,serif'
-    g.fillText(['文峰塔', '常山港', '塔山春'][i], 13, 61)
-    g.font = 'bold 27px Georgia,serif'
-    g.fillText('80 分', 161, 391)
-    g.font = '24px serif'
-    g.fillText('常山漫游', 12, 390)
-  })
-  return new T.MeshStandardMaterial({ map })
 }
 export function buildPost(b: Batch) {
   const tower = makeTower()

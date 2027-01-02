@@ -37,6 +37,7 @@ export async function exportModel(name: string) {
     ].includes(name)
   )
     root = standalone(name)
+  else if (name === 'bus') root = (await import('./bus-export')).standaloneBus()
   else if (name === 'walker' || name === 'elder') root = standingPerson(name)
   else if (name === 'tower-preview') root = makeTower().root
   else if (name === 'bike' || name === 'car') root = makeVehicle(name).root
@@ -55,6 +56,7 @@ export async function exportModel(name: string) {
   const data = (await new GLTFExporter().parseAsync(root, {
     binary: true,
     onlyVisible: true,
+    animations: root.animations,
     maxTextureSize: 1024,
   })) as ArrayBuffer
   const anchor = document.createElement('a')

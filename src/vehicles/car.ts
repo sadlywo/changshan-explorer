@@ -217,7 +217,8 @@ function interior(b: Batch, root: T.Group) {
     b.box(seat, [i * 0.419, 1.121, 1.273], [0.265, 0.177, 0.139], undefined, 0.164)
     b.box(trim, [i * 0.727, 0.654, 0.036], [0.073, 0.524, 1.796])
     b.box(seat, [i * 0.68, 0.726, 0.109], [0.093, 0.079, 0.636], undefined, 0.074)
-    b.box(chrome, [i * 0.68, 0.816, -0.165], [0.049, 0.02, 0.115])
+    b.box(0x393c3f, [i * 0.681, 0.81, -0.165], [0.032, 0.062, 0.176], undefined, 0.16)
+    b.box(chrome, [i * 0.654, 0.816, -0.165], [0.025, 0.017, 0.115])
   }
   b.box(seat, [0, 0.786, 1.281], [1.211, 0.582, 0.174], [0.088, 0, 0], 0.088)
   b.box(seat, [0, 0.488, 1.045], [1.201, 0.155, 0.581], undefined, 0.069)
@@ -311,13 +312,54 @@ export function makeCar(variant = 0) {
   brake.mesh(root, stop, '制动灯')
   reverse.mesh(root, back, '倒车灯')
   head.mesh(root, lamps, '近光灯')
-  const driver = rig(variant ? 2 + variant : 94, variant ? 'resident' : 'driver')
+  const driver = rig(variant ? 2 + variant : 94, 'driver')
   root.add(driver.root)
-  driver.pose([-0.354, 0.539, 0.178], -0.056, 0, (i) => [
-    [-0.35 + i * 0.091, 0.293, -0.379],
-    [-0.351 + i * 0.155, 0.905, -0.287],
-    0.21,
-  ])
+  const belt = new Batch()
+  const webbing: V[] = [
+    [-0.621, 1.139, 0.283],
+    [-0.509, 1.064, 0.101],
+    [-0.47, 1.003, 0.09],
+    [-0.342, 0.865, 0.054],
+    [-0.224, 0.701, 0.087],
+    [-0.156, 0.586, 0.119],
+  ]
+  for (let k = 1; k < webbing.length; k++) {
+    const a = webbing[k - 1],
+      b = webbing[k]
+    const edge = (p: V): V => [p[0] - 0.036, p[1] - 0.024, p[2] + 0.001]
+    belt.panel(0x272829, a, edge(a), edge(b), b)
+  }
+  belt.box(0x484849, [-0.157, 0.585, 0.126], [0.056, 0.066, 0.04], [0, 0, 0.34], 0.13)
+  belt.box(0xb32a25, [-0.155, 0.611, 0.104], [0.041, 0.017, 0.007], [0, 0, 0.34])
+  belt.mesh(driver.root, matte, '驾驶座安全带')
+  const pivot = steering.parent!
+  const wheelRotation = new T.Quaternion(),
+    wheelPoint = new T.Vector3()
+  const palm = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0))
+  const grip = new T.Quaternion()
+  const poseDriver = (turn: number) => {
+    // Sample opposite points on the wheel in the tilted steering column's
+    // local frame. Both hands rotate tangentially with the rim.
+    wheelRotation.multiplyQuaternions(pivot.quaternion, steering.quaternion)
+    grip.multiplyQuaternions(wheelRotation, palm)
+    driver.pose(
+      [-0.354, 0.539, 0.178],
+      -0.056,
+      0.42 * turn,
+      (i) => [
+        [-0.35 + i * 0.091, 0.293, -0.379],
+        wheelPoint
+          .set(i * 0.171, 0, 0)
+          .applyQuaternion(wheelRotation)
+          .add(pivot.position)
+          .toArray(),
+        0.21,
+        grip,
+      ],
+      performance.now() * 0.001,
+    )
+  }
+  poseDriver(0)
   contact(root, 0, 0, 1.313, 2.41)
   function update(
     distance: number,
@@ -334,6 +376,7 @@ export function makeCar(variant = 0) {
     }
     steering.rotation.z = steer * 3.8
     driver.root.visible = occupied && !firstPerson
+    if (driver.root.visible) poseDriver(steer)
     stop.color.setHex(0x952128)
     stop.emissive.setHex(braking ? 0xff2615 : dusk ? 0xb21b15 : 0x3e0706)
     stop.emissiveIntensity = braking ? 2.1 : 0.86

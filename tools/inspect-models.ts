@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
+  AnimationMixer,
   Box3,
   SkinnedMesh,
   MeshStandardMaterial,
@@ -12,7 +13,7 @@ import {
   DirectionalLight,
 } from 'three'
 export async function inspect(name: string) {
-  const { scene } = await new GLTFLoader().loadAsync('/output/models/' + name + '.glb')
+  const { scene, animations } = await new GLTFLoader().loadAsync('/output/models/' + name + '.glb')
   scene.updateMatrixWorld(true)
   const bounds = new Box3().setFromObject(scene)
   const size = bounds.getSize(new Vector3()).toArray()
@@ -51,7 +52,49 @@ export async function inspect(name: string) {
       if (!(vertex.distanceTo(rest) < 0.0001)) throw Error('骨骼绑定偏移 ' + name)
     }
   }
+  if (name === 'bus') {
+    const part = (key: string) => {
+      const node = scene.getObjectByName(key)
+      if (!node || !node.children.length) throw Error('公交部件缺失 ' + key)
+      return node
+    }
+    const driver = part('driver').getObjectByProperty('isSkinnedMesh', true)
+    if (!(driver instanceof SkinnedMesh) || driver.skeleton.bones.length !== 15)
+      throw Error('公交司机骨架异常')
+    const seated = new Box3().setFromObject(driver, true)
+    if (!(
+      seated.min.y > 0.68 &&
+      seated.max.y > 1.95 &&
+      seated.max.y < 2.64 &&
+      seated.min.x > 2 &&
+      seated.max.x < 3.74
+    ))
+      throw Error('公交司机未保持坐姿 ' + JSON.stringify(seated))
+    const doors = ['前门前扇', '前门后扇', '后门前扇', '后门后扇'].map(part)
+    const wheels = ['左前轮', '右前轮', '左后轮', '右后轮'].map(part)
+    const closed = doors.map((d) => d.position.clone())
+    const axle = wheels.map((w) => w.position.clone())
+    const mixer = new AnimationMixer(scene)
+    for (const name of ['双门开合', '车轮滚动']) {
+      const clip = animations.find((a) => a.name === name)
+      if (!clip || clip.tracks.length !== 4) throw Error('缺少独立公交动画 ' + name)
+      mixer.clipAction(clip).play()
+    }
+    mixer.setTime(1.25)
+    for (const [i, leaf] of doors.entries()) {
+      const travel = leaf.position.clone().sub(closed[i])
+      if (travel.x * (i % 2 ? -1 : 1) < 0.45 || travel.z < 0.1)
+        throw Error('公交车门行程异常 ' + leaf.name)
+    }
+    for (const [i, wheel] of wheels.entries()) {
+      if (wheel.position.distanceTo(axle[i]) > 1e-5 || Math.abs(wheel.rotation.z + Math.PI / 2) > 0.01)
+        throw Error('公交车轮轴心异常 ' + wheel.name)
+    }
+    mixer.stopAllAction()
+    scene.updateMatrixWorld(true)
+  }
   const views: Record<string, number[]> = {
+    bus: [8.6, 3.82, 10.8, 1.47, 23],
     walker: [0.86, 1.17, -3.16, 0.86, 35],
     elder: [0.86, 1.17, -3.03, 0.79, 35],
     station: [18, 18, 87, 9, 45],

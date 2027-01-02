@@ -16,7 +16,7 @@ export const destinations: Destination[] = [
   {
     key: 'station',
     name: '常山站',
-    note: '看站房挑檐、检票口和站台',
+    note: '沿正中台阶进候车厅，站前可乘 B2',
     arrival: [4, 42, 0.156],
     eye: [0, 6.88, 49],
     look: [0, 7.4, 0],
@@ -36,7 +36,7 @@ export const destinations: Destination[] = [
   {
     key: 'mall',
     name: '东方广场',
-    note: '看裙楼橱窗与塔楼天际线',
+    note: '从左侧商场正门进入，沿楼梯上二层',
     arrival: [0, 28, 0.335],
     eye: [9, 28, 58],
     look: [0, 31, -3],

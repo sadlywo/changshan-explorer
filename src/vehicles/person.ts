@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { umbrella } from './umbrella'
-import { loft, portrait, eyes, blink } from './portrait'
+import { portrait, eyes, blink } from './portrait'
 import { jacket, footwear } from './wardrobe'
-import { Batch, axis, contact, matte, type V } from './geometry'
+import { Batch, contact, matte, type V } from './geometry'
+import { finishCharacter, handModel, sleeve } from './tailoring'
 
 const coats = [
   0x2f5863, 0x747674, 0xc67e52, 0x9daec1, 0xa54539, 0x496391, 0xf3d89f, 0x45505b, 0x84465c, 0xefdacc,
@@ -16,7 +17,6 @@ const roles: Record<string, number> = {
   courier: 0xefa833,
   commuter: 0x40516c,
   clerk: 0x9c4e39,
-  driver: 0x40516c,
 }
 
 /** Shared articulated rig for walkers, cyclists and drivers. Local negative Z is forward.
@@ -26,8 +26,13 @@ export function rig(seed: number, role: string, riding = false) {
     elder = role === 'elder',
     worker = role === 'cleaner' || role === 'courier'
   const coat =
-    (role === 'commuter' && s !== 94 ? (s % 2 ? 0x6e7153 : 0x3a585d) : roles[role]) ??
-    coats[(s * 7) % coats.length]
+    (role === 'driver' && s === 94
+      ? roles.commuter
+      : role === 'commuter' && s !== 94
+        ? s % 2
+          ? 0x6e7153
+          : 0x3a585d
+        : roles[role]) ?? coats[(s * 7) % coats.length]
   const skin = [0xd19a71, 0xe9b388, 0xdea780][s % 3],
     trouser = [0x334158, 0x494648, 0x282d31, 0x786a5c][s % 4]
   const shoe = shoes[(s * 7) % 4]
@@ -39,56 +44,41 @@ export function rig(seed: number, role: string, riding = false) {
   const head = b.bone('head')
   portrait(b, s, role, skin, riding)
   const gaze = b.bone('eyelids')
-  eyes(b, s)
-  function segment(name: string, c: number, length: number, r: number, r2: number) {
-    const bone = b.bone(name)
-    loft(
-      b,
-      c,
-      [
-        [0, r * 0.982, r],
-        [length * 0.21, r * 1.035, r * 1.055],
-        [length * 0.57, r * 0.81 + r2 * 0.19, r * 0.83 + r2 * 0.17],
-        [length * 0.84, r2 * 1.05, r2 * 1.05],
-        [length * 0.891, r2 * 1.12, r2 * 1.11],
-        [length, r2, r2],
-      ],
-      10,
-    )
-    b.oval(c, [0, 0, 0], [r, r, r], undefined, 8)
+  eyes(b, s, role)
+  function segment(name: string, side: number, c: number, length: number, r: number, r2: number) {
+    const bone = b.bone(name + side)
+    sleeve(b, c, length, r, r2, side)
     return bone
   }
   const sides = [-1, 1].map((i) => {
-    const thigh = segment('thigh' + i, trouser, 0.414, 0.085, 0.065)
-    const shin = segment('shin' + i, trouser, 0.408, 0.066, 0.048)
+    const thigh = segment('thigh', i, trouser, 0.414, 0.085, 0.065)
+    const shin = segment('shin', i, trouser, 0.408, 0.066, 0.048)
     const foot = b.bone('shoe' + i)
     footwear(b, shoe, i)
-    const arm = segment('upperArm' + i, coat, 0.295, 0.066, 0.05)
-    const forearm = segment('forearm' + i, coat, 0.276, 0.051, 0.035)
-    b.rod(worker ? white : coat, [0, 0.178, 0], [0, 0.216, 0], 0.046)
+    const arm = segment('upperArm', i, coat, 0.295, 0.066, 0.05)
+    const forearm = segment('forearm', i, coat, 0.276, 0.051, 0.035)
+    if (worker) b.rod(white, [0, 0.178, 0], [0, 0.216, 0], 0.049, 0.048, 14)
     b.rod(worker ? blue : coat, [0, 0.246, 0], [0, 0.28, 0], 0.041, 0.037, 10)
     if (!worker && i < 0) {
       b.rod(0x292e34, [0, 0.229, 0], [0, 0.253, 0], 0.044, 0.042, 10)
       b.oval(0x373b3e, [i * 0.041, 0.24, 0], [0.009, 0.019, 0.019])
     }
     const hand = b.bone('hand' + i)
-    b.oval(skin, [0, -0.014, 0], [0.035, 0.054, 0.039])
-    b.oval(skin, [-i * 0.027, -0.022, -0.027], [0.013, 0.037, 0.014], [-0.22, 0, -i * 0.24], 8)
-    for (let f = 0; f < 4; f++)
-      b.oval(
-        skin,
-        [0, -0.05, (f - 1.5) * 0.014],
-        [0.022, 0.035 - 0.003 * Math.abs(f - 1), 0.009],
-        undefined,
-        6,
-      )
-    if (i > 0 && role === 'cleaner') {
+    const bag = i > 0 && (role === 'customer' || (role === 'resident' && s % 3 === 0))
+    const broom = i > 0 && role === 'cleaner'
+    const fixed = bag || broom || riding || role === 'driver'
+    const setGrip = fixed
+      ? undefined
+      : b.poseVariant((target, grip) => handModel(target, skin, i, grip))
+    if (fixed) handModel(b, skin, i, true)
+    if (broom) {
+      // The broom is built in the same wrist frame as the fingers.
       for (let j = -5; j <= 5; j++)
-        b.rod(0x957143, [j * 0.03, -0.751, -0.38], [j * 0.033, -0.811, -0.393], 0.014, 0.016, 5)
-      b.rod(0x946137, [0, -0.749, -0.365], [0, 0.695, 0.25], 0.016)
-      b.box(0x574733, [0, -0.751, -0.384], [0.358, 0.108, 0.087], [0.34, 0, 0])
+        b.rod(0x957143, [j * 0.03, -0.38, 0.751], [j * 0.033, -0.393, 0.811], 0.014, 0.016, 5)
+      b.rod(0x946137, [0, -0.365, 0.749], [0, 0.25, -0.695], 0.016)
+      b.box(0x574733, [0, -0.384, 0.751], [0.358, 0.108, 0.087], [0.34 - Math.PI / 2, 0, 0])
     }
-    if (i > 0 && (role === 'customer' || (role === 'resident' && s % 3 === 0))) {
+    if (bag) {
       b.ring(0xb99164, [0, -0.079, 0], 0.087, 0.009)
       for (const s of [-1, 1]) b.box(0x976e4c, [s * 0.068, -0.247, 0], [0.006, 0.236, 0.076])
       b.box(0x97704e, [0, -0.145, 0], [0.144, 0.023, 0.268])
@@ -102,13 +92,28 @@ export function rig(seed: number, role: string, riding = false) {
           6,
         )
     }
-    return { i, thigh, shin, foot, arm, forearm, hand }
+    return { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom }
   })
-  const mesh = b.mesh(root, matte, role + '·骨架')
+  const mesh = finishCharacter(b.mesh(root, matte, role + '·骨架'))
   const a = new T.Vector3(),
     d = new T.Vector3(),
     pole = new T.Vector3(),
-    joint = new T.Vector3()
+    joint = new T.Vector3(),
+    wristEnd = new T.Vector3(),
+    basis = new T.Matrix4(),
+    across = new T.Vector3(),
+    normal = new T.Vector3()
+  // A stable lateral axis prevents the wristwatch and seams from flipping
+  // around the arm when it passes through vertical during a stride.
+  function orient(bone: T.Bone, length: number) {
+    bone.scale.y = a.length() / length
+    a.normalize()
+    across.set(1, 0, 0)
+    if (Math.abs(a.x) > 0.98) across.set(0, 0, 1)
+    normal.crossVectors(across, a).normalize()
+    across.crossVectors(a, normal)
+    bone.quaternion.setFromRotationMatrix(basis.makeBasis(across, a, normal))
+  }
   function limb(base: T.Bone, tip: T.Bone, end: T.Vector3, l1: number, l2: number, dir: number) {
     d.subVectors(end, base.position)
     const len = Math.max(0.01, d.length())
@@ -121,39 +126,48 @@ export function rig(seed: number, role: string, riding = false) {
       .addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - h * h)))
     tip.position.copy(joint)
     a.subVectors(joint, base.position)
-    base.scale.y = a.length() / l1
-    base.quaternion.setFromUnitVectors(axis, a.normalize())
+    orient(base, l1)
     a.subVectors(end, joint)
-    tip.scale.y = a.length() / l2
-    tip.quaternion.setFromUnitVectors(axis, a.normalize())
+    orient(tip, l2)
   }
   function pose(
     hips: V,
     lean: number,
     yaw: number,
-    motion: (side: number) => [V, V, number],
+    motion: (side: number) => [V, V, number, T.Quaternion?],
     clock = 0,
     twist = 0,
   ) {
     torso.position.set(...hips)
     torso.rotation.set(-lean, twist, -twist * 0.18)
-    head.position.set(0, 0.606, -0.019).applyQuaternion(torso.quaternion).add(torso.position)
+    head.position.set(0, 0.644, -0.014).applyQuaternion(torso.quaternion).add(torso.position)
     head.rotation.set(-lean * 0.18, yaw + twist * 0.2, -twist * 0.066)
     gaze.position.set(0, 0.072, 0).applyQuaternion(head.quaternion).add(head.position)
     gaze.quaternion.copy(head.quaternion)
     gaze.scale.y = blink(clock, s)
-    for (const { i, thigh, shin, foot, arm, forearm, hand } of sides) {
-      const [ankle, wrist, angle] = motion(i)
+    for (const { i, thigh, shin, foot, arm, forearm, hand, setGrip, bag, broom } of sides) {
+      const [ankle, palm, angle, grip] = motion(i)
       thigh.position.set(0.087 * i, 0, 0).add(torso.position)
       foot.position.set(...ankle)
       foot.rotation.x = angle
       limb(thigh, shin, foot.position, 0.414, 0.408, -1)
       arm.position
-        .set(0.19 * i, 0.478, 0)
+        .set(0.175 * i, 0.466, 0)
         .applyQuaternion(torso.quaternion)
         .add(torso.position)
-      hand.position.set(...wrist)
-      limb(arm, forearm, hand.position, 0.295, 0.276, 1)
+      hand.position.set(...palm)
+      const fan = elder && hips[1] < 0.65 && i < 0
+      setGrip?.(mesh, !!grip || fan)
+      if (grip) hand.quaternion.copy(grip)
+      else if (broom || fan) hand.rotation.set(Math.PI / 2, 0, 0)
+      else if (bag) hand.rotation.set(0, 0, 0)
+      else {
+        const dy = arm.position.y - hand.position.y,
+          dz = arm.position.z - hand.position.z
+        hand.rotation.set(Math.atan2(dz, Math.max(0.14, dy)) * 0.79 + 0.19, -0.13 * i, 0.093 * i)
+      }
+      wristEnd.set(0, 0.054, 0).applyQuaternion(hand.quaternion).add(hand.position)
+      limb(arm, forearm, wristEnd, 0.295, 0.276, 1)
     }
   }
   return { root, mesh, pose }
@@ -169,6 +183,8 @@ export function makePerson(seed: number, role = 'resident') {
   let last = -1,
     phase = seed * 1.27
   let cover: T.Mesh | undefined
+  const upright = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2 + 0.17, 0, 0.155, 'ZXY'))
+  const onGrip = new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, Math.PI / 2, 0))
   function update(t: number, speed: number, push = false, rain = false) {
     const carryingRain = rain && !push
     if (carryingRain && !cover) cover = umbrella(root, seed)
@@ -186,7 +202,7 @@ export function makePerson(seed: number, role = 'resident') {
     const nod = Math.sin(t * 0.98 + seed) * (0.032 + 0.22 * idle)
     pose(
       [0.018 * Math.cos(phase) * walk, y, 0],
-      (elder ? 0.156 : 0.022) + (0.055 + 0.124 * run) * walk,
+      (elder ? 0.156 : 0.022) + (0.055 + 0.124 * run) * walk + 0.006 * idle * Math.sin(t * 2.1 + seed),
       nod,
       (i) => {
         const step = sway * walk * i
@@ -199,23 +215,25 @@ export function makePerson(seed: number, role = 'resident') {
           carryingRain && i < 0
             ? [-0.177, y + 0.266, -0.314]
             : push && i > 0
-              ? [0.315, 1.067, -0.313]
+              ? [0.315, 1.055, -0.313]
               : cleaning && i > 0
                 ? [0.278 + Math.sin(t * 3) * 0.119, 0.814, -0.26]
                 : [
                     i * (carrying ? 0.284 : 0.239),
-                    y - 0.071 + 0.079 * Math.abs(step) + run * 0.165,
+                    y - 0.115 + 0.091 * Math.abs(step) + run * 0.165,
                     -0.092 - step * (carrying ? 0.094 : 0.231) - 0.144 * run,
                   ]
+        if (push && i > 0) for (let j = 0; j < 3; j++) wrist[j] /= scale
         if (i < 0 && cover) cover.position.set(...wrist)
         return [
           [i * 0.092, 0.08 + lift * (0.105 + 0.056 * run), z],
           wrist,
           -lift * (0.32 + 0.22 * run) * sway * i,
+          i < 0 && carryingRain ? upright : i > 0 && push ? onGrip : undefined,
         ]
       },
       t,
-      0.107 * walk * sway,
+      0.107 * walk * sway + 0.017 * idle * Math.sin(seed + t * 1.18),
     )
   }
   update(0, 0)

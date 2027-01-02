@@ -111,6 +111,7 @@ export function showers(net: Network, scene: T.Scene) {
     wet: boolean,
     high: boolean,
     night: boolean,
+    roof = false,
   ) => {
     const eye = camera.position
     const strength = Number(wet && eye.y < 45)
@@ -120,7 +121,7 @@ export function showers(net: Network, scene: T.Scene) {
     rain.visible = false
     if (!high || eye.y > 45 || eye.y < 0.22) {
       surface.reflectRiver.value = surface.reflectRoad.value = 0
-      rain.visible = !!strength
+      rain.visible = !!strength && !roof
       return
     }
     camera.getWorldDirection(direction)
@@ -178,6 +179,6 @@ export function showers(net: Network, scene: T.Scene) {
       surface.reflectRiver.value = +river
       surface.reflectRoad.value = +!river
     }
-    rain.visible = !!strength
+    rain.visible = !!strength && !roof
   }
 }

@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { Batch, type V } from './geometry'
+import { Batch } from './geometry'
+import { features } from './features'
+import { mm, patch, sweep } from './sculpt'
+export { eyes } from './features'
 
 type Ring = [number, number, number, number?, number?]
 /** Horizontal sections, with the front at -Z. Values are height, half-width,
@@ -34,156 +37,171 @@ export function loft(b: Batch, c: number, rows: Ring[], n = 16) {
   b.surface(shape, c)
 }
 export function portrait(b: Batch, seed: number, role: string, skin: number, helmet = false) {
-  const elderly = role === 'elder',
-    cleaner = role === 'cleaner',
-    bun = role === 'steamer',
-    baker = role === 'baker'
-  const long =
-    bun ||
-    (!baker &&
-      !helmet &&
-      !cleaner &&
-      (seed % 3 === 1 || role === 'clerk' || (role === 'customer' && seed % 2 === 1)))
-  const hair = elderly ? 0x8d8882 : long ? 0x2d211f : seed % 2 ? 0x242120 : 0x261f1d
-  const brows = elderly ? 0x514843 : 0x382521
-  const rose = long ? 0xba665b : 0x985b4a,
-    shade = 0x9b6049
-  const wide = elderly ? 0.005 : long ? -0.004 : 0
-  // Jaw, cheekbones, temples and forehead form a single curved face.
-  loft(
+  const { elder, long, width, profile } = features(b, seed, role, skin)
+  const bun = role === 'steamer',
+    baker = role === 'baker',
+    cleaner = role === 'cleaner'
+  const shell = helmet || role === 'courier'
+  const cap = shell || cleaner || bun || baker
+  const hair = elder ? 0x736e69 : long ? 0x2d211f : seed % 2 ? 0x242120 : 0x261f1d
+  const highlights = elder ? 0xb9b2ac : 0x382926
+  const part = seed % 2 ? 1 : -1
+  // Sweep hair up and back from a receding hairline, tapering the sideburns
+  // just in front of the ears. The same surface guides the fine strands.
+  const hairPoint = (angle: number, t: number, offset = 0) => {
+    const f = Math.cos(angle)
+    const sides = 1 - Math.abs(f)
+    const base =
+      f > 0
+        ? (long ? 137 : elder ? 149 : 126) + 7 * Math.sin(angle * 5 + seed * 0.4) - 45 * sides ** 3
+        : Math.max(17, 88 + 94 * f)
+    const temple = 62 * Math.exp(-(((f - 0.39) / 0.16) ** 2))
+    const y0 = base - temple * (0.68 + sides * 0.42)
+    const y = y0 + (192 - y0) * t
+    const { w, r, z, flat } = profile(y)
+    const a = angle + part * (long ? 0.7 : 0.96) * t * (1 + f) * 0.5
+    const bulge = (cap ? 3 : long ? 6 : 11) * Math.sin(t * 2.86)
+    const lift = (cap ? 4 : long ? 9 : 15) * Math.sin(t * 1.94) * (0.73 + f * 0.27)
+    const wave = Math.sin(18 * angle + 1.2 * Math.cos(7 * angle) + t * 3)
+    const extra = 2.3 + bulge + 1.25 * wave + offset
+    const c = Math.cos(a)
+    return mm(
+      (w + extra) * Math.sin(a),
+      y + lift + offset * t,
+      z - (r + extra) * c * (1 + flat * (1 - Math.abs(c))),
+    )
+  }
+  patch(
     b,
-    skin,
-    [
-      [-0.035, 0.023, 0.03, -0.049],
-      [-0.029, 0.047, 0.059, -0.032],
-      [-0.009, 0.065 + wide, 0.079, -0.018, 0.23],
-      [0.026, 0.079 + wide, 0.09, -0.009, 0.32],
-      [0.052, 0.086 + wide, 0.098, -0.004, 0.37],
-      [0.079, 0.088 + wide, 0.098, 0, 0.38],
-      [0.101, 0.089 + wide, 0.101, 0.001, 0.3],
-      [0.142, 0.089, 0.101, 0.005, 0.2],
-      [0.175, 0.08, 0.086, 0.008],
-      [0.2, 0.061, 0.071, 0.01],
-      [0.214, 0.023, 0.026, 0.012],
-    ],
-    24,
+    64,
+    13,
+    true,
+    (u, t, tint) => {
+      const angle = u * Math.PI * 2
+      if (!(role === 'resident' && seed === 22))
+        tint.multiplyScalar(
+          0.94 +
+            0.22 * Math.cos(21 * angle + 1.5 * Math.sin(4 * angle - t * 4)) +
+            0.11 * Math.sin(5 * t + angle * 17),
+        )
+      return hairPoint(angle, t)
+    },
+    hair,
   )
-  for (const i of [-1, 1]) {
-    b.oval(skin, [i * (0.087 + wide), 0.058, 0.002], [0.014, 0.027, 0.018], [0.1, 0, i * -0.19], 8)
-    b.oval(shade, [i * (0.093 + wide), 0.058, -0.011], [0.007, 0.014, 0.004], undefined, 6)
-    if (long) b.oval(0xd2a464, [i * 0.088, 0.034, -0.005], [0.004, 0.006, 0.004], undefined, 6)
-    b.chain(
-      brows,
-      [
-        [i * 0.015, 0.094, -0.1],
-        [i * 0.037, 0.099, -0.096],
-        [i * 0.059, 0.095, -0.085],
-      ],
-      0.0033,
-      6,
+  b.oval(hair, mm(0, 184 + (cap ? 0 : long ? 6 : 11), 12), mm(41, 13, 51), undefined, 14)
+  for (let k = 0; k < (cap ? 16 : 46); k++) {
+    const a = k * 2.399 + Math.sin(3 * k) * 0.041
+    const points = [-0.03, 0.025, 0.16, 0.36, 0.66, 0.88].map((t, j) =>
+      hairPoint(a, Math.max(-0.027, t), j === 0 ? 0.1 : 1.35),
     )
-    if (elderly) {
-      for (const y of [0.045, 0.05])
-        b.rod(0xab7961, [i * 0.033, y, -0.099], [i * 0.055, y + 0.005, -0.09], 0.00084, 0.00037, 4)
-      b.rod(0xba846a, [i * 0.017, 0.028, -0.101], [i * 0.029, 0.001, -0.097], 0.001, 0.0003, 4)
-    }
-  }
-  b.oval(skin, [0, 0.057, -0.1], [0.011, 0.03, 0.012], [-0.25, 0, 0], 10)
-  b.oval(skin, [0, 0.038, -0.111], [0.013, 0.011, 0.014], undefined, 10)
-  for (const i of [-1, 1]) {
-    b.oval(skin, [i * 0.01, 0.034, -0.107], [0.008, 0.007, 0.009], undefined, 8)
-    b.oval(shade, [i * 0.009, 0.031, -0.115], [0.0034, 0.0016, 0.002], undefined, 6)
-    b.rod(rose, [0, 0.009, -0.102], [i * 0.02, 0.012, -0.097], 0.0035, 0.0014, 6)
-    b.rod(0x653932, [0, 0.007, -0.105], [i * 0.021, 0.011, -0.097], 0.0012, 0.00088, 6)
-  }
-  b.oval(rose, [0, 0.004, -0.101], [0.016, 0.0032, 0.0034], undefined, 8)
-  const glasses = elderly || seed === 94 || role === 'commuter' || seed === 20
-  if (glasses) {
-    const frame = elderly ? 0x766248 : 0x302e31
-    b.rod(frame, [-0.012, 0.077, -0.114], [0.012, 0.077, -0.114], 0.0024)
-    for (const i of [-1, 1]) {
-      b.ring(frame, [i * 0.035, 0.072, -0.11], 0.025, 0.0027, [0, i * 0.2, 0], 20, 5)
-      b.rod(frame, [i * 0.06, 0.078, -0.105], [i * 0.092, 0.081, 0], 0.0024)
-    }
-  }
-  // Hair follows the skull. Tapered locks terminate at different heights.
-  b.oval(hair, [0, 0.121, 0.049], [0.098 + wide, 0.102, 0.075], undefined, 16)
-  b.oval(hair, [0, 0.169, 0.003], [0.102, 0.066, 0.118], [0.06, 0, -0.055], 18)
-  for (const i of [-1, 1]) {
-    b.oval(hair, [i * 0.084, 0.113, 0.003], [0.017, 0.065, 0.061], [-0.22, 0, -i * 0.14], 10)
-    b.oval(hair, [i * 0.078, 0.102, -0.05], [0.013, 0.046, 0.022], [-0.32, 0, -i * 0.16], 8)
-  }
-  const cap = helmet || role === 'courier' || cleaner || bun || baker
-  for (let k = -5; k <= 5; k++) {
-    const x = k * 0.014
-    const tint = k % 3 ? hair : elderly ? 0xb5afa8 : 0x382926
-    const y = cap ? 0.143 : 0.157 + 0.022 * Math.abs(k * 0.18) + 0.007 * Math.sin(seed + k * 0.7)
-    b.oval(
-      tint,
-      [x, y, (cap ? -0.084 : -0.096) + x * x * 5],
-      [0.023, cap ? 0.024 : 0.039, 0.014],
-      [-0.23, 0, cap ? -0.06 : long ? -0.54 : 0.48],
-      12,
-    )
+    sweep(b, k % 3 ? hair : highlights, points, [0.2, 1.12, 1.38, 1.14, 0.72, 0.12], 4)
   }
   if (long) {
-    const knot = bun || seed % 2 === 0
-    if (knot || role === 'clerk') {
-      b.oval(hair, [0, 0.133, 0.125], [0.059, 0.059, 0.055], undefined, 12)
-      b.ring(0x814932, [0, 0.126, 0.112], 0.056, 0.005, [0, 0, 0], 16, 5)
-      if (!knot) b.oval(hair, [0, 0.029, 0.136], [0.043, 0.1, 0.037], [-0.22, 0, 0])
+    if (bun || seed % 2 === 0 || role === 'clerk') {
+      b.oval(hair, mm(0, 122, 110), mm(53, 49, 54), undefined, 14)
+      b.ring(0x814932, mm(0, 116, 109), 0.049, 0.004, [0, 0, 0], 16, 5)
+      for (let j = -4; j <= 4; j++) {
+        const x = j * 10,
+          z = Math.sqrt(54 ** 2 - x * x)
+        sweep(
+          b,
+          j % 3 ? hair : highlights,
+          [
+            mm(x, 159, 119),
+            mm(x, 146, 108 + z * 0.85),
+            mm(x, 125, 111 + z),
+            mm(x, 101, 111 + z * 0.85),
+            mm(x, 84, 111),
+          ],
+          [1, 2.6, 3, 2.4, 0.7],
+        )
+      }
     } else
       for (const i of [-1, 1]) {
-        b.oval(hair, [i * 0.079, 0.059, 0.043], [0.031, 0.119, 0.067], [0.03, 0, i * 0.03])
-        b.oval(hair, [i * 0.053, 0.03, 0.088], [0.042, 0.082, 0.03], [-0.22, 0, 0])
+        for (let j = 0; j <= 6; j++) {
+          const a = j * 0.25,
+            x = Math.cos(a) * i * 69,
+            z = Math.sin(a) * 88
+          sweep(
+            b,
+            j % 3 ? hair : highlights,
+            [
+              mm(x, 150, z),
+              mm(x * 1.03, 119, z + 8),
+              mm(x * 1.05, 66, z + 7),
+              mm(x * 1.04, 16, z + 10),
+              mm(x, 3 - j * 4, z + 12),
+              mm(x * 0.94, -12 - j * 3, z + 10),
+            ],
+            [9, 16, 17, 15, 11, 0.5],
+            7,
+          )
+        }
       }
   }
-  if (cap) {
-    const color = bun
-      ? 0xf5eed5
-      : baker
-        ? 0x303b47
-        : cleaner
-          ? 0xea641d
-          : role === 'courier'
-            ? 0xeeb430
-            : 0xf6efdd
-    b.oval(color, [0, 0.181, 0.002], [0.116, 0.083, 0.128], undefined, 18)
-    b.oval(color, [0, 0.15, -0.092], [0.102, 0.009, 0.085], [-0.085, 0, 0], 16)
-    if (helmet || role === 'courier') {
-      for (const i of [-1, 1]) {
-        b.oval(0x41444c, [i * 0.054, 0.243, 0.009], [0.013, 0.011, 0.044], [0, 0, -i * 0.34])
-        b.chain(
-          0x30323c,
-          [
-            [i * 0.108, 0.16, -0.022],
-            [i * 0.086, 0.04, -0.031],
-            [i * 0.049, -0.027, -0.044],
-            [0, -0.036, -0.057],
-          ],
-          0.005,
-        )
-        b.rod(0x353943, [i * 0.11, 0.164, 0.054], [i * 0.086, 0.04, -0.031], 0.004)
-      }
-    } else {
-      b.rod(color, [0, 0.146, 0], [0, 0.174, 0], 0.115, 0.115, 24)
-      b.oval(0xbd3d28, [0, 0.179, -0.123], [0.012, 0.012, 0.003])
+  if (!cap) return
+  const color = bun
+    ? 0xf5eed5
+    : baker
+      ? 0x303b47
+      : cleaner
+        ? 0xea641d
+        : role === 'courier'
+          ? 0xeeb430
+          : 0xf6efdd
+  const seam = new T.Color(color).multiplyScalar(0.67).getHex()
+  const w = (shell ? 105 : 89) + width
+  const r = shell ? 124 : 111
+  const h = shell ? 102 : 88
+  const crown = (a: number, t: number, add = 0) => {
+    const rad = Math.cos(t * Math.PI * 0.49) + 0.043 * Math.sin(t * 4)
+    return mm(
+      Math.sin(a) * (w * rad + add),
+      119 + h * Math.sin(t * Math.PI * 0.5) + 8 * Math.cos(a) * (1 - t),
+      5 - Math.cos(a) * (r * rad + add),
+    )
+  }
+  patch(b, 36, 10, true, (u, t) => crown(u * Math.PI * 2, t), color)
+  b.oval(color, mm(0, 119 + h - 3, 5), mm(9, 5, 10), undefined, 8)
+  for (let k = 0; k < 6; k++) {
+    const a = ((k + 0.5) * Math.PI) / 3
+    sweep(
+      b,
+      seam,
+      Array.from({ length: 11 }, (_, j) => crown(a, j * 0.1, 1)),
+      Array(11).fill(shell ? 1.74 : 0.85),
+    )
+  }
+  const band = Array.from({ length: 37 }, (_, j) => crown((j * Math.PI) / 18, 0))
+  sweep(b, shell ? 0x3c4247 : seam, band, Array(37).fill(shell ? 6.4 : 3.3))
+  const edge = (u: number, t: number) => {
+    const x = u * 2 - 1
+    return mm(
+      x * (w * 0.87 - 8 * t),
+      129 - 15 * x * x - 9 * t,
+      -41 - (1 - x * x) * 48 - t * (shell ? 47 : 75) * Math.sqrt(1 - x * x * 0.82),
+    )
+  }
+  patch(b, 24, 4, false, edge, color)
+  sweep(
+    b,
+    seam,
+    Array.from({ length: 25 }, (_, j) => edge(j / 24, 1)),
+    Array(25).fill(1.65),
+  )
+  if (shell) {
+    for (const i of [-1, 1]) {
+      b.oval(0x41444c, mm(i * 56, 205, 7), mm(9, 10, 39), [0, 0, -i * 0.61])
+      b.chain(
+        0x30323c,
+        [mm(i * w, 119, -22), mm(i * 74, 43, -31), mm(i * 48, -21, -44), mm(0, -35, -57)],
+        0.0045,
+      )
+      b.rod(0x353943, mm(i * w * 0.9, 119, 54), mm(i * 74, 43, -31), 0.0035)
     }
-  }
-}
-export function eyes(b: Batch, seed: number) {
-  for (const i of [-1, 1]) {
-    const x = 0.034 * i
-    b.oval(0xe8dac4, [x, 0, -0.0975], [0.017, 0.0059, 0.004], [0, i * 0.26, 0], 10)
-    b.oval(0x291f1e, [x, 0.0005, -0.101], [0.006, 0.0063, 0.003], undefined, 10)
-    b.oval(0xf9eee0, [x - 0.0018, 0.0026, -0.103], [0.0015, 0.0016, 0.0014], undefined, 6)
-    const line: V[] = [
-      [i * 0.017, 0.0002, -0.1],
-      [x, 0.0057, -0.1],
-      [i * 0.05, 0.002, -0.093],
-      [i * 0.053, 0.003, -0.091],
-    ]
-    b.chain(seed % 2 ? 0x402923 : 0x302422, line, 0.00154, 5)
+  } else {
+    b.oval(0xbd3d28, mm(0, 151, -104), mm(10, 10, 3), undefined, 10)
+    for (const i of [-1, 1]) b.rod(0xf0d297, mm(i * 6, 154, -107), mm(0, 147, -107), 0.0016)
   }
 }
 export function blink(t: number, seed: number) {

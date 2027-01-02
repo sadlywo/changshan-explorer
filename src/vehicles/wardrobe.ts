@@ -1,5 +1,8 @@
 import { Batch, type V } from './geometry'
 import { loft } from './portrait'
+import { drape, neck, type Section } from './tailoring'
+import { sweep, patch, mm } from './sculpt'
+import { Color } from 'three'
 const cream = 0xe9e4d5,
   ink = 0x263244,
   zipper = 0x373438
@@ -21,22 +24,57 @@ export function jacket(
     [0, 0.177, 0.121],
     [0.085, 0.169, 0.115],
   ])
-  loft(b, coat, [
-    [0.016, 0.173, 0.119],
-    [0.027, 0.185, 0.122],
-    [0.055, 0.185, 0.123],
-    [0.087, 0.177, 0.119],
-    [0.119, 0.183, 0.123],
-    [0.151, 0.174, 0.117],
-    [0.24, 0.165, 0.111],
-    [0.355, 0.182, 0.126, -0.003],
-    [0.442, 0.201, 0.127],
-    [0.49, 0.206, 0.112],
-    [0.519, 0.176, 0.099],
-    [0.553, 0.092, 0.083],
-    [0.564, 0.071, 0.072],
-  ])
-  b.rod(skin, [0, 0.53, 0], [0, 0.65, 0], 0.057, 0.049, 14)
+  const stripe = uniform ? 0xf1efc0 : seed % 2 ? 0xaf9885 : 0xd9b989
+  const inset = (y: number, w: number, d: number, z: number, fold: number): Section[] => {
+    if (!uniform && !sweater) return []
+    const row = (offset: number, c: number): Section => [y + offset, w, d, z, fold, c]
+    // The reflective tape and knitted bands are sewn into the same surface,
+    // so their edges follow every fold without intersecting the fabric.
+    return uniform
+      ? [row(0, coat), row(0.0006, stripe), row(0.034, stripe), row(0.0346, coat)]
+      : [
+          row(0, coat),
+          row(0.0006, stripe),
+          row(0.012, stripe),
+          row(0.0126, coat),
+          row(0.018, coat),
+          row(0.0186, stripe),
+          row(0.023, stripe),
+          row(0.0236, coat),
+        ]
+  }
+  drape(
+    b,
+    coat,
+    [
+      [0.016, 0.171, 0.118],
+      [0.027, 0.185, 0.122],
+      [0.049, 0.186, 0.123, 0, 0.002],
+      [0.055, 0.185, 0.123, 0, 0.001],
+      [0.069, 0.183, 0.12, 0, 0.005],
+      [0.087, 0.177, 0.119, 0, 0.006],
+      [0.107, 0.18, 0.122, 0, 0.004],
+      [0.119, 0.183, 0.123, 0, 0.004],
+      [0.151, 0.174, 0.117, 0, 0.005],
+      ...inset(0.163, 0.17, 0.116, 0, 0.003),
+      [0.208, 0.168, 0.114, 0, 0.003],
+      [0.24, 0.165, 0.111, 0, 0.002],
+      [0.296, 0.172, 0.12, -0.001, 0.003],
+      ...inset(0.323, 0.181, 0.126, -0.002, 0.0023),
+      [0.364, 0.186, 0.126, -0.003, 0.0022],
+      [0.397, 0.194, 0.128, 0, 0.0029],
+      [0.442, 0.201, 0.127, 0, 0.002],
+      [0.469, 0.207, 0.121, 0, 0.001],
+      [0.49, 0.206, 0.112, 0, 0.001],
+      [0.519, 0.177, 0.099],
+      [0.534, 0.145, 0.094],
+      [0.553, 0.092, 0.083],
+      [0.564, 0.071, 0.072],
+    ],
+    32,
+    seed,
+  )
+  neck(b, skin)
   const trim = uniform ? ink : coat
   loft(
     b,
@@ -45,71 +83,86 @@ export function jacket(
       [0.523, 0.1, 0.095],
       [0.57, 0.083, 0.078],
       [0.582, 0.081, 0.078],
-      [0.584, 0.06, 0.06],
+      [0.584, 0.056, 0.055],
     ],
     16,
   )
   if (collar && !uniform) {
     for (const i of [-1, 1]) {
-      const lapel = role === 'clerk' ? 0xb69989 : 0x60727e
-      b.panel(
+      const lapel = new Color(coat).multiplyScalar(1.31).getHex()
+      const edge = (u: number, t: number) => {
+        const inner = 8 + 33 * t,
+          outer = 74 + 19 * t
+        const x = inner + (outer - inner) * u
+        const y = 567 - 68 * t + u * (17 * t + 9)
+        const z = -86 - 32 * t + u * (29 - 8 * t) - 3 * Math.sin(Math.PI * u)
+        return mm(i * x, y, z)
+      }
+      patch(
+        b,
+        7,
+        5,
+        false,
+        (u, t, tint) => {
+          tint.multiplyScalar(0.93 + 0.17 * Math.sin(Math.PI * (u + t * 0.46)))
+          return edge(u, t)
+        },
         lapel,
-        [i * 0.064, 0.576, -0.068],
-        [i * 0.09, 0.527, -0.097],
-        [i * 0.044, 0.495, -0.12],
-        [i * 0.009, 0.542, -0.108],
       )
-      b.chain(
+      sweep(
+        b,
         placket,
-        [
-          [i * 0.064, 0.576, -0.07],
-          [i * 0.09, 0.527, -0.099],
-          [i * 0.044, 0.495, -0.122],
-          [i * 0.009, 0.542, -0.11],
-        ],
-        0.0014,
+        [edge(0, 0), edge(0, 0.5), edge(0, 1), edge(0.5, 1), edge(1, 1), edge(1, 0.5), edge(1, 0)],
+        [0.7, 1.35, 1.6, 1.55, 1.5, 1.2, 0.46],
       )
+      // Light topstitch at the collar stand.
+      for (let k = 0; k < 6; k++) {
+        const p = edge((k + 0.15) / 6, 0.916),
+          q = edge((k + 0.68) / 6, 0.916)
+        p[2] -= 0.00095
+        q[2] -= 0.00095
+        b.rod(0x9c9685, p, q, 0.0005, 0.0005, 4)
+      }
     }
   }
   if (!sweater) {
-    b.chain(
+    const seam: V[] = [
+      [0, 0.028, -0.126],
+      [0, 0.07, -0.126],
+      [0, 0.115, -0.128],
+      [0, 0.167, -0.122],
+      [0, 0.232, -0.116],
+      [0, 0.294, -0.128],
+      [0, 0.35, -0.133],
+      [0, 0.409, -0.134],
+      [0, 0.451, -0.132],
+      [0, 0.486, -0.121],
+      [0, 0.518, -0.108],
+      [0, 0.538, -0.099],
+      [0, 0.571, -0.084],
+    ]
+    sweep(
+      b,
       placket,
-      [
-        [0, 0.028, -0.126],
-        [0, 0.128, -0.126],
-        [0, 0.232, -0.116],
-        [0, 0.35, -0.133],
-        [0, 0.461, -0.132],
-        [0, 0.518, -0.111],
-        [0, 0.57, -0.085],
-      ],
-      0.0044,
+      seam,
+      seam.map(() => 5.6),
+      6,
+      0.64,
     )
-    for (let j = 0; j < 4; j++)
-      b.oval(
-        0xcbba98,
-        [0, 0.07 + j * 0.076, -(0.128 - 0.009 * Math.sin(j * 0.99))],
-        [0.006, 0.006, 0.003],
-        undefined,
-        6,
+    for (const i of [-1, 1]) {
+      const cord = seam.map(([x, y, z]) => [x + i * 0.0028, y, z - 0.003] as V)
+      sweep(
+        b,
+        0x7c7265,
+        cord,
+        cord.map(() => 0.8),
+        4,
       )
-    b.box(0xa69a80, [0, 0.431, -0.138], [0.009, 0.025, 0.005])
-  }
-  if (uniform || sweater)
-    for (const h of [0.171, 0.338]) {
-      const w = h > 0.2 ? 0.185 : 0.177,
-        d = h > 0.2 ? 0.132 : 0.121
-      const c = uniform ? 0xf1efc0 : seed % 2 ? 0xaf9885 : 0xd9b989
-      loft(b, c, [
-        [h, w, d],
-        [h + (uniform ? 0.037 : 0.013), w, d],
-      ])
-      if (!uniform)
-        loft(b, c, [
-          [h + 0.021, w, d],
-          [h + 0.026, w, d],
-        ])
     }
+    b.box(0xc2ac85, [0, 0.431, -0.138], [0.011, 0.012, 0.005])
+    b.box(0xab9577, [0, 0.418, -0.142], [0.007, 0.022, 0.003], [0.117, 0, -0.11])
+    b.box(0x4a4641, [0.0008, 0.414, -0.144], [0.003, 0.007, 0.001])
+  }
   if (!uniform && !sweater) {
     for (const i of [-1, 1])
       b.rod(placket, [i * 0.13, 0.236, -0.08], [i * 0.077, 0.144, -0.111], 0.0055)
@@ -121,14 +174,23 @@ export function jacket(
       c = express ? coat : 0x5d4d45
     for (const i of [-1, 1]) {
       const a: V[] = [
-        [i * 0.157, 0.148, -0.054],
+        [i * 0.149, 0.125, -0.034],
+        [i * 0.151, 0.193, -0.059],
         [i * 0.129, 0.367, -0.106],
         [i * 0.131, 0.49, -0.1],
-        [i * 0.12, 0.551, -0.054],
+        [i * 0.12, 0.548, -0.052],
         [i * 0.121, 0.547, 0.035],
         [i * 0.114, 0.441, 0.148],
       ]
-      b.chain(0x312b29, a, 0.019, 7)
+      sweep(b, 0x312b29, a, [8, 17, 20, 21, 24, 24, 18], 8, 0.68)
+      for (const seam of [-1, 1])
+        sweep(
+          b,
+          0x756154,
+          a.map(([x, y, z]) => [x + seam * 0.017, y + 0.003, z - 0.01]),
+          [0.2, 0.4, 0.95, 0.96, 0.82, 0.82, 0.4],
+          4,
+        )
       b.box(0x8e826d, [i * 0.128, 0.383, -0.126], [0.042, 0.028, 0.017], undefined, 0.12)
       b.box(0x48403a, [i * 0.128, 0.384, -0.133], [0.03, 0.011, 0.009])
     }
@@ -152,9 +214,45 @@ export function jacket(
   }
   if (role === 'clerk') {
     const green = 0x23463f
-    b.box(green, [0, 0.155, -0.136], [0.294, 0.563, 0.023], undefined, 0.08)
-    b.box(0xd4c1a8, [0, 0.106, -0.149], [0.205, 0.119, 0.008])
-    for (const i of [-1, 1]) b.rod(green, [i * 0.117, 0.419, -0.14], [i * 0.102, 0.54, -0.065], 0.013)
+    const hem = (u: number, t: number) => {
+      const x = 2 * u - 1
+      return mm(
+        x * (165 - t * 39),
+        -116 + t * 555,
+        -158 + 33 * x * x + 5 * Math.sin(5 * x + 2 * t) - 4 * Math.sin(x * 9),
+      )
+    }
+    patch(b, 22, 9, false, hem, green)
+    sweep(
+      b,
+      0x163734,
+      Array.from({ length: 15 }, (_, j) => hem(j / 14, 1)),
+      Array(15).fill(3),
+    )
+    patch(
+      b,
+      12,
+      4,
+      false,
+      (u, t) => mm(185 * (u - 0.5), 47 + t * 108, -168 + 23 * (u - 0.5) ** 2),
+      0x315548,
+    )
+    for (const i of [-1, 1]) {
+      sweep(
+        b,
+        green,
+        [
+          hem(i < 0 ? 0.113 : 0.887, 0.963),
+          mm(i * 101, 489, -111),
+          mm(i * 91, 548, -69),
+          mm(i * 81, 568, -7),
+        ],
+        [13, 14, 13, 9],
+        8,
+        0.44,
+      )
+      b.oval(0xd0ae7a, mm(i * 96, 424, -148), mm(5, 5, 2), undefined, 7)
+    }
   }
 }
 export function footwear(b: Batch, c: number, i: number) {

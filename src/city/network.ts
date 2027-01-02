@@ -1,3 +1,6 @@
+import { northAt } from './northFloor.ts'
+import { oldRecord } from './oldRecord.ts'
+import { stationHeight, inHall, mallHeight } from './stationFloor.ts'
 import { templeAt } from './templeFloor.ts'
 import { destinations } from './destinations.ts'
 import { onHill, terraceRise } from './hillProfile.ts'
@@ -128,7 +131,7 @@ export class Network {
     mark('park', '白马公园', '走进小广场留一张明信片，左侧长椅可以歇脚', 15.2)
     mark('pie', '巷口夹饼', '点一份现炸的夹饼', 2.65)
     mark('pavilion', '滨江路', '步道、江风与亭阁', 7.5)
-    mark('beimen', '北门老街', '穿过观澜门，沿巷子慢走', 28)
+    mark('beimen', '北门老街', '过观澜门，左右两侧可进书屋、医馆与非遗展馆', 28)
     mark('pagoda', '塔山公园', '探访文峰塔下的公园', this.sites.tashanGate ? 19.35 : 34)
     if (this.sites.tashanGate) this.pitch.set(5, 0.47)
     mark('wenfeng', '文峰广场', '沿喷泉走到天马前，制作明信片', 25)
@@ -142,17 +145,26 @@ export class Network {
     add('城南', '定阳南路与车站街区', anchor('south'))
     add('富足山大桥', '从东南面横穿江面', anchor('east'))
     add('新都大道', '城西工业片区', anchor('factory'))
-    mark('heritage', '方文彬故居', '由东门进天井，沿中轴看月洞门', 18)
+    mark(
+      'heritage',
+      '方文彬故居',
+      '由东门进天井，沿中轴看月洞门',
+      data.edition === 'illustration' ? 13.69 : 18,
+    )
     mark('wenchang', '文昌阁', '沿石阶登台，绕阁看飞檐与金刹', 41)
     const studio = this.sites.oldtown
     if (studio) {
       const lane = this.nearest(studio.x, studio.z)
       const distance = lane ? lane.d + lane.seg.r.w + lane.seg.r.s * 0.44 : 12.8
-      mark('oldtown', '红旗街', '照相馆门前可制明信片，向左逛到百货大楼', distance)
+      mark('oldtown', '红旗街', '走进照相馆制作明信片，沿街逛到百货大楼', distance)
     }
     const post = this.sites.post
     if (post)
-      add('邮政钟楼', '位置与形制待核 · 邮筒旁可制明信片', local(post.x, post.z, post.a, 3.9, 33.7))
+      add(
+        '邮政钟楼',
+        '走进邮政大厅，邮筒旁可制明信片 · 形制待核',
+        local(post.x, post.z, post.a, 3.9, 33.7),
+      )
     const corner = this.sites.corner
     if (corner && data.edition === 'illustration') {
       const spot = local(corner.x, corner.z, corner.a, 20.1, 13.27)
@@ -206,6 +218,8 @@ export class Network {
     const [l, t, r, b] = this.data.bounds
     if (x <= l + 2 || x >= r - 2 || z <= t + 2 || z >= b - 2) return false
     if (
+      stationHeight(this.sites.station, x, z) !== undefined ||
+      mallHeight(this.sites.mall, x, z) !== undefined ||
       templeAt(this.sites.huayan, x, z) !== undefined ||
       this.expoAt(x, z) ||
       (this.sites.tashanGate && onHill(this.sites.pagoda, x, z))
@@ -220,18 +234,36 @@ export class Network {
     }
     return near && !wet
   }
-  y(x: number, z: number) {
-    const station = this.sites.station
-    if (station && Math.abs(x - station.x) < 49 && Math.abs(z - station.z) < 49) {
-      const dx = x - station.x,
-        dz = z - station.z,
-        c = Math.cos(station.a),
-        s = Math.sin(station.a)
-      const u = dx * c - dz * s,
-        v = dx * s + dz * c
-      if (Math.abs(u) < 43.94 && v >= 6.2 && v <= 13.86)
-        return 0.133 + Math.min(9, Math.max(0, (13.86 - v) / 0.449)) * 0.163
+  shopAt(x: number, z: number) {
+    for (const [lot, id] of this.fronts) {
+      const [cx, cz, a, w, d] = lot,
+        dx = x - cx,
+        dz = z - cz
+      if (Math.abs(dx) > w + d || Math.abs(dz) > w + d) continue
+      const u = dx * Math.cos(a) - dz * Math.sin(a),
+        v = dx * Math.sin(a) + dz * Math.cos(a)
+      if (
+        Math.abs(u) < w / 2 &&
+        Math.abs(v) < d / 2 &&
+        (id !== 8 || u + v < (w + d) * 0.5 - Math.min(w, d) * 0.45)
+      )
+        return { id, u, v, lot }
     }
+  }
+  recordAt(x: number, z: number) {
+    const shop = this.shopAt(x, z)
+    if (shop) return oldRecord(this, shop.lot)
+    return northAt(this.sites.beimen, x, z)
+  }
+  indoors(x: number, z: number) {
+    return inHall(this.sites, x, z) || !!this.shopAt(x, z) || !!northAt(this.sites.beimen, x, z)
+  }
+  y(x: number, z: number) {
+    const landing = stationHeight(this.sites.station, x, z) ?? mallHeight(this.sites.mall, x, z)
+    if (landing !== undefined) return landing
+    const room = northAt(this.sites.beimen, x, z)
+    if (room) return room.side === 1 ? 0.26 : 0.236
+    if (this.shopAt(x, z)) return 0.12
     const floor = templeAt(this.sites.huayan, x, z)
     if (floor !== undefined) return floor
     const hill = this.sites.tashanGate && onHill(this.sites.pagoda, x, z)
@@ -258,6 +290,8 @@ export class Network {
     return 0.035 + Math.min(1, Math.max(0, (d + 0.06) / 0.23)) * 0.085
   }
   title(x: number, z: number) {
+    const shop = this.recordAt(x, z)
+    if (shop) return shop.name
     if (this.expoAt(x, z)) return '文化博览中心'
     if (this.sites.tashanGate) {
       const p = onHill(this.sites.pagoda, x, z)

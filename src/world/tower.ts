@@ -1,6 +1,7 @@
 import * as T from 'three'
 import spec from '../../data/overrides/clock-tower.json'
-import { dialPrint, postBlade, postFascia, pillarBox, sortingHall } from './postDetails'
+import { dialPrint, postBlade, postFascia, pillarBox, sortingHall, postalLobby } from './postDetails'
+import { postShell, counterDistance, lobbyWidth, opening } from '../city/postalFloor'
 import { Batch } from './batch'
 import { canvas, paint, rng, sign, surface } from './materials'
 
@@ -67,6 +68,7 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   const tile = surface('#e7e4d9', 'tile', 11)
   const stripe = sign(p.sign, green, cream, 5.65, '600')
   const entryGlass = new T.MeshStandardMaterial({
+    side: T.DoubleSide,
     color: '#7a9b9f',
     map: reflection,
     transparent: true,
@@ -100,11 +102,10 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
     body.position.set(x, y, z)
     barrier.add(body)
   }
-  collider(0, roof / 2, 0, w, roof, d)
-  collider(tx, top / 2, tz - p.drumDepth / 2, tw, top, p.drumDepth)
-  // The front 3.9 m are a real recess. A single solid ground floor used to
-  // hide the parcel racks, counters and the lower half of the rear wall.
-  const hallDepth = 3.9
+  for (const [x, z, width, depth, height] of postShell) collider(x, height / 2, z, width, height, depth)
+  // Keep a public lobby in front of the counters and a staff aisle behind them.
+  const counterShift = counterDistance - 2.57
+  const hallDepth = 3.9 + counterShift
   b.box(0, h / 2, -hallDepth / 2, w - 0.6, h, d - 0.6 - hallDepth, teal)
   for (const side of [-1, 1]) {
     const edge = side * (w / 2 - 0.3)
@@ -243,18 +244,21 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   b.place(tx, 0, tz)
   f.place(tx, 0, tz)
   const dt = p.drumDepth,
-    panelW = tw - 2.05
+    panelW = lobbyWidth
   b.box(0, (top + h - 0.85) / 2, -dt / 2 - 0.29, tw - 0.22, top - h - 0.85, dt - 0.58, limestone)
   // Counter level and side walls extend behind the translucent entry.
-  b.box(0, 1.86, -5.07, tw - 0.28, 3.7, 0.12, '#c3b9a7')
-  b.box(0, 0.37, -2.5, tw - 0.28, 0.14, 5, tile)
-  b.box(0, 3.16, -2.5, tw - 0.28, 0.24, 5, cream)
+  const depth = 5 + counterShift
+  b.box(0, 1.86, -depth - 0.07, tw - 0.28, 3.7, 0.12, '#c3b9a7')
+  b.box(0, 0.37, -depth / 2, tw - 0.28, 0.14, depth, tile)
+  b.box(0, 3.16, -depth / 2, tw - 0.28, 0.24, depth, cream)
+  postalLobby(f)
+  f.place(tx, 0, tz - counterShift)
   sortingHall(f, panelW)
   b.box(0, 3.58, -0.56, tw - 0.3, 1.45, 1.32, granite)
   b.box(0, 0.22, -0.53, tw - 0.35, 0.44, 1.22, granite)
   for (const e of [-1, 1]) {
     b.box(e * ((tw + panelW) / 4 - 0.04), 1.79, -0.57, (tw - panelW) / 2 - 0.08, 3.52, 1.18, granite)
-    b.box(e * (panelW / 2 + 0.1), 1.79, -2.97, 0.2, 3.52, 4.02, cream)
+    b.box(e * (panelW / 2 + 0.1), 1.79, -(depth + 0.96) / 2, 0.2, 3.52, depth - 0.94, cream)
     f.box(e * 1.72, 0.88, -2.57, 2.21, 0.88, 0.59, green)
     f.box(e * 1.72, 1.34, -2.57, 2.28, 0.065, 0.68, cream)
     f.box(e * 1.95, 1.61, -2.55, 0.43, 0.29, 0.076, slate)
@@ -268,8 +272,10 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
       0.36,
       sign(e === 1 ? '02  包裹寄递' : '01  邮票零售', green, cream, 5.1),
     )
-    for (const z of [-1.03, -3.81]) f.box(e * 1.61, 2.995, z, 1.64, 0.067, 0.16, fluorescent)
+    for (const z of [-1.03, -3.81, 1.12, 3.16])
+      f.box(e * 1.61, 2.995, z, 1.64, 0.067, 0.16, fluorescent)
   }
+  f.place(tx, 0, tz)
   for (const e of [-1, 1]) {
     b.box(e * (tw / 2 - 0.39), (top - 0.77) / 2, -0.55, 0.78, top - 0.77, 1.61, tile)
     b.box(e * (tw / 2 - 0.88), (top + h - 1.35) / 2, -0.21, 0.15, top - h - 1.35, 0.54, slate)
@@ -384,17 +390,21 @@ export function makeTower(): { root: T.Group; update(hour: number): void } {
   disc(0.185, 0.598, 0.107, paint(bronze))
   disc(0.088, 0.658, 0.05, paint(rubber))
 
-  // Recessed lobby with display panels, overhead canopy, brass door pulls and post box.
-  b.panel(0, 1.67, 0.033, panelW, 2.48, entryGlass)
-  for (let i = -3; i <= 3; i++) {
-    b.box((i * panelW) / 6, 1.78, 0.12, 0.082, 2.63, 0.136, alu)
-    if (Math.abs(i) === 1) f.box((i * panelW) / 6, 2.9, 0.13, 0.15, 0.23, 0.08, green)
-  }
-  for (const y of [0.57, 1.44, 2.66, 3.01])
-    b.box(0, y, 0.124, panelW, 0.073, 0.12, y === 1.44 ? green : alu)
+  // Recessed sliding leaves are parked against the sidelights. Neither the
+  // glazing nor the waist rail runs through the door opening.
+  b.box(0, 2.806, 0.097, panelW, 0.29, 0.19, alu)
+  b.box(0, 2.684, 0.202, panelW, 0.046, 0.044, shadow)
+  b.box(0, 2.773, 0.215, 0.34, 0.092, 0.091, rubber)
+  b.box(0, 0.451, 0.05, opening, 0.012, 0.242, alu)
   for (const e of [-1, 1]) {
-    f.pole(e * 0.119, 1.47, 0.24, 0.046, 0.65, bronze)
-    for (const y of [1.18, 1.75]) f.pole(e * 0.119, y, 0.21, 0.042, 0.094, bronze, pi / 2)
+    const leaf = (panelW - opening) / 2,
+      x = (e * (opening + leaf)) / 2
+    b.panel(x, 1.56, 0.033, leaf, 2.22, entryGlass)
+    for (let i = 0; i <= 2; i++)
+      b.box((e * (opening + i * leaf)) / 2, 1.56, 0.12, 0.069, 2.21, 0.136, alu)
+    for (const y of [0.57, 1.44, 2.63]) b.box(x, y, 0.124, leaf, 0.073, 0.12, y === 1.44 ? green : alu)
+    f.pole(e * 1.293, 1.47, 0.24, 0.046, 0.65, bronze)
+    for (const y of [1.18, 1.75]) f.pole(e * 1.293, y, 0.21, 0.042, 0.094, bronze, pi / 2)
     f.box(e * (tw / 2 - 0.4), 1.83, 0.357, 0.28, 1.2, 0.055, bronze)
   }
   b.box(0, 3.17, 1.29, tw + 0.45, 0.24, 2.77, slate)

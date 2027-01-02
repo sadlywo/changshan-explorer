@@ -15,9 +15,9 @@ const signs = [
   ['修配锁匙', '配钥匙    ·    换锁芯', '#213852', '#f9e2a6'],
   ['百   货   大   楼', '', '#ddcdb9', '#732519'],
   ['红旗面馆', '手工贡面    ·    小馄饨', '#385043', '#fff0c6'],
-  ['柚香果铺', '时 令 鲜 果     ·     胡 柚 礼 盒', '#703e28', '#f4d491'],
+  ['柚香果饮', '常  山  胡  柚     ·     鲜  榨  果  饮', '#848e97', '#ffdd4c'],
   ['春风发艺', '男 女 理 发', '#622526', '#faf2d8'],
-  ['大街食品店', '副食品   调味品   糕点', '#234951', '#ebdfbc'],
+  ['大街食品店', '副食品   调味品   糕点', '#b5cadb', '#923e31'],
   ['青篾坊', '农 具    ·    竹 编', '#4e4231', '#ffdd93'],
   ['三衢茶庄', '高 山 云 雾    ·    春 茶', '#234131', '#faedc8'],
   ['精修钟表', '手 表    ·    挂 钟', '#d7cfc1', '#8c3522'],
@@ -61,7 +61,7 @@ function makePrint() {
         const [name, sub, bg, fg] = signs[id < 9 ? id : id - 11]
         rect(0, 0, 512, 256, bg)
         g.scale(1, 2)
-        if (id !== 8) {
+        if (id !== 8 && id !== 21) {
           g.lineWidth = 2
           g.strokeStyle = fg
           g.strokeRect(6, 5, 500, 118)
@@ -108,26 +108,63 @@ function makePrint() {
         label('天 马 镇    ·    十 字 街', 255, 222, 35, '#97432e')
       } else if (id === 10) {
         rect(0, 0, 512, 256, '#271c19')
-        for (let i = 0; i < 12; i++) {
-          const x = (i % 6) * 83 + 10,
-            y = Math.floor(i / 6) * 121 + 9
-          const colored = i > 6
-          rect(x, y, 76, 116, '#e8d6b4')
-          rect(x + 4, y + 4, 68, 103, colored ? (i % 2 ? '#b6523d' : '#668da0') : '#958d7a')
-          for (const [dy, rx, ry, c] of [
-            [81, 31, 19, '#2c2827'],
-            [43, 22, 26, '#342f2a'],
-            [49, 16, 20, colored ? '#e9b08d' : '#d8cbb5'],
-          ] as const) {
-            g.beginPath()
-            g.ellipse(x + 38, y + dy, rx, ry, 0, 0, Math.PI * 2)
-            g.fillStyle = c
-            g.fill()
-          }
-          rect(x + 31, y + 62, 14, 14, '#b19679')
-          for (const dx of [-8, 8]) rect(x + 36 + dx, y + 44, 5, 2, '#312820')
-          rect(x + 35, y + 58, 7, 2, '#8f5c40')
+        // L08 describes old wedding portraits and colour family groups.
+        // Original tiny illustrations, with no likenesses or source images.
+        const ellipse = (x: number, y: number, rx: number, ry: number, ink: string, tilt = 0) => {
+          g.beginPath()
+          g.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2)
+          g.fillStyle = ink
+          g.fill()
         }
+        function portrait(x: number, y: number, scale: number, person: number, colour: boolean) {
+          g.save()
+          g.translate(x, y)
+          g.scale(scale, scale)
+          const dark = colour ? '#312621' : '#2e2824',
+            skin = colour ? '#e9b390' : '#dcd1be'
+          const jacket = colour
+            ? ['#373c44', '#ebd2a8', '#892927', '#3d595c', '#975f3e'][person % 5]
+            : ['#34312d', '#c4baa3', '#514932'][person % 3]
+          ellipse(0, 19, 22, 13, jacket)
+          rect(-3, 2, 6, 10, colour ? '#b38564' : '#a49178')
+          ellipse(0, -6, 10.6, person % 2 ? 15 : 11.3, dark)
+          ellipse(0, -4, 8.06, 10.38, skin, 0.037 * person)
+          ellipse(-2, -13, 7.8, 3.15, dark, person % 2 ? -0.37 : 0.29)
+          for (const s of [-1, 1]) {
+            ellipse(s * 3.29, -5.23, 1.64, 0.87, dark)
+            ellipse(s * 4, 14, 2.13, 4.79, '#e9e4d4', s * 0.68)
+          }
+          rect(-2, 1.6, 4, 0.98, colour ? '#914635' : '#695347')
+          if (person % 4 === 1) ellipse(6, -14, 2.52, 2.52, colour ? '#ca3f31' : '#d4d1be')
+          g.restore()
+        }
+        for (let j = 0; j < 2; j++)
+          for (let k = 0; k < 4; k++) {
+            const x = 9 + k * 125,
+              y = 8 + j * 123
+            const colored = j === 1
+            rect(x, y, 118, 115, '#a1804d')
+            rect(x + 2, y + 2, 114, 111, '#efe4ce')
+            rect(
+              x + 8,
+              y + 8,
+              102,
+              95,
+              colored ? ['#a7402c', '#6c7b89', '#9b7054', '#5d7671'][k] : '#928a7a',
+            )
+            g.save()
+            g.beginPath()
+            g.rect(x + 8, y + 8, 102, 95)
+            g.clip()
+            if (k === 2) portrait(x + 59, y + 52, 2.14, k + j, colored)
+            else {
+              portrait(x + 39, y + 49, 1.6, k + 1, colored)
+              portrait(x + 79, y + 48, 1.69, k + 2, colored)
+              if (colored) portrait(x + 57, y + 79, 1.19, k + 3, true)
+            }
+            g.restore()
+            rect(x + 29, y + 106, 61, 2, '#af9263')
+          }
       } else if (id === 11) {
         rect(0, 0, 512, 256, '#f3dbaf')
         ;['排骨贡面', '辣炒粉干', '三鲜面', '常山索面', '肉丝面', '小馄饨'].forEach((s, i) => {

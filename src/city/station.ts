@@ -3,6 +3,7 @@ import { glass, leaves, light, sign, tile } from '../world/materials'
 import { rail, surface, type Landmark } from './landmarkShapes'
 import { stationMaterials } from './stationMaterials'
 import { dropoff, forecourtBoxes } from './stationApron'
+import { hallBoxes, interior, openDoors, seating, wingEntrances } from './stationHall'
 
 const limestone = '#d9d1bd',
   charcoal = '#27383d',
@@ -114,23 +115,6 @@ function windows(b: Batch, x: number, w: number, count: number, center: boolean)
   }
 }
 
-function door(b: Batch, x: number, z: number, w: number, n: number) {
-  const pane = w / n
-  b.panel(x, 3.216, z, w, 3.24, stationMaterials().glass)
-  b.box(x, 4.846, z, w, 0.119, 0.153, steel)
-  b.box(x, 1.682, z, w, 0.121, 0.118, steel)
-  for (let j = 0; j <= n; j++) {
-    const u = x - w / 2 + j * pane
-    b.box(u, 3.231, z + 0.025, 0.087, 3.206, 0.108, steel)
-    if (j === n) continue
-    b.box(u + pane / 2, 2.854, z + 0.075, pane - 0.081, 0.109, 0.031, '#e5e1d0')
-    b.box(u + pane / 2, 2.772, z + 0.074, pane - 0.081, 0.042, 0.032, '#335886')
-    const k = u + pane * (j % 2 ? 0.162 : 0.838)
-    b.pole(k, 2.858, z + 0.129, 0.037, 0.899, aluminium)
-    for (const s of [-1, 1]) b.box(k, 2.858 + s * 0.382, z + 0.091, 0.035, 0.046, 0.116, aluminium)
-  }
-}
-
 function entrance(b: Batch) {
   const m = stationMaterials()
   const bays = [-26.12, -19.019, -11.915, -4.813, 4.813, 11.915, 19.019, 26.12]
@@ -167,7 +151,7 @@ function entrance(b: Batch) {
     b.panel(x, 3.303, 8.266, 3.886, 3.386, m.glass, (s * Math.PI) / 2)
     b.box(x, 5.388, 8.357, 0.229, 1.041, 4.085, '#203451')
   }
-  door(b, 0, 10.177, 10.612, 8)
+  openDoors(b)
   b.box(0, 5.412, 10.271, 11.197, 1.081, 0.388, '#142648')
   b.panel(0, 5.413, 10.475, 11.086, 1.053, m.entry)
   b.box(0, 4.814, 10.471, 10.918, 0.042, 0.042, light)
@@ -196,9 +180,8 @@ function wing(b: Batch, s: number) {
     b.box(s * (38.885 + j * 0.979), 9.132, 6.513, 0.111, 3.615, 0.085, '#706755')
     b.box(s * (38.929 + j * 0.979), 9.132, 6.568, 0.067, 3.617, 0.166, limestone)
   }
-  for (const u of [29.288, 34.946]) {
+  for (const u of wingEntrances) {
     const a = s * u
-    door(b, a, 6.191, 4.624, 4)
     b.panel(a, 6.117, 6.213, 4.629, 0.483, m.upper)
     b.box(a, 5.397, 6.328, 4.791, 1.099, 0.354, '#142648')
     b.panel(a, 5.394, 6.518, 4.721, 1.026, s < 0 ? m.exit : m.tickets)
@@ -234,32 +217,24 @@ function waitingHall(b: Batch) {
     b.box(x, 6.508, -18.101, 6.418, 8.411, 0.103, glass[1])
     for (let i = -2; i <= 2; i++) b.box(x + 1.153 * i, 6.55, -18.016, 0.077, 8.413, 0.094, charcoal)
   }
-  b.ground(0, 1.615, -6.184, 88.722, 24.066, tile, 8.4)
+  b.ground(0, 1.615, -6.048, 88.722, 24.615, tile, 8.4)
   for (let i = -35; i <= 35; i++) b.box(i * 0.732, 11.78, -6.19, 0.241, 0.374, 24.524, '#756f61')
   for (let i = -4; i <= 4; i++)
     for (const z of [-13.268, -6.409, 0.364]) b.box(i * 5.857, 11.429, z, 4.953, 0.107, 0.184, light)
   for (const x of [-22.471, -10.836, 10.836, 22.471]) {
     for (const z of [-11.36, -4.912]) b.box(x, 6.724, z, 0.698, 10.291, 0.694, limestone)
   }
-  // Rows of linked seats and three check-in gates, visible through the glazing.
-  for (const s of [-1, 1])
-    for (const z of [-6.9, -3.204, 0.472, 3.253]) {
-      for (const x of [10.23 * s, 19.439 * s]) {
-        b.box(x, 1.997, z, 6.199, 0.107, 0.248, steel)
-        for (const d of [-1, 1]) b.box(x + d * 2.281, 1.802, z, 0.152, 0.441, 0.42, steel)
-        for (let i = -4; i <= 4; i++) {
-          const u = x + i * 0.68
-          b.box(u, 2.069, z, 0.632, 0.087, 0.547, '#446377')
-          b.box(u, 2.381, z + 0.279, 0.631, 0.585, 0.108, '#577789', 0.143)
-          b.box(u + 0.314, 2.236, z, 0.052, 0.051, 0.411, aluminium)
-        }
-      }
-    }
+  seating(b)
+  interior(b)
   for (let j = 0; j < 4; j++) {
     const x = (j - 1.5) * 1.386
     b.box(x, 2.143, -10.46, 0.427, 1.091, 1.637, '#979e9f')
     b.box(x, 2.756, -10.46, 0.445, 0.131, 1.669, '#29373b')
     b.box(x, 2.519, -9.629, 0.29, 0.109, 0.041, '#7bac67')
+    b.box(x, 2.829, -9.95, 0.284, 0.026, 0.354, '#536062')
+    b.box(x, 2.849, -9.95, 0.182, 0.016, 0.207, '#b9d5cf')
+    b.box(x, 2.328, -9.625, 0.247, 0.051, 0.022, charcoal)
+    b.box(x, 1.714, -9.621, 0.417, 0.173, 0.041, steel)
     if (j < 3) b.box(x + 0.693, 2.141, -10.536, 0.958, 0.378, 0.095, '#374044')
   }
   b.box(0, 6.223, -11.743, 13.973, 3.052, 0.625, '#202928')
@@ -284,20 +259,43 @@ function waitingHall(b: Batch) {
   )
   // Ticket machines and the counter sit behind the eastern entrance.
   b.box(35.373, 4.146, -0.611, 17.641, 5.064, 0.21, m.ashlar)
-  b.box(35.453, 6.674, 2.802, 17.918, 0.238, 7.161, '#b4aa95')
   for (let i = 0; i < 3; i++) {
     const x = 28.087 + i * 1.328
     b.box(x, 2.626, 0.026, 1.107, 2.012, 0.91, aluminium)
     b.box(x, 2.92, 0.49, 0.96, 1.182, 0.11, charcoal)
     b.box(x, 3.117, 0.567, 0.708, 0.476, 0.063, '#557c95')
+    b.panel(x, 3.117, 0.602, 0.693, 0.451, m.touchscreen)
+    b.panel(x, 3.519, 0.551, 0.882, 0.14, sign('自助售取票', '#315775', '#f8f9f7', 6.33))
+    b.box(x, 2.78, 0.578, 0.539, 0.046, 0.061, '#161e27')
+    b.box(x, 2.803, 0.607, 0.271, 0.022, 0.016, '#72ce93')
     b.box(x, 2.56, 0.613, 0.72, 0.093, 0.238, '#384643')
+    b.box(x - 0.18, 2.624, 0.619, 0.225, 0.034, 0.164, '#9aa2a8')
+    for (let j = 0; j < 12; j++)
+      b.box(
+        x + 0.11 + (j % 3) * 0.059,
+        2.621,
+        0.561 + Math.floor(j / 3) * 0.041,
+        0.049,
+        0.023,
+        0.036,
+        aluminium,
+      )
     b.box(x, 2.181, 0.526, 0.852, 0.189, 0.122, '#475152')
+    b.box(x, 2.216, 0.596, 0.771, 0.09, 0.023, charcoal)
+    b.ao(x, 0.31, 1.55, 1.42, 1.625)
+    b.ground(x, 1.625, 1.78, 0.92, 0.083, '#e9ac57')
   }
   b.panel(29.571, 4.377, -0.462, 5.269, 0.63, sign('自助售票', '#223666', '#fffefa', 8.26))
   for (let j = 0; j < 4; j++) {
     const x = 33.813 + j * 2.256
     b.box(x, 3.495, -0.422, 2.183, 1.838, 0.119, glass[2])
     b.box(x, 2.748, -0.094, 2.192, 0.124, 0.667, charcoal)
+    b.box(x, 2.19, -0.131, 2.18, 1.13, 0.58, '#819497')
+    b.box(x, 1.736, 0.177, 2.18, 0.176, 0.061, steel)
+    b.pole(x, 3.296, -0.341, 0.319, 0.052, aluminium, Math.PI / 2)
+    b.pole(x, 3.296, -0.305, 0.243, 0.032, steel, Math.PI / 2)
+    for (const side of [-1, 1]) b.box(x + side * 1.067, 3.49, -0.33, 0.061, 1.848, 0.091, aluminium)
+    b.ground(x, 1.625, 1.368, 1.435, 0.083, '#e9ac57')
     b.box(x, 4.797, -0.373, 2.164, 0.647, 0.276, '#35332e')
     b.panel(x, 4.799, -0.211, 2.077, 0.553, sign('0' + (j + 1), '#282725', '#ffaf5e', 3.72))
   }
@@ -314,6 +312,10 @@ function waitingHall(b: Batch) {
     const x = -32.152 + i * 1.053
     b.box(x, 2.107, 1.465, 0.181, 1.023, 2.879, aluminium)
     b.box(x, 2.591, 1.465, 0.192, 0.096, 2.883, charcoal)
+    b.box(x, 2.428, 2.908, 0.133, 0.143, 0.03, charcoal)
+    b.box(x, 2.428, 2.929, 0.102, 0.024, 0.023, '#ec6559')
+    b.box(x, 1.67, 1.465, 0.202, 0.107, 2.901, steel)
+    if (i < 4) b.box(x + 0.526, 2.172, 0.056, 0.874, 0.359, 0.055, '#58656b')
   }
 }
 
@@ -375,10 +377,7 @@ export const station: Landmark = {
   h: 22,
   boxes: [
     ...forecourtBoxes,
-    [0, -6.245, 89.995, 25.628, 15.18],
-    // Glass vestibule, flower beds and raised platform edges. The two
-    // approach lanes either side of the middle bed are fully walkable.
-    [0, 8.47, 11.42, 3.97, 5.8],
+    ...hallBoxes,
     [0, 11.83, 4.48, 4.28, 2.6],
     [17.359, 11.83, 4.48, 4.28, 2.6],
     [-17.359, 11.83, 4.48, 4.28, 2.6],

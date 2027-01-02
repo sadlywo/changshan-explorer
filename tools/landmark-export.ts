@@ -9,7 +9,7 @@ import { night } from '../src/world/materials'
 
 // Keep the high-detail model and bake instance tints to ordinary COLOR_0.
 // This makes the GLBs usable in editors without EXT_mesh_gpu_instancing support.
-function bake(source: T.InstancedMesh) {
+export function bake(source: T.InstancedMesh) {
   if (Array.isArray(source.material)) throw Error('Expected a single batch material')
   const parts: T.BufferGeometry[] = []
   const mat = source.material.clone()

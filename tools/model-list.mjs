@@ -26,4 +26,4 @@ export const monuments = [
 ]
 export const models = process.argv.includes('--landmarks')
   ? monuments
-  : ['bike', 'car', 'bun', 'pie', 'tower-preview', 'district', 'walker', 'elder', ...monuments]
+  : ['bike', 'car', 'bus', 'bun', 'pie', 'tower-preview', 'district', 'walker', 'elder', ...monuments]

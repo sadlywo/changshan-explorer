@@ -10,7 +10,7 @@
     "test:city": "node tests/city-offline.mjs",
     "test:pages": "node tests/pages-city.mjs",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/logic.mjs",
+    "test": "node --experimental-strip-types --test tests/logic.mjs tests/bus-logic.mjs",
     "test:e2e": "node tests/browser.mjs",
     "build": "npm run check && vite build && npm run audit:public",
     "preview": "vite preview",
